@@ -101,6 +101,45 @@ function run(policy: 'allow' | 'refuse', origin: string) {
 	ok('allow: clearnet goes to the direct agent (unchanged)', r.direct.hits === 1 && r.onErr === null);
 }
 
+// A handler with only undici's newer callbacks, as Node 26's fetch (undici 8)
+// hands it: no onConnect/onError. A refusal must reach onResponseError, or the
+// request waits forever.
+function runNewApi(origin: string, withTor = true) {
+	const direct = makeSub('direct');
+	const i2p = makeSub('i2p');
+	const tor = withTor ? makeSub('tor') : undefined;
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	const disp = new HiddenServiceRoutingDispatcher({ direct, tor, i2p } as any, 'refuse');
+	let resErr: Error | null = null;
+	let calls = 0;
+	const handler = {
+		onRequestStart: (): void => {},
+		onResponseStart: (): void => {},
+		onResponseData: (): void => {},
+		onResponseEnd: (): void => {},
+		onResponseError: (_controller: unknown, e: Error): void => {
+			calls++;
+			resErr = e;
+		}
+	};
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	const ret = disp.dispatch({ origin } as any, handler as any);
+	return { direct, ret, resErr: resErr as Error | null, calls };
+}
+{
+	const r = runNewApi('https://api.blurt.blog/price_info');
+	ok(
+		'refuse, newer handler: public clearnet reaches onResponseError once (no hang)',
+		r.calls === 1 && r.resErr?.name === 'ClearnetRefusedError' && r.direct.hits === 0
+	);
+	ok('refuse, newer handler: dispatch reports the request handled', r.ret === true);
+	const r2 = runNewApi(ONION, false);
+	ok(
+		'refuse, newer handler: a .onion without a Tor proxy reaches onResponseError',
+		r2.calls === 1 && r2.resErr !== null
+	);
+}
+
 // sanity: routing decision unchanged for hidden nets
 ok('hiddenRouteOf(.onion) === tor', hiddenRouteOf(ONION) === 'tor');
 ok('hiddenRouteOf(.i2p) === i2p', hiddenRouteOf(I2P) === 'i2p');

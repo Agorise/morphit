@@ -13,7 +13,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -268,9 +268,11 @@ async function main(): Promise<void> {
 			const r = await run(SHIPPED);
 			// The stand-in registry does not hold the real image: it answers 404, which
 			// proves the shipped file parsed and its digest was the one asked for.
+			const pinned = /^FROM\s+(\S+)/m.exec(readFileSync(SHIPPED, 'utf8'))?.[1] ?? '(no FROM)';
 			assert(
-				r.code === 1 &&
-					/nginx:1\.30\.7-alpine@sha256:[0-9a-f]{64}: Docker Hub has no such digest/.test(r.out),
+				/^nginx:[0-9.]+-alpine@sha256:[0-9a-f]{64}$/.test(pinned) &&
+					r.code === 1 &&
+					r.out.includes(`${pinned}: Docker Hub has no such digest`),
 				r.out
 			);
 			assert(seen.length === 1, `${seen.length} manifest requests`);

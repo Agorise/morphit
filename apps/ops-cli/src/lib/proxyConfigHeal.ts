@@ -123,7 +123,7 @@ export const MORPHIT_CSP =
  *  vitest keeps the two equal). A frontend built from another is rebuilt. */
 export const FRONTEND_BASE_LABEL = 'org.morphit.frontend-base';
 export const FRONTEND_BASE =
-	'nginx:1.30.7-alpine@sha256:3bc3836dc0be3b811f238210360bf8e7ca8a2d0effdae46160bf1f3578710051';
+	'nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3';
 export const MORPHIT_PERMISSIONS_POLICY =
 	'camera=(self), microphone=(), geolocation=(), interest-cohort=()';
 export const MORPHIT_LOG_FORMAT = `'$host [$time_local] "$request_method $uri" $status $body_bytes_sent'`;

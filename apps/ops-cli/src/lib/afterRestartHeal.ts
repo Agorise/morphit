@@ -19,6 +19,7 @@ import { EGRESS_HEAL_MAX_MS } from './torOnlyEgressHeal.ts';
 import { TOR_BRIDGES_HEAL_MAX_MS } from './torBridgesHeal.ts';
 import { TOR_VERSION_HEAL_MAX_MS } from './torVersionHeal.ts';
 import { TOR_REPO_HEAL_MAX_MS } from './torProjectRepoHeal.ts';
+import { KUBO_HEAL_MAX_MS } from './kuboVersionHeal.ts';
 import { localIndexerBases } from './hiddenOnly.ts';
 import {
 	configuredIndexerBase,
@@ -44,8 +45,8 @@ export const EARLY_HEALS_MAX_MS = 15 * 60_000;
 export const UNIT_END_RESERVE_MS = 2 * 60_000;
 /** The unit's time limit (systemd RuntimeMaxSec), from the steps' own limits
  *  in the order the unit runs them: the restarts, the services answering, the early heals, the Tor
- *  version heal, the Tor Project repository heal (v1.24.8), the Tor bridges heal, the egress
- *  heal (after the web heal is idle), the frontend base fetch through Tor and
+ *  version heal, the Tor Project repository heal (v1.24.8), the Tor bridges heal, the Kubo
+ *  update (v1.24.9), the egress heal (after the web heal is idle), the frontend base fetch through Tor and
  *  the wait for the web heal before the rebuild onto it. The fetch fits its
  *  pull into what is left (fetchFrontendBaseNow), so the unit is never killed
  *  in the middle of it. */
@@ -56,6 +57,7 @@ export const UNIT_MAX_S = Math.ceil(
 		TOR_VERSION_HEAL_MAX_MS +
 		TOR_REPO_HEAL_MAX_MS +
 		TOR_BRIDGES_HEAL_MAX_MS +
+		KUBO_HEAL_MAX_MS +
 		WEB_HEAL_IDLE_MAX_MS +
 		EGRESS_HEAL_MAX_MS +
 		BASE_FETCH_TIMEOUT_MS +

@@ -41,12 +41,12 @@ vi.mock('$crypto/persistentKeystore', () => ({ persistedKeystorePresent: readabl
 vi.mock('$stores/backupPending', () => ({ backupMaterialPending: readable(false) }));
 vi.mock('$utils/backupVisited', () => ({ backupVisited: writable(true) }));
 vi.mock('$blurt/ops/profile', () => ({
-	getUserBlurtAccount: () => 'kencode',
-	blurtAccountName: readable('kencode')
+	getUserBlurtAccount: () => 'sampletrader',
+	blurtAccountName: readable('sampletrader')
 }));
 vi.mock('$lib/stores/selfProfile', () => ({
 	selfProfile: readable({
-		account: 'kencode',
+		account: 'sampletrader',
 		displayName: null,
 		avatarSvg: null,
 		avatarDataUri: null

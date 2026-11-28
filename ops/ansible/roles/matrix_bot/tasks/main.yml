@@ -2,7 +2,8 @@
 #
 # Deploy the morphit-matrix-bot sidecar.  Assumes the `morphit`
 # role has already cloned the repo to /opt/morphit and run
-# `npm ci` (which builds better-sqlite3's native bindings).
+# `npm ci --ignore-scripts` and put the bot's native add-ons in place
+# (better-sqlite3 carries its prebuilt in its npm package).
 #
 # Variables (set in group_vars/vault.yml):
 #   matrix_bot_homeserver     : e.g. "https://matrix.org"
@@ -111,33 +112,35 @@
     - Reload systemd
     - Restart morphit-matrix-bot
 
-- name: Verify better-sqlite3 native bindings built
-  # better-sqlite3 compiles at npm-install time.  If the morphit
-  # role's `npm ci` ran while the deploy box couldn't reach
-  # nodejs.org, the build silently produces no .node binary and
-  # the bot crashes at startup.
-  ansible.builtin.stat:
-    path: /opt/morphit/node_modules/better-sqlite3/build/Release/better_sqlite3.node
-  register: matrix_bot_bs3_build
+- name: Verify better-sqlite3 loads
+  # The bot keeps its state in better-sqlite3 and crashes at startup when it
+  # cannot load. The morphit role checked its prebuilt against a pin; this
+  # loads it the way the bot does (as nobody, never as root).
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - -u
+      - nobody
+      - --
+      - node
+      - -e
+      - "const D = require(process.argv[1]); new D(':memory:').close();"
+      - /opt/morphit/node_modules/better-sqlite3
+  register: matrix_bot_bs3_load
+  changed_when: false
+  failed_when: false
 
-- name: Verify the better-sqlite3 native binding is present
+- name: Stop when better-sqlite3 does not load
   ansible.builtin.fail:
     msg: |
-      better-sqlite3 native bindings are not built at
-      /opt/morphit/node_modules/better-sqlite3/build/Release/.
-      The matrix-bot will crash on startup without them.
+      better-sqlite3 does not load from /opt/morphit/node_modules/better-sqlite3,
+      so the matrix-bot would crash on startup.
 
       Fix on the target host:
-        cd /opt/morphit
-        sudo -u morphit npm rebuild better-sqlite3
-
-      Common causes:
-        - build-essential / python3 not installed
-        - outbound HTTPS to nodejs.org sealed off by firewall
-        - npm install previously ran with --ignore-scripts
+        sudo node /opt/morphit/scripts/fetch-matrix-bot-natives.mjs /opt/morphit
 
       See docs/OPERATIONS.md §16 "matrix-bot setup" for details.
-  when: not matrix_bot_bs3_build.stat.exists
+  when: matrix_bot_bs3_load.rc != 0
 
 - name: Register the matrix-bot unit (daemon-reload) — always, so it's ready
   ansible.builtin.systemd:

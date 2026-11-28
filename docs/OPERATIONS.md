@@ -3633,7 +3633,8 @@ ENV
 # matrix-bot needs two NATIVE add-ons: better-sqlite3 (its state) and
 # @matrix-org/matrix-sdk-crypto-nodejs (only used with
 # MORPHIT_MATRIX_ENCRYPT=1).  Installs never run dependency install
-# scripts (they run as root), so the add-ons are fetched separately and
+# scripts (they run as root).  better-sqlite3 carries its prebuilt in its
+# npm package; the crypto add-on is downloaded separately.  Both are
 # checked against pinned SHA-256 values: the guided install and the
 # `matrix_bot` Ansible role (roles/morphit/tasks/clone_and_build.yml,
 # "Fetch and check the Matrix bot's two native binaries") do this when
@@ -3641,9 +3642,9 @@ ENV
 cd /opt/morphit
 sudo npm ci --ignore-scripts --workspaces --include-workspace-root \
             --no-audit --no-fund
-#   …then fetch and check the two binaries exactly as that Ansible task
-#   does (same URLs, same pinned hashes).  A tor-only box cannot fetch
-#   them (GitHub is clearnet): use the offline bundle.
+sudo node scripts/fetch-matrix-bot-natives.mjs /opt/morphit
+#   A tor-only box cannot download the crypto add-on (GitHub is
+#   clearnet): use the offline bundle.
 
 # 5. Install the systemd unit (do NOT `enable --now` it by hand — step 6
 #    does that as part of setting your alert username, so the service
@@ -6523,7 +6524,7 @@ secret or account; the IPNS pointer is published only when you've set
 the `MORPHIT_IPNS_KEY` secret.
 
 - **IPFS CID (self-hosted — no pinning service)** — `release.yml`
-  installs the pinned Kubo (v0.42.0, checksum-verified) and computes the
+  installs the pinned Kubo (v0.43.1, checksum-verified) and computes the
   DETERMINISTIC CID of a small **release directory** — the tarball
   (versioned + a stable `morphit-latest.tar.gz`), its `.sha256`, the release
   notes, a `README.md` and a deterministic `metadata.json` (signatures stay on
@@ -14043,6 +14044,8 @@ systemctl status ipfs morphit-ipfs-pin.timer
 sudo systemctl start morphit-ipfs-pin.service    # pin right now
 journalctl -u morphit-ipfs-pin -e --no-pager
 ```
+
+**Kubo itself is updated on upgrade (v1.24.9).** Neither path above runs again on an installed node, so `morphit-ops upgrade` brings an installed `/usr/local/bin/ipfs` that is older than the release's Kubo (now v0.43.1) up to it: from the offline bundle's `vendor/kubo` when the upgrade brought one, else downloaded from dist.ipfs.tech or Kubo's GitHub release (a zero-clearnet node: through Tor only), and kept only when its SHA-512 is the pinned one. A running `ipfs` is restarted and must answer on the new version; if it does not, the previous binary is put back and `ipfs` restarted on it. A newer Kubo you installed yourself is left alone. You will see "IPFS (Kubo): updated v0.42.0 → v0.43.1 …"; no message means it was already current.
 
 **Where the pinner asks for the release.** It reads `MORPHIT_RELEASE_URL` from `/etc/morphit/ipfs-pin.env`, default `http://127.0.0.1:8081/v1/release`, your indexer's own port. If that does not answer, it tries the indexer on the Docker bridge addresses (`172.18.0.1:8081`, then `172.17.0.1:8081`; override the list with `MORPHIT_RELEASE_URL_FALLBACKS`). When a fallback works, it logs which one and the line to put in `ipfs-pin.env`. The IPNS rebroadcast does the same.
 

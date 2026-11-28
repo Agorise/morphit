@@ -40,6 +40,7 @@ for (const [mod, name] of [
 	['../src/lib/logLevelHeal.ts', 'logLevel'],
 	['../src/lib/torOnlyEgressHeal.ts', 'egress'],
 	['../src/lib/torBridgesHeal.ts', 'torBridges'],
+	['../src/lib/kuboVersionHeal.ts', 'kubo'],
 	['../src/lib/osQuietHeal.ts', 'quiet'],
 	['../src/lib/bunkerwebJobsHeal.ts', 'jobs'],
 	['../src/lib/indexerMemoryHeal.ts', 'memory']
@@ -179,10 +180,12 @@ describe('heal wiring in the self-heal phase', () => {
 			// 2026-10-09 (lib/torBridgesHeal.ts): a network that filters plain Tor
 			// gets bridges, before the tor-only egress heal (which relies on Tor).
 			'torBridges',
+			// v1.24.9 (lib/kuboVersionHeal.ts): Kubo, once Tor works, before egress.
+			'kubo',
 			'egress'
 		]);
 		expect(out).toMatch(
-			/HIDDENRPC-DETAIL[\s\S]*SHADOW-DETAIL[\s\S]*DISPLAY-DETAIL[\s\S]*VAPID-DETAIL[\s\S]*LOGLEVEL-DETAIL[\s\S]*RELEASEMONITOR-DETAIL[\s\S]*TORBRIDGES-DETAIL[\s\S]*EGRESS-DETAIL/
+			/HIDDENRPC-DETAIL[\s\S]*SHADOW-DETAIL[\s\S]*DISPLAY-DETAIL[\s\S]*VAPID-DETAIL[\s\S]*LOGLEVEL-DETAIL[\s\S]*RELEASEMONITOR-DETAIL[\s\S]*TORBRIDGES-DETAIL[\s\S]*KUBO-DETAIL[\s\S]*EGRESS-DETAIL/
 		);
 	});
 

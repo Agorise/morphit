@@ -93,6 +93,24 @@ const guard = stripHash(read('scripts/verify-cid-public.sh'));
 	ymlSha && setSha && ymlSha.toLowerCase() === setSha.toLowerCase()
 		? ok('Kubo SHA-512 in sync (release.yml == setup script)')
 		: bad('Kubo SHA-512 DRIFT between release.yml and morphit-ipfs-setup.sh');
+
+	// …and every other place that names the Kubo (fresh installs, offline
+	// bundles, and the upgrade heal that brings installed nodes to it).
+	const all = read('ops/ansible/group_vars/all.yml');
+	const role = read('ops/ansible/roles/ipfs/defaults/main.yml');
+	const bundle = read('scripts/build-offline-bundle.sh');
+	const heal = read('apps/ops-cli/src/lib/kuboVersionHeal.ts');
+	const others: Array<[string, string | undefined, string | undefined]> = [
+		['group_vars/all.yml', all.match(/^morphit_kubo_version:\s*"(v[0-9.]+)"/m)?.[1], all.match(/^morphit_kubo_sha512:\s*"([0-9a-f]{128})"/m)?.[1]],
+		['roles/ipfs/defaults/main.yml', role.match(/^morphit_kubo_version:\s*"(v[0-9.]+)"/m)?.[1], role.match(/^morphit_kubo_sha512:\s*"([0-9a-f]{128})"/m)?.[1]],
+		['build-offline-bundle.sh', bundle.match(/^KUBO_VERSION="(v[0-9.]+)"/m)?.[1], bundle.match(/^KUBO_SHA512="([0-9a-f]{128})"/m)?.[1]],
+		['kuboVersionHeal.ts KUBO_RUNTIME', heal.match(/\bversion:\s*'(v[0-9.]+)'/)?.[1], heal.match(/\bamd64:\s*'([0-9a-f]{128})'/)?.[1]]
+	];
+	for (const [where, v, sha] of others) {
+		v === ymlVer && sha !== undefined && sha === ymlSha?.toLowerCase()
+			? ok(`Kubo version + SHA-512 in sync in ${where} (${v})`)
+			: bad(`Kubo pin DRIFT in ${where}`, `${v} / ${sha?.slice(0, 12)}… vs release.yml ${ymlVer}`);
+	}
 }
 
 // ── 4. stage-release-dir.sh — single deterministic staging path ──────

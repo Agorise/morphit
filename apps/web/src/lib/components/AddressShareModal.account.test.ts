@@ -25,7 +25,7 @@ vi.mock('svelte-i18n', async (orig) => ({
 	_: readable((k: string) => k),
 	locale: readable('en')
 }));
-vi.mock('$blurt/ops/profile', () => ({ getUserBlurtAccount: () => 'kencode' }));
+vi.mock('$blurt/ops/profile', () => ({ getUserBlurtAccount: () => 'sampletrader' }));
 vi.mock('$blurt/accountKeys', () => ({ fetchAccountKeys: async () => null }));
 // Every address was shared from this device before.
 vi.mock('$lib/privacy/addressHistory', () => ({

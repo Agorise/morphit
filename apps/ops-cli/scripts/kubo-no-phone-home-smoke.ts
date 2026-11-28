@@ -16,7 +16,7 @@
  * off and there is no HTTP router or IPNS publisher; and the Ansible role sets
  * the same Routing.Type as the script (no flapping).
  *
- * Live, with MORPHIT_TEST_KUBO (a Kubo 0.42 binary), as root with ip, nft and
+ * Live, with MORPHIT_TEST_KUBO (a Kubo 0.43.1 binary), as root with ip, nft and
  * unshare: a real repo gets the settings through the same script; then
  *  - the config holds no "auto" placeholder and the daemon starts;
  *  - control: with Kubo's defaults (only telemetry and AutoTLS off, as before
@@ -59,10 +59,11 @@ const check = (name: string, ok: boolean, detail = ''): void => {
 	}
 };
 
-// Kubo 0.42.0's values after `ipfs init --profile lowpower` for the keys a
-// phone-home depends on.
+// Kubo 0.43.1's values after `ipfs init --profile lowpower` for the keys a
+// phone-home depends on (read from a real 0.43.1). The telemetry plugin key is
+// not written by init any more (telemetry is off by default since 0.43.1), so
+// `ipfs config` fails for it until the script sets it.
 const KUBO_DEFAULTS: Record<string, string> = {
-	'Plugins.Plugins.telemetry.Config.Mode': '"auto"',
 	'AutoTLS.Enabled': 'null',
 	'AutoConf.Enabled': 'null',
 	Bootstrap: '["auto"]',

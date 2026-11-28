@@ -46,7 +46,7 @@ describe('/v1/witnesses', () => {
 		expect(
 			(await app({ getVotes: async () => null }).request('/v1/witnesses/votes/nobody')).status
 		).toBe(404);
-		const r = await app().request('/v1/witnesses/votes/kencode');
+		const r = await app().request('/v1/witnesses/votes/sampletrader');
 		expect(r.status).toBe(200);
 		expect(r.headers.get('cache-control')).toBe('no-store');
 		expect(((await r.json()) as { votes: string[] }).votes).toEqual(['khrom']);

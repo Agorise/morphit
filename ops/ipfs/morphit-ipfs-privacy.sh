@@ -25,7 +25,8 @@
 # Kubo reads its config at start, so a caller that applies must restart ipfs.
 # POSIX sh. Every value was checked against Kubo v0.42.0's config reference and
 # a real v0.42.0 daemon (starts, serves /ipfs/<cid> from its gateway, opens no
-# outbound connection, and a /ipns/<domain> request makes no DNS query).
+# outbound connection, and a /ipns/<domain> request makes no DNS query), and
+# again against a real v0.43.1 (2026-11-27: the same, on a repo v0.42.0 made).
 set -u
 
 # key<TAB>JSON value. Every node:

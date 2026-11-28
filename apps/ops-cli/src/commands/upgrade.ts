@@ -158,6 +158,7 @@ import { withSpinner, startDotsSpinner, startPausableSpinner } from '../init/spi
 import { runAsync, runSpinning, showOutput, sleepMs, systemctlSpinning } from '../lib/spinRun.ts';
 import { healIpfsPrivacy } from '../lib/ipfsPrivacyHeal.ts';
 import { healIpfsGc } from '../lib/ipfsGcHeal.ts';
+import { heal as healKubo } from '../lib/kuboVersionHeal.ts';
 import {
 	fetchFrontendBaseThroughTor,
 	realBaseFetchRuntime,
@@ -2830,8 +2831,8 @@ export async function runUpgrade(opts: RunUpgradeOptions): Promise<number> {
 
 	// quiet npm's warn-level chatter for the child installs we run during
 	// an upgrade. `npm ci` prints "npm warn deprecated …" for transitive packages
-	// we don't control (matrix-bot-sdk still pulls the old `request` library,
-	// better-sqlite3 pulls prebuild-install), which is noise an operator can't act
+	// we don't control (matrix-bot-sdk still pulls the old `request` library),
+	// which is noise an operator can't act
 	// on and — mid-upgrade — reads like something is wrong. Errors still surface.
 	// Only set for upgrades; a developer's own build keeps full output.
 	if (!checkOnly) process.env.npm_config_loglevel = 'error';
@@ -6503,6 +6504,13 @@ export function afterRestartHealSteps(): Array<[string, () => Promise<void>]> {
 				)
 		],
 		['the Tor bridges heal', () => reportHeal(healTorBridges(healCtx(), selfHealInstallDir()))],
+		// v1.24.9 (lib/kuboVersionHeal.ts): an installed Kubo older than the one
+		// this release names is updated (the bundle's, else downloaded and
+		// checked against its SHA-512); a running ipfs must answer on it, else
+		// the previous binary is put back. Here, not in the self-heal child: a
+		// download through Tor can take minutes, and after the bridges heal, so
+		// a zero-clearnet server's Tor works.
+		['the IPFS (Kubo) update', () => reportHeal(healKubo(healCtx(), selfHealInstallDir()))],
 		// last — up to about four minutes of Tor checks, which the
 		// self-heal child (killed at 300 s) cannot always afford after the
 		// tor-only OS heal, and it may restart Docker, so it waits for the

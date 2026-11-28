@@ -10,9 +10,9 @@
 # Idempotent + safe to re-run. POSIX sh. Must run as root.
 set -eu
 
-KUBO_VERSION="${MORPHIT_KUBO_VERSION:-v0.42.0}"
+KUBO_VERSION="${MORPHIT_KUBO_VERSION:-v0.43.1}"
 KUBO_ARCH="${MORPHIT_KUBO_ARCH:-linux-amd64}"
-KUBO_SHA512="${MORPHIT_KUBO_SHA512:-054c38a0cf66f7d738e25085ad62cb3a42d03d4bac329b7dd25c1d71cf18e1ce87d55b1d1b705b04c65210dca9109973579e0eb1cd72f6341ecb3311d840d156}"          # optional strong pin
+KUBO_SHA512="${MORPHIT_KUBO_SHA512:-ff53b2428794fc8cca39505d28c15b4cceaef4b90a09284f291f611fcdc8c06399690575fc89cbd4d85ef71f3652581296c6f2e710386f887c8edf36b6e89d71}"          # optional strong pin
 DIST="${MORPHIT_KUBO_DIST_BASE:-https://dist.ipfs.tech/kubo}"
 IPFS_USER="${MORPHIT_IPFS_USER:-ipfs}"
 IPFS_HOME="${MORPHIT_IPFS_HOME:-/var/lib/ipfs}"

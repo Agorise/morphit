@@ -111,10 +111,9 @@ jobs:
           node-version: 22
 
       - name: Install workspace dependencies
-        # --ignore-scripts skips native-build steps (better-sqlite3
-        # needs nodejs.org headers which may be restricted).  The
-        # typecheck doesn't actually run any binaries so this is
-        # fine here — but the run-smokes job needs a full install.
+        # --ignore-scripts: no dependency install script runs.  The
+        # typecheck doesn't load any native add-on, so nothing else is
+        # needed here (the smokes job puts the Matrix bot's add-ons in place).
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run typecheck-sweep
@@ -201,10 +200,9 @@ jobs:
 
       - name: Install workspace dependencies
         # --ignore-scripts is SAFE here: the indexer integration tests use
-        # `pg`, not better-sqlite3, so no native build is required — and
-        # skipping postinstall dodges the better-sqlite3 native build (which
-        # the smokes job needs build-essential for) entirely. The @morphit/*
-        # workspace links still materialize under the standard workspace ci.
+        # `pg`, not the Matrix bot's native add-ons, so nothing else is needed.
+        # The @morphit/* workspace links still materialize under the standard
+        # workspace ci.
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Install the PostgreSQL 16 client tools (pg_dump / psql with \restrict)
@@ -359,7 +357,7 @@ jobs:
 
       - name: Install workspace dependencies (with the Matrix bot's native add-ons)
         # No install scripts run. The matrix-bot smokes load two native add-ons;
-        # they are downloaded and checked against pinned SHA-256s
+        # they are put in place and checked against pinned SHA-256s
         # (scripts/fetch-matrix-bot-natives.mjs, the pins Ansible installs use).
         run: |
           set -eu
@@ -453,7 +451,7 @@ jobs:
 
       - name: Install workspace dependencies (with the Matrix bot's native add-ons)
         # No install scripts run. The matrix-bot smokes load two native add-ons;
-        # they are downloaded and checked against pinned SHA-256s
+        # they are put in place and checked against pinned SHA-256s
         # (scripts/fetch-matrix-bot-natives.mjs, the pins Ansible installs use).
         run: |
           set -eu

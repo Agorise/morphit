@@ -2460,8 +2460,8 @@ describe("the frontend is built from this release's pinned nginx base", () => {
 		const out = await s.run();
 		expect(out.forwarding).toBe('refreshed');
 		expect(s.refreshes).toBe(1);
-		expect(s.info.join(' ')).toMatch(
-			/pinned base image \(nginx:1\.30\.7-alpine, label read back\)/
+		expect(s.info.join(' ')).toContain(
+			`pinned base image (${FRONTEND_BASE.split('@')[0]}, label read back)`
 		);
 	});
 	it('still on an older base after the rebuild: a calm warning with the command', async () => {

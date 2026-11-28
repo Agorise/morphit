@@ -30,7 +30,7 @@ vi.mock('svelte-i18n', async (orig) => ({
 	_: readable((k: string) => k),
 	locale: readable('en')
 }));
-const own = vi.hoisted(() => ({ account: 'kencode' }));
+const own = vi.hoisted(() => ({ account: 'sampletrader' }));
 vi.mock('$blurt/ops/profile', () => ({ getUserBlurtAccount: () => own.account }));
 vi.mock('$blurt/accountKeys', () => ({ fetchAccountKeys: async () => null }));
 vi.mock('$lib/privacy/addressHistory', () => ({
@@ -48,7 +48,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
-	own.account = 'kencode';
+	own.account = 'sampletrader';
 });
 
 async function settle() {

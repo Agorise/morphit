@@ -393,8 +393,8 @@ describe('missed-block samples', () => {
 describe('votes', () => {
 	it('reads the account’s witness votes and proxy', async () => {
 		const { svc } = setup();
-		expect(await svc.getVotes('kencode')).toEqual({
-			account: 'kencode',
+		expect(await svc.getVotes('sampletrader')).toEqual({
+			account: 'sampletrader',
 			votes: ['khrom'],
 			proxy: null,
 			max_votes: 30

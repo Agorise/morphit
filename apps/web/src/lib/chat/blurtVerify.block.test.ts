@@ -50,7 +50,7 @@ const transfer = (amount = '2743.000 BLURT') => ({
 	ref_block_num: 1,
 	ref_block_prefix: 1,
 	expiration: '2026-11-06T17:00:00',
-	operations: [['transfer', { from: 'kencode', to: 'josiemoto', amount, memo: '' }]],
+	operations: [['transfer', { from: 'sampletrader', to: 'josiemoto', amount, memo: '' }]],
 	extensions: [],
 	signatures: []
 });
@@ -63,7 +63,7 @@ const block = (ids: string[], txs: unknown[]) => ({
 });
 const expectArgs = (blockNum?: number, amount = 2743) => ({
 	recipient: 'josiemoto',
-	sender: 'kencode',
+	sender: 'sampletrader',
 	amountBlurt: amount,
 	memo: '',
 	...(blockNum !== undefined ? { block: blockNum } : {})

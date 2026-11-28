@@ -52,8 +52,8 @@ die()  { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 # Keep these in lock-step with the roles.  ── Kubo pin: ipfs role
 # (morphit_kubo_version / morphit_kubo_sha512).  ── Node: major = morphit-setup.sh
 # NODE_MAJOR_MIN, group_vars morphit_node_version and package.json engines.
-KUBO_VERSION="v0.42.0"
-KUBO_SHA512="054c38a0cf66f7d738e25085ad62cb3a42d03d4bac329b7dd25c1d71cf18e1ce87d55b1d1b705b04c65210dca9109973579e0eb1cd72f6341ecb3311d840d156"
+KUBO_VERSION="v0.43.1"
+KUBO_SHA512="ff53b2428794fc8cca39505d28c15b4cceaef4b90a09284f291f611fcdc8c06399690575fc89cbd4d85ef71f3652581296c6f2e710386f887c8edf36b6e89d71"
 # The ONE exact Node pin of an offline install (the roles and morphit-setup.sh
 # require major 22 and take what the bundle carries). Keep it on the newest
 # 22.x release: an installed offline node takes this runtime at its next
@@ -145,8 +145,8 @@ mkdir -p "${VENDOR}/node" "${VENDOR}/kubo"
 # morphit-setup.sh + the morphit role to use it as-is and never touch the registry.
 # The MCP deploy (ops/scripts/deploy-mcp.sh) copies its runtime packages out of
 # this same tree, so nothing else needs an npm cache.
-# No install scripts run; the Matrix bot's two native add-ons are fetched and
-# checked against pinned SHA-256s (scripts/fetch-matrix-bot-natives.mjs).
+# No install scripts run; the Matrix bot's two native add-ons are put in place
+# and checked against pinned SHA-256s (scripts/fetch-matrix-bot-natives.mjs).
 log "1/6  Installing app dependencies (npm ci, no install scripts)…"
 npm ci --ignore-scripts --no-audit --no-fund
 node "${REPO_ROOT}/scripts/fetch-matrix-bot-natives.mjs" "${REPO_ROOT}"

@@ -188,7 +188,7 @@ jobs:
       - name: Install workspace dependencies
         # No install scripts: the lockfile's packages are unpacked, nothing they
         # ship is run. The two native add-ons the Matrix bot (and its smokes)
-        # load are then downloaded and checked against pinned SHA-256s
+        # load are then put in place and checked against pinned SHA-256s
         # (scripts/fetch-matrix-bot-natives.mjs, the pins Ansible installs use).
         run: |
           set -eu
@@ -485,8 +485,8 @@ jobs:
         env:
           TARBALL: ${{ steps.ver.outputs.tarball }}
           TAG: ${{ steps.ver.outputs.tag }}
-          KUBO_VERSION: v0.42.0
-          KUBO_SHA512: 054c38a0cf66f7d738e25085ad62cb3a42d03d4bac329b7dd25c1d71cf18e1ce87d55b1d1b705b04c65210dca9109973579e0eb1cd72f6341ecb3311d840d156
+          KUBO_VERSION: v0.43.1
+          KUBO_SHA512: ff53b2428794fc8cca39505d28c15b4cceaef4b90a09284f291f611fcdc8c06399690575fc89cbd4d85ef71f3652581296c6f2e710386f887c8edf36b6e89d71
         run: |
           set -u
           # 1. Install the pinned Kubo (checksum-verified) into a scratch dir.

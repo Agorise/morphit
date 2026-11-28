@@ -19,7 +19,7 @@ vi.mock('svelte-i18n', async (orig) => ({
 	locale: readable('en')
 }));
 vi.mock('$stores/identity', () => ({ liveIdentity: readable(null) }));
-vi.mock('$blurt/ops/profile', () => ({ getUserBlurtAccount: () => 'kencode' }));
+vi.mock('$blurt/ops/profile', () => ({ getUserBlurtAccount: () => 'sampletrader' }));
 vi.mock('$blurt/sign', () => ({
 	prepareUnsignedTransfer: vi.fn(),
 	signTransferWithKey: vi.fn(),

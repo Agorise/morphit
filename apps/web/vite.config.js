@@ -82,6 +82,9 @@ export default defineConfig({
 		// contention.  Same dynamic-class defense as an earlier fix
 		// applied to relay; preemptively closes the gap before
 		// the next flake surfaces.
-		testTimeout: 30_000
+		testTimeout: 30_000,
+		// Node 25+ defines its own localStorage/sessionStorage globals, which
+		// shadow the ones the tests install; turn them off in the test workers.
+		poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } }
 	}
 });

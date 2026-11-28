@@ -60,7 +60,7 @@ describe('GET /tx/:id?block=N (v1.23.4)', () => {
 		ref_block_num: 1,
 		ref_block_prefix: 2,
 		expiration: '2026-11-07T20:44:00',
-		operations: [['transfer', { from: 'kencode', to: 'josiemoto', amount: '3804.602 BLURT' }]],
+		operations: [['transfer', { from: 'sampletrader', to: 'josiemoto', amount: '3804.602 BLURT' }]],
 		extensions: [],
 		signatures: ['1f']
 	};

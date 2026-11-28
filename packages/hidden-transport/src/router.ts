@@ -241,6 +241,16 @@ export class HiddenServiceRoutingDispatcher extends Dispatcher {
 
 	/** Error a request through the handler per undici's contract. */
 	#refuse(handler: Dispatcher.DispatchHandler, err: Error): boolean {
+		// Node 26's fetch (undici 8) hands a handler with only the newer
+		// callbacks: onError does not exist there, and calling only it would
+		// leave the request waiting forever. Undici reports a request that
+		// fails before it starts with onResponseError(null, err), so do that
+		// whenever the handler has it.
+		const h = handler as { onResponseError?: (controller: null, e: Error) => void };
+		if (typeof h.onResponseError === 'function') {
+			h.onResponseError(null, err);
+			return true;
+		}
 		try {
 			handler.onConnect?.(() => {});
 		} catch {

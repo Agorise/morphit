@@ -1,6 +1,6 @@
 {
 	"name": "morphit-web",
-	"version": "1.24.8",
+	"version": "1.24.9",
 	"private": true,
 	"type": "module",
 	"description": "Morphit web frontend — SvelteKit SSG, PWA, No-JS read-only paths",
@@ -58,6 +58,7 @@
 		"@noble/hashes": "^1.8.0",
 		"@noble/secp256k1": "^2.1.0",
 		"@scure/bip39": "^1.4.0",
+		"buffer": "^5.7.1",
 		"bytebuffer": "^5.0.1",
 		"jspdf": "4.2.1",
 		"libsodium-wrappers-sumo": "0.7.15",

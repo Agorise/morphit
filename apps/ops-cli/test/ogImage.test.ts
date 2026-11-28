@@ -257,7 +257,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	process.env = { ...savedEnv };
+	// Restore key by key: since Node 26 a replaced process.env object no
+	// longer reaches child processes, so it must stay the real one.
+	for (const k of Object.keys(process.env)) if (!(k in savedEnv)) delete process.env[k];
+	Object.assign(process.env, savedEnv);
 	rmSync(root, { recursive: true, force: true });
 });
 

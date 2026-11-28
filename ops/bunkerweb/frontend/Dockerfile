@@ -20,7 +20,7 @@
 # `morphit-ops upgrade`, which restarts it for you. You only need to
 # rebuild this image (`docker compose up -d --build frontend`) if you
 # run WITHOUT the docker-compose nginx.conf mount.
-# The base is pinned by digest (nginx 1.30.7, the stable line, on Alpine
+# The base is pinned by digest (nginx 1.30.8, the stable line, on Alpine
 # 3.24), so every box builds from the same bytes and a re-pushed tag cannot
 # change them; the digest is the multi-platform index from the official
 # image's repo-info.  ci.yml (scripts/check-frontend-base.mjs) asks Docker
@@ -28,8 +28,8 @@
 # release is being published can be an empty placeholder (v1.24.6 pinned
 # one).  The label lets `morphit-ops upgrade` see which base a running
 # frontend was built from and rebuild an older one.
-FROM nginx:1.30.7-alpine@sha256:3bc3836dc0be3b811f238210360bf8e7ca8a2d0effdae46160bf1f3578710051
-LABEL org.morphit.frontend-base="nginx:1.30.7-alpine@sha256:3bc3836dc0be3b811f238210360bf8e7ca8a2d0effdae46160bf1f3578710051"
+FROM nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+LABEL org.morphit.frontend-base="nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3"
 
 # Drop the stock default server (it also listens on :80) and install
 # Morphit's routing as the only server block.

@@ -146,15 +146,18 @@
 
 - name: Fetch and check the Matrix bot's two native binaries (bot enabled only)
   # matrix-bot-sdk needs @matrix-org/matrix-sdk-crypto-nodejs (E2EE) and
-  # better-sqlite3 (its store), both NATIVE.  Their own install scripts would
-  # download them from GitHub unverified; with --ignore-scripts above nothing ran,
-  # so they are fetched here — only when the bot is on — and each is checked
-  # against the SHA-256 pinned below (the GitHub release assets for exactly the
-  # versions in package-lock.json, Node 22 / ABI 127).  A file that does not
-  # match is replaced by a download that is itself checked before it is put in
-  # place; a download that does not match stops the install loudly.  An offline
-  # bundle already carries them: they are checked the same way.  A tor-only
-  # box never downloads them (GitHub is clearnet): it needs the offline bundle.
+  # better-sqlite3 (its store), both NATIVE.  The crypto add-on's own install
+  # script would download it from GitHub unverified; with --ignore-scripts above
+  # nothing ran, so it is fetched here — only when the bot is on — and checked
+  # against the SHA-256 pinned below (the GitHub release asset for exactly the
+  # version in package-lock.json).  A file that does not match is replaced by a
+  # download that is itself checked before it is put in place; a download that
+  # does not match stops the install loudly.  A tor-only box never downloads it
+  # (GitHub is clearnet): it needs the offline bundle.  better-sqlite3 (13.x)
+  # carries its prebuilt inside the npm package (N-API, any Node 22+), already
+  # checked by npm against the lockfile: it is checked against its own pin too,
+  # a build/ copy that would be loaded first is removed, and it is loaded once.
+  # The same pins are in scripts/fetch-matrix-bot-natives.mjs (upgrades).
   when: enable_matrix_bot | default(false)
   vars:
     morphit_matrix_crypto_dir: "{{ morphit_repo_path }}/node_modules/@matrix-org/matrix-sdk-crypto-nodejs"
@@ -164,19 +167,16 @@
       x64: f9b8ca0350a2085d189e06b19ffada5689ef843a394705e473a1106893d9f483
       arm64: c1c166690787b12a6bd97070871e8c729082b7d3d3038e15d100612df15e2881
     morphit_sqlite_dir: "{{ morphit_repo_path }}/node_modules/better-sqlite3"
-    morphit_sqlite_tarball_sha256:
-      x64: ea6a09d12d43cca31782ab0e09ecf442b8e2a49f5a02b219f5f117a6601ed306
-      arm64: 7bdf1d50d7ba21f91a4d3c31da7b1acc1c10d7ef51dd887a6e07d851a75388da
-    # …and of the better_sqlite3.node inside each tarball.
-    morphit_sqlite_node_sha256:
-      x64: d7d9272b12d11c1dc2bb787741b1b7c4037d336155f316ace3420410c28fda37
-      arm64: 2bdcfde76d902d1b83aa957fc359aa37b98e7291d6103f57da4a802ee1cb1aef
+    # prebuilds/linux-<cpu>.node inside the better-sqlite3 13.2.0 npm package.
+    morphit_sqlite_prebuilt_sha256:
+      x64: 1a03a2916dd210925f8a074d460f0f7a2a28b1aeed2a1c3e2bf1a3b0322276cf
+      arm64: bfa8c1f220b9430cb99c1197d5772e255aad3c90847572a202b29872ce1bcb4e
   block:
     - name: Read the versions package-lock.json installed
       ansible.builtin.command:
         cmd: >-
           node -p "require('{{ morphit_matrix_crypto_dir }}/package.json').version + ' ' +
-          require('{{ morphit_sqlite_dir }}/package.json').version + ' ' + process.versions.modules"
+          require('{{ morphit_sqlite_dir }}/package.json').version"
       register: morphit_native_versions
       changed_when: false
 
@@ -184,11 +184,11 @@
       ansible.builtin.fail:
         msg: >-
           The Matrix bot's native binaries are pinned for matrix-sdk-crypto-nodejs
-          0.1.0-beta.6 and better-sqlite3 11.10.0 on Node 22, but this tree has
-          {{ morphit_native_versions.stdout }} (versions, Node ABI). Update the pinned
-          sums in roles/morphit/tasks/clone_and_build.yml together with
-          package-lock.json. The rest of the node runs fine; alerts stay off.
-      when: morphit_native_versions.stdout | trim != '0.1.0-beta.6 11.10.0 127'
+          0.1.0-beta.6 and better-sqlite3 13.2.0, but this tree has
+          {{ morphit_native_versions.stdout }}. Update the pinned sums in
+          roles/morphit/tasks/clone_and_build.yml together with package-lock.json.
+          The rest of the node runs fine; alerts stay off.
+      when: morphit_native_versions.stdout | trim != '0.1.0-beta.6 13.2.0'
 
     - name: Check the Matrix crypto binary already present
       ansible.builtin.stat:
@@ -219,48 +219,47 @@
         - (morphit_matrix_crypto_bin.stat.checksum | default('')) != morphit_matrix_crypto_sha256[morphit_native_arch]
         - morphit_tor_only | default(false)
 
-    - name: Check the better-sqlite3 binary already present
+    - name: Check the better-sqlite3 prebuilt in the npm package
       ansible.builtin.stat:
-        path: "{{ morphit_sqlite_dir }}/build/Release/better_sqlite3.node"
+        path: "{{ morphit_sqlite_dir }}/prebuilds/linux-{{ morphit_native_arch }}.node"
         checksum_algorithm: sha256
       register: morphit_sqlite_bin
 
-    - name: Download the better-sqlite3 prebuilt (pinned SHA-256)
-      ansible.builtin.get_url:
-        url: "https://github.com/WiseLibs/better-sqlite3/releases/download/v11.10.0/better-sqlite3-v11.10.0-node-v127-linux-{{ morphit_native_arch }}.tar.gz"
-        dest: "{{ morphit_repo_path }}/.npm-cache/better-sqlite3-v11.10.0-node-v127-linux-{{ morphit_native_arch }}.tar.gz"
-        checksum: "sha256:{{ morphit_sqlite_tarball_sha256[morphit_native_arch] }}"
-        mode: "0644"
-      register: morphit_sqlite_tarball
-      when:
-        - (morphit_sqlite_bin.stat.checksum | default('')) != morphit_sqlite_node_sha256[morphit_native_arch]
-        - not (morphit_tor_only | default(false))
-
-    - name: Unpack the better-sqlite3 prebuilt
-      ansible.builtin.unarchive:
-        src: "{{ morphit_sqlite_tarball.dest }}"
-        dest: "{{ morphit_sqlite_dir }}"
-        remote_src: true
-        owner: root
-        group: root
-      when:
-        - (morphit_sqlite_bin.stat.checksum | default('')) != morphit_sqlite_node_sha256[morphit_native_arch]
-        - not (morphit_tor_only | default(false))
-
-    - name: Re-check the better-sqlite3 binary
-      ansible.builtin.stat:
-        path: "{{ morphit_sqlite_dir }}/build/Release/better_sqlite3.node"
-        checksum_algorithm: sha256
-      register: morphit_sqlite_bin2
-
-    - name: Stop when the better-sqlite3 binary is not the pinned one
+    - name: Stop when the better-sqlite3 prebuilt is not the pinned one
       ansible.builtin.fail:
         msg: >-
-          {{ morphit_sqlite_dir }}/build/Release/better_sqlite3.node is not the pinned
-          better-sqlite3 11.10.0 build for this machine (a tor-only node does not
-          download it: use the offline bundle). The rest of the node runs fine
-          without it — Matrix alerts just stay off until it is in place.
-      when: (morphit_sqlite_bin2.stat.checksum | default('')) != morphit_sqlite_node_sha256[morphit_native_arch]
+          {{ morphit_sqlite_dir }}/prebuilds/linux-{{ morphit_native_arch }}.node is not the
+          pinned better-sqlite3 13.2.0 build for this machine. The rest of the node runs
+          fine without it — Matrix alerts just stay off until it is in place.
+      when: (morphit_sqlite_bin.stat.checksum | default('')) != morphit_sqlite_prebuilt_sha256[morphit_native_arch]
+
+    - name: Remove a better-sqlite3 build folder (it would be loaded before the checked prebuilt)
+      ansible.builtin.file:
+        path: "{{ morphit_sqlite_dir }}/build"
+        state: absent
+
+    - name: Load better-sqlite3 once, as nobody (never as root, since loading runs the package code)
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - -u
+          - nobody
+          - --
+          - node
+          - -e
+          - "const D = require(process.argv[1]); const d = new D(':memory:'); if (d.prepare('select 1 as x').get().x !== 1) process.exit(3); d.close();"
+          - "{{ morphit_sqlite_dir }}"
+      register: morphit_sqlite_load
+      changed_when: false
+      failed_when: false
+
+    - name: Stop when better-sqlite3 does not load
+      ansible.builtin.fail:
+        msg: >-
+          better-sqlite3 13.2.0 did not load on this machine's Node
+          ({{ (morphit_sqlite_load.stderr | default('')) | regex_search('(?m)^[A-Za-z]*Error: .*$') | default('exit ' ~ morphit_sqlite_load.rc, true) }}).
+          The rest of the node runs fine without it — Matrix alerts just stay off until it loads.
+      when: morphit_sqlite_load.rc != 0
 
 - name: Preserve the CANONICAL prebuilt web frontend (shipped in the release tarball)
   # A federated operator must serve @morphit's EXACT frontend bytes to pass the
