@@ -97,7 +97,8 @@ write_release_info() {
 if [ "${1:-}" = "--release-info-only" ]; then write_release_info; exit 0; fi
 if [ "${1:-}" = "--tar-only" ]; then
 	write_release_info
-	tar --no-wildcards-match-slash "${BUNDLE_EXCLUDES[@]}" -czf "${2:?--tar-only <out.tar.gz>}" .
+	# --mode=go-w: no member is group- or world-writable, whatever the umask.
+	tar --mode=go-w --no-wildcards-match-slash "${BUNDLE_EXCLUDES[@]}" -czf "${2:?--tar-only <out.tar.gz>}" .
 	exit 0
 fi
 

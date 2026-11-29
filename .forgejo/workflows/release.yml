@@ -24,6 +24,16 @@ concurrency:
   group: morphit-release-${{ github.ref }}
   cancel-in-progress: false
 
+# Every run step starts with umask 022. Since the Forgejo runner moved to
+# v12, a job container starts with umask 000: what a step writes came out
+# world-writable, so the permission checks under test refused their own
+# fixtures, and a release tarball would carry world-writable files. The
+# runner splits this line and passes the step's script as $0; `sh -e` is
+# how a container job runs a step otherwise.
+defaults:
+  run:
+    shell: sh -c 'umask 022 && exec sh -e "$0"' {0}
+
 jobs:
   release:
     name: Build + publish release tarball
@@ -70,6 +80,11 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+      - name: Check the umask is 022, and drop group/other write from the checkout
+        # The checkout above ran under the runner's umask, which may be 000.
+        run: |
+          [ "$(umask)" = 0022 ] || { echo "::error::this step runs with umask $(umask), not 0022: defaults.run.shell did not apply" >&2; exit 1; }
+          chmod -R go-w .
 
       - name: Restore annotated tag (actions/checkout strips signatures)
         # Forgejo Actions (and GitHub Actions) ship a version of
@@ -341,6 +356,8 @@ jobs:
         run: |
           set -eu
           STAGE=$(mktemp -d)
+          # --mode=go-w: no member is group- or world-writable, whatever the
+          # umask the checkout or the build ran under.
           tar --exclude='./node_modules' \
               --exclude='./.git' \
               --exclude='./out' \
@@ -352,6 +369,7 @@ jobs:
               --exclude='./packages/*/dist' \
               --exclude='*.log' \
               --exclude='./private' \
+              --mode=go-w \
               -czf "${STAGE}/${TARBALL}" .
           mv "${STAGE}/${TARBALL}" "./${TARBALL}"
           rmdir "${STAGE}"

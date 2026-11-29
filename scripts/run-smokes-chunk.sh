@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -u
+# The smokes' fixtures are written as on a server (umask 022); a runner
+# that starts with umask 000 would make them world-writable.
+umask 022
 START="${1:-1}"; END="${2:-9999}"
 repo="$(cd "$(dirname "$0")/.." && pwd)"; cd "$repo"
 

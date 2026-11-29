@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Morphit — run all tsx-runnable smoke scenarios.
 set -u
+# The smokes' fixtures are written as on a server (umask 022); a runner
+# that starts with umask 000 would make them world-writable.
+umask 022
 
 # ─── Alert repeat-suppression OFF for the whole suite ────────────────
 # emit() suppresses an identical (module, event, payload) for 6h, which is right

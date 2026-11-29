@@ -449,6 +449,62 @@ for (const wf of workflowFiles) {
 	}
 }
 
+/* ---------------- invariant: every step runs with umask 022 ----------------
+ *
+ * (v1.24.9) Since the Forgejo runner moved to v12, a job container starts with
+ * umask 000: what a step wrote came out world-writable, so the permission checks
+ * under test refused their own fixtures (three smoke runners failed), and a
+ * release tarball would carry world-writable files. Each workflow sets one
+ * shell for every run step that sets umask 022 first and then runs the step
+ * the way a container job otherwise does (`sh -e`), and the step after every
+ * checkout fails when the umask is not 022 and drops group/other write from
+ * the checked-out files (the checkout itself runs under the runner's umask).
+ */
+for (const file of workflowFiles) {
+	const rel = relative(REPO_ROOT, file);
+	const text = readFileSync(file, 'utf8');
+	const name = `${rel}: every run step starts with umask 022`;
+	const shell = /^defaults:\n {2}run:\n {4}shell: (.+)$/m.exec(text)?.[1];
+	if (shell !== `sh -c 'umask 022 && exec sh -e "$0"' {0}`) {
+		fail(name, `top-level defaults.run.shell is ${shell ?? 'missing'}`);
+	} else if (/^\s+shell:/m.test(text.replace(/^defaults:\n {2}run:\n {4}shell: .+$/m, ''))) {
+		fail(name, 'a job or step sets its own shell, which would skip the umask');
+	} else {
+		pass(name);
+	}
+	const lines = text.split('\n');
+	const checkouts = lines.flatMap((l, i) =>
+		/^\s+(- )?uses: actions\/checkout@/.test(l) ? [i] : []
+	);
+	const unguarded = checkouts.filter((i) => {
+		let j = i + 1;
+		while (j < lines.length && !/^ {6}- /.test(lines[j]!)) j++;
+		const step = lines.slice(j, j + 6).join('\n');
+		return !(
+			/^ {6}- name: Check the umask is 022/.test(lines[j] ?? '') &&
+			/\[ "\$\(umask\)" = 0022 \] \|\| \{[^}]*exit 1; \}/.test(step) &&
+			/^\s+chmod -R go-w \.$/m.test(step)
+		);
+	});
+	const gname = `${rel}: the step after every checkout checks umask 022 and drops group/other write`;
+	if (checkouts.length === 0) fail(gname, 'no actions/checkout step found');
+	else if (unguarded.length > 0)
+		fail(
+			gname,
+			`checkout at line(s) ${unguarded.map((i) => i + 1).join(', ')} is not followed by it`
+		);
+	else pass(`${gname} (${checkouts.length})`);
+}
+{
+	const release = readFileSync(join(WORKFLOWS_DIR, 'release.yml'), 'utf8');
+	const bundle = readFileSync(join(REPO_ROOT, 'scripts', 'build-offline-bundle.sh'), 'utf8');
+	const name = 'the release tarball and the offline bundle are packed with tar --mode=go-w';
+	/^\s+--mode=go-w \\\n\s+-czf "\$\{STAGE\}\/\$\{TARBALL\}" \.$/m.test(release) &&
+	/^\s+tar --mode=go-w .*-czf/m.test(bundle)
+		? pass(name)
+		: fail(name, 'a packer lost --mode=go-w');
+}
+
 let failed = 0;
 for (const r of results) {
 	if (r.passed) {

@@ -129,6 +129,25 @@ With these changes (and better-sqlite3 13.2.0 and `buffer`), the full suite on N
 24.22.3 and 26.13.1 gave the same result as v1.24.8 on Node 22. The website built on Node 26 is the same as on Node 24 (all 454 pages and every
 script and style file, apart from per-build ids and minified names).
 
+### CI and the release build run with umask 022
+
+The Forgejo runner moved to v12, which starts each job container with umask 000. On the first push
+of this release, three smoke runners failed: every file their fixtures wrote was world-writable, and
+Morphit's permission checks correctly refused them (shipped v1.24.8 fails the same way under umask
+000). Worse, a release built that way would have carried world-writable files to the servers. The
+published v1.24.8 tarball is clean, so no release has been built like that.
+
+- Both workflows run every step through `sh -c 'umask 022 && exec sh -e "$0"' {0}`
+  (`defaults.run.shell`). The runner splits that line and passes the step's script as `$0`, and
+  `sh -e` is how a container job ran a step before.
+- The step after every checkout fails when the umask is not 0022, and drops group and other write
+  from the checked-out files (the checkout itself runs under the runner's umask).
+- The release tarball and the offline bundle are packed with `tar --mode=go-w`, so no member is
+  group- or world-writable whatever umask the build ran under.
+- `run-smokes.sh` and `run-smokes-chunk.sh` set `umask 022` themselves.
+- `ci-workflow-hardening-smoke` checks all four (7 mutations, each caught). The three failing runners
+  pass through `run-smokes-chunk.sh` started from a `umask 000` shell.
+
 ### Also
 
 - The outbound reference list in `group_vars/all.yml` names the hosts v1.24.8 added
