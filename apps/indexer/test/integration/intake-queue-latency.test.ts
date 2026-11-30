@@ -347,13 +347,16 @@ describe.skipIf(!INTEGRATION_ENABLED)('what the intake queue costs a message', (
 		// The measured speed here: budget is not yet the binding constraint.
 		expect(derive(5.75)).toBe(VERIFY_QUEUE_MAX_FOR_TEST);
 		// A modest VPS: the budget binds, and the queue gets shallower.
-		expect(derive(10), '4600/10 = 460, below the 500 ceiling').toBe(460);
-		expect(derive(20), '4600/20 = 230').toBe(230);
-		// Each of those still fits the allowance, which is the whole point.
-		for (const cost of [10, 20, 40]) {
+		expect(derive(10), '4600/(10 x 1.5) = 306, below the 500 ceiling').toBe(306);
+		expect(derive(20), '4600/(20 x 1.5) = 153').toBe(153);
+		// Each of those still fits the allowance, which is the whole point, and
+		// still fits when the queue drains 1.4x slower than the estimate: the
+		// estimate is a mean, and on a loaded box the queue drained at up to
+		// 1.46x it. Without headroom, every slow box sat exactly on the edge.
+		for (const cost of [8, 10, 15, 20, 40]) {
 			expect(
-				derive(cost) * cost,
-				`at ${cost}ms a full queue must still fit ${QUEUE_ALLOWANCE_MS}ms`
+				derive(cost) * cost * 1.4,
+				`at ${cost}ms (draining at 1.4x that) a full queue must still fit ${QUEUE_ALLOWANCE_MS}ms`
 			).toBeLessThanOrEqual(QUEUE_ALLOWANCE_MS);
 		}
 		// Except at the floor, where the honest answer is that this box cannot

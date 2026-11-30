@@ -1352,6 +1352,59 @@ console.log('');
 	else bad('the bound does not vary with the measured cost — it is not derived');
 }
 
+// ── 2i-quater. THE COST IS THE PERIOD THE QUEUE DRAINS AT ────────────
+//
+// The derivation above is only as good as the cost it is given. A queued
+// message waits, per message ahead of it, for the whole period: the
+// verification AND the yield after it, where the rest of the instance runs
+// (requests, streams, database replies). Timed before the yield, the estimate
+// left that out and ran about a quarter under the real period on a loaded CI
+// runner, so the derived depth overshot the allowance.
+//
+// Made deterministic: a task that holds the event loop for HOLD_MS on every
+// turn, so the rest of the instance is a known, large share of each period.
+{
+	const HOLD_MS = 60;
+	const N = 30;
+	const intake = federationChatFastRoute(makeDb());
+	let holding = true;
+	// Once per turn: an immediate queued from an immediate runs on the NEXT
+	// turn, so this cannot starve the loop.
+	const hold = (): void => {
+		const until = performance.now() + HOLD_MS;
+		while (performance.now() < until) {
+			/* the rest of the instance, busy */
+		}
+		if (holding) setImmediate(hold);
+	};
+	const t0 = performance.now();
+	setImmediate(hold);
+	const res = await intake.app.request('/', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ trxs: Array.from({ length: N }, () => buildSignedChatTx()) })
+	});
+	const deadline = Date.now() + 30_000;
+	while (intake.stats().verified < N && Date.now() < deadline) await sleep(1);
+	const periodMs = (performance.now() - t0) / N;
+	holding = false;
+	const own = intake.stats().verifyCostMs;
+	if (res.status !== 202 || intake.stats().verified !== N)
+		bad(`the held batch was not verified (${res.status}, ${intake.stats().verified}/${N})`);
+	else if (own >= periodMs * 0.8)
+		ok(
+			`the cost estimate is the period the queue drains at (${own.toFixed(0)}ms against ` +
+				`${periodMs.toFixed(0)}ms a message, with the rest of the instance busy between them)`
+		);
+	else
+		bad(
+			`the instance estimates ${own.toFixed(0)}ms a message, but its queue drained at ` +
+				`${periodMs.toFixed(0)}ms`,
+			'the time the rest of the instance runs between messages is not counted, so the ' +
+				'derived depth admits a queue it cannot clear in time'
+		);
+}
+
 // ── 2i-ter. THE REPLAY MEMORY CANNOT BE FLUSHED TO MAKE ROOM ─────────
 //
 // The replay window above is closed by TIME. This is the other way in: flush

@@ -616,7 +616,7 @@ fi
 # produces. A slow VPS would go back to accepting messages it cannot deliver
 # inside the budget, and telling the sending peer it had them.
 snapshot "$ROUTE"
-printf '%s' '	const derived = Math.floor(QUEUE_WAIT_ALLOWANCE_MS / Math.max(verifyCostMs, 0.1));' > "$WORK/.needle"
+printf '%s' '	const derived = Math.floor(QUEUE_WAIT_ALLOWANCE_MS / budgetedCostMs);' > "$WORK/.needle"
 printf '%s' '	const derived = VERIFY_QUEUE_MAX;' > "$WORK/.repl"
 if mutate "$ROUTE" "$WORK/.needle" "$WORK/.repl"; then
 	expect_caught 'M48 the intake bound ignores the measured cost' "$ROUTE" 'not derived'

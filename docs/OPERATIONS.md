@@ -14422,7 +14422,7 @@ An indexer older than v1.18.0 has no federation block, and the line is omitted e
 | `recentFailures` | `federationDiagnostics` | the last 20 failures: peer origin, reason, and `localFault` — true when the push never left your machine |
 | `networksSuspected` | `federationDiagnostics` | local faults recorded against a network that has **not** been taken off the list, by name and count — see the Lokinet note below |
 | `verified` / `shed` | `federationIntake` | pushes from peers that were checked and displayed, and pushes declined because the queue was already as deep as this box can clear in time |
-| `admissionDepth` / `verifyCostMs` | `federationIntake` | how many pushes this box will queue before declining, and the measured cost of one signature check — see below |
+| `admissionDepth` / `verifyCostMs` | `federationIntake` | how many pushes this box will queue before declining, and the measured time each one holds the queue (its signature check and what runs before the next) — see below |
 | `replayTableFull` / `replayQuota` | `federationIntake` | pushes declined to protect the replay memory: because the whole memory was full, or because one account already holds its share of it (250 entries). Non-zero `replayQuota` is one account pushing far faster than anyone types — see "When someone floods fast chat" below |
 | `refusedLocally` / `dispatchedAfterChain` | `federation` | chat sends this instance would not pass to peers because they were malformed, oversized or mixed with other operations; and sends it could not verify itself, so it held them until the Blurt node accepted them |
 
@@ -14434,13 +14434,16 @@ checks ahead of it — the length of the queue is really a length of *time*, and
 how much time depends on how fast your hardware is.
 
 Since v1.18.0 your instance measures its own checks and queues only as deep as
-it can still clear inside six seconds. When that bound is below the maximum,
+it can still clear inside six seconds. Since v1.24.9 the measurement includes
+the time the rest of the instance runs between checks, and the bound keeps a
+margin of half again, because the measurement is an average and a busy box runs
+over it. When that bound is below the maximum,
 `morphit-ops health` says so:
 
 ```
       Fed. chat:     3 peer(s) (120 delivered, 8 failed)
             ↳ received 97 from peers, 61 shed
-            ↳ intake queue held to 252 (18.2ms per check) so pushes still land inside 6s — extra pushes go by chain
+            ↳ intake queue held to 168 (18.2ms per check) so pushes still land inside 6s — extra pushes go by chain
 ```
 
 **This is the design working, not a fault.** A declined push is carried by the

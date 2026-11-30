@@ -210,6 +210,10 @@ queue-wait allowance (6,000 ms minus a 1,400 ms transport allowance) divided
 by the measured cost of one verification, never below 64 (`BATCH_MAX`) and
 never above 500. The cost estimate starts at a pessimistic 20 ms, so a
 freshly started instance admits 230 and relaxes as it measures itself.
+Since v1.24.9 the cost is the whole period between messages (the yield
+included) and is multiplied by 1.5 (`COST_HEADROOM`) before dividing, so a
+fresh instance admits 153: on a loaded CI runner the queue drained at 1.16x
+the estimate and the 500-deep queue it admitted missed the allowance.
 `/v1/health` reports it as `admissionDepth` and `verifyCostMs`. The
 `/v1/broadcast` route had no such bound on its own pre-send check until
 v1.21.14; it now runs at most `PRE_VERIFY_PER_SEC` (40) a second and defers

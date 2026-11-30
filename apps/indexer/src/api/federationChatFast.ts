@@ -218,6 +218,19 @@ const COST_EWMA_ALPHA = 0.1;
 const INITIAL_VERIFY_COST_MS = 20;
 
 /**
+ * How far the cost may run over its estimate before a full queue misses the
+ * allowance. The estimate is a smoothed mean of the last few dozen messages,
+ * and the period the queue then drains at is above it about half the time, more
+ * on a box whose load moves: dividing the allowance by the mean alone left a
+ * full queue on a knife edge on every slow box. Measured on a loaded core (two
+ * or three busy loops beside the indexer, 12-26 ms a message, 22 runs), the
+ * queue drained at up to 1.46x the estimate. 1.5 covers that. Shedding is the
+ * safe direction (a shed message goes by chain), and a fast box is still held
+ * only by the ceiling: 500 x 5.75 ms x 1.5 = 4.3 s.
+ */
+const COST_HEADROOM = 1.5;
+
+/**
  * The admission bound for a given per-verification cost. PURE, and exported,
  * for a reason worth recording.
  *
@@ -236,7 +249,8 @@ const INITIAL_VERIFY_COST_MS = 20;
  * between asserting behaviour and asserting a definition.
  */
 export function admissionDepthFor(verifyCostMs: number): number {
-	const derived = Math.floor(QUEUE_WAIT_ALLOWANCE_MS / Math.max(verifyCostMs, 0.1));
+	const budgetedCostMs = Math.max(verifyCostMs, 0.1) * COST_HEADROOM;
+	const derived = Math.floor(QUEUE_WAIT_ALLOWANCE_MS / budgetedCostMs);
 	return Math.min(VERIFY_QUEUE_MAX, Math.max(ADMISSION_FLOOR, derived));
 }
 
@@ -629,10 +643,16 @@ export function federationChatFastRoute(
 					// chain is still carrying it.
 					refused++;
 				}
+				// Sampled AFTER the yield. The next message waits for the whole
+				// period, and the yield is where the rest of the instance runs
+				// (requests, streams, the database's replies): on a loaded box that
+				// is a real share of it. Sampled before the yield, the estimate ran
+				// about a quarter under the period the queue actually drains at,
+				// and the derived depth overshot the allowance.
+				await yieldToEventLoop();
 				verifyCostMs =
 					COST_EWMA_ALPHA * Math.max(0, performance.now() - startedAt) +
 					(1 - COST_EWMA_ALPHA) * verifyCostMs;
-				await yieldToEventLoop();
 			}
 		} finally {
 			working = false;

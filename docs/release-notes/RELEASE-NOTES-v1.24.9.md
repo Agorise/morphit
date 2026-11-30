@@ -48,6 +48,15 @@ it is checked against the SHA-256 this release names and loaded once before the 
 zero-clearnet server no longer needs the offline bundle for it (the Matrix crypto add-on is still
 downloaded from GitHub, as before).
 
+### Fast chat on a slow server
+
+**Nothing to do.** A server measures how long each incoming fast-chat message holds its queue and
+accepts only as many as it can still show inside six seconds; the rest go by chain, as every chat
+message did before fast chat. That measurement now includes the time the rest of the server runs
+between messages, and the bound keeps a margin of half again. On a slow or busy server,
+`morphit-ops health` may show `intake queue held to N` with a smaller N than before. Messages
+past it still arrive, by chain.
+
 ### Not in this release
 
 - **BunkerWeb 1.6.18** is still a release candidate (rc3, 2026-11-05). HTTP/2 stays off until a
@@ -148,6 +157,26 @@ published v1.24.8 tarball is clean, so no release has been built like that.
 - `ci-workflow-hardening-smoke` checks all four (7 mutations, each caught). The three failing runners
   pass through `run-smokes-chunk.sh` started from a `umask 000` shell.
 
+### Fast-chat intake: the cost is the whole period, with headroom (`federationChatFast.ts`)
+
+The second push of this release failed CI's `intake-queue-latency` test: on a slow runner the
+intake admitted 500 messages, then drained them at 9.46 ms each, 4.7 s against the 4.6 s the queue
+may take. The file is unchanged since v1.24.8; the runner was slower than before. Reproduced with
+busy loops on the indexer's core: three of four runs failed on the old code.
+
+- The per-message cost is sampled after the yield to the event loop, not before it. The next
+  message waits for the whole period, and the yield is where the rest of the instance runs. Before,
+  the estimate ran up to 27% under the period on a loaded core.
+- `admissionDepthFor` divides the allowance by 1.5 times the cost (`COST_HEADROOM`). The estimate
+  is a smoothed mean, so a full queue derived from the mean alone sat on the edge on every slow box.
+  Over 22 loaded runs the queue drained at up to 1.46x the estimate. A fast box is still held only by
+  the ceiling (500 at 5.75 ms is 4.3 s with the margin); a fresh instance admits 153 instead of 230.
+- `federation-chat-fast-smoke` +1: with the event loop held for 60 ms each turn, the estimate must
+  be the period the queue drained at. It fails when the sample is taken before the yield (61 ms
+  against 125 ms). `intake-queue-latency` pins the headroom (a full queue still fits draining at
+  1.4x the estimate); without it, or at 1.15, it fails. With both changes, 22 of 22 loaded runs
+  pass.
+
 ### Also
 
 - The outbound reference list in `group_vars/all.yml` names the hosts v1.24.8 added
@@ -158,4 +187,5 @@ published v1.24.8 tarball is clean, so no release has been built like that.
 
 ### Docs
 
-OPERATIONS.md (Kubo updated on upgrade; the Kubo pin; the Matrix bot's add-ons by hand).
+OPERATIONS.md (Kubo updated on upgrade; the Kubo pin; the Matrix bot's add-ons by hand; the fast-chat
+intake bound). ADR 0052 (the intake bound).
