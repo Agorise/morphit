@@ -734,12 +734,16 @@ These are the operator's responsibility:
   early in the morning (§25b), which is how BunkerWeb and the frontend's nginx get
   their fixes. Each upgrade reads the settings back from apt. The
   admin hears about it only when it stops working. Where a fix is not
-  out yet, the upgrade closes what it can: since v1.24.6 HTTP/2 is
+  out yet, the upgrade closes what it can: from v1.24.6 HTTP/2 was
   off on every Morphit web server (BunkerWeb `HTTP2=no`, no `http2`
   in the shipped or copied nginx sites, checked in the running
-  nginx) until BunkerWeb ships nginx 1.30.7, because CVE-2026-123633
-  and CVE-2026-123007 let a stranger run code through nginx's HTTP/2
-  code (`nginx-served-hardening-smoke` asks a real nginx for h2).
+  nginx), because CVE-2026-123633 and CVE-2026-123007 let a stranger
+  run code through nginx's HTTP/2 code in every nginx before 1.30.7
+  (`nginx-served-hardening-smoke` asks a real nginx for h2). Since
+  v1.24.9 the upgrade moves BunkerWeb to 1.6.20 (nginx 1.30.9, which
+  also fixes the six nginx bugs of 2026-12 that 1.30.8 has), checks it,
+  puts the old one back from a full copy if any check fails, and turns
+  HTTP/2 on again only there (OPERATIONS.md §32).
 - **Key rotation.** The relay's active key should be rotated
   quarterly or on suspicion of compromise, per OPERATIONS.md §8
   (on the server, `sudo morphit-ops edit-active-key` checks the new

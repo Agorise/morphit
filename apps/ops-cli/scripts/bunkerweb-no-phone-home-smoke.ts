@@ -11,23 +11,26 @@
  * manual compose file.
  *
  * Always:
- *  - every BunkerWeb 1.5.10 setting that makes it reach a third party is
+ *  - every BunkerWeb 1.6.20 setting that makes it reach a third party is
  *    effectively off (a key that is absent takes BunkerWeb's default);
  *  - the scheduler runs Morphit's list of internal jobs and Pro plugin file
- *    (ops/bunkerweb/scheduler/), mounted read-only over the image's: BunkerWeb's
- *    mmdb-country, mmdb-asn, update-check and download-pro-plugins jobs reach
- *    db-ip.com, api.github.com and assets.bunkerity.com whatever the settings.
+ *    (ops/bunkerweb/scheduler/1.6/), mounted read-only over the image's:
+ *    BunkerWeb's mmdb-country, mmdb-asn, update-check and download-pro-plugins
+ *    jobs reach db-ip.com, api.github.com and assets.bunkerity.com whatever the
+ *    settings. (The 1.5.10 files in ops/bunkerweb/scheduler/ stay for servers
+ *    still on 1.5.10.)
  *
- * With MORPHIT_BW_SRC (a BunkerWeb v1.5.10 checkout) the override files are
+ * With MORPHIT_BW_SRC (a BunkerWeb v1.6.20 checkout; 1.6.19's lists and settings
+ * are the same) the override files are
  * also compared with the image's: same settings, only those jobs gone.
  *
  * Live, as root with MORPHIT_BW_SRC and MORPHIT_BW_DEPS (the scheduler's Python
- * packages, e.g. `python3.12 -m pip install --require-hashes --target <dir>
- * -r src/scheduler/requirements.txt -r src/common/gen/requirements.txt
- * -r src/common/db/requirements.txt` in that checkout): runs BunkerWeb's REAL
- * scheduler (bunkerweb-egress/run.sh: every job once, the config generator,
- * the push to the instance) in a network namespace where every connection
- * attempt and DNS lookup is recorded, and asserts
+ * packages, e.g. `python3.13 -m pip install --require-hashes --target <dir>
+ * -r src/scheduler/requirements.txt` in that checkout) and python3.13, openssl
+ * and sqlite3 here: runs BunkerWeb's REAL scheduler (bunkerweb-egress/
+ * scheduler-run.sh: its entrypoint, every job once, the config generator, the
+ * push to the instance) in a network namespace where every connection attempt
+ * and DNS lookup is recorded, and asserts
  *  - control: with BunkerWeb's defaults it DOES try db-ip.com and
  *    api.bunkerweb.io (the harness sees attempts);
  *  - Morphit's template and example: no attempt to anything but the instance
@@ -55,6 +58,8 @@ import {
 	bunkerwebSettingsProblems
 } from '../src/lib/bunkerwebPrivacy.ts';
 import { parseEnvText, renderAnsibleTemplate, repoPath, REPO } from './ansible-template-render.ts';
+import { buildUsb, missingTools, runScheduler, testCert } from './bunkerweb-egress/harness.ts';
+import { ACME_CONF, BW_NEW } from '../src/lib/bunkerweb16Heal.ts';
 
 let pass = 0;
 let fail = 0;
@@ -71,7 +76,6 @@ const check = (name: string, ok: boolean, detail = ''): void => {
 const wizard = {
 	morphit_domain: 'trade.example.org',
 	morphit_instance_tor_address: 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz234567.onion',
-	bunkerweb_docker_gid: '999',
 	morphit_repo_path: '/opt/morphit'
 };
 const templateEnv = renderAnsibleTemplate(
@@ -85,7 +89,7 @@ const templateCompose = renderAnsibleTemplate(
 );
 const manualCompose = readFileSync(repoPath('ops/bunkerweb/docker-compose.yml'), 'utf8');
 
-// BunkerWeb 1.5.10's defaults for the settings that make it reach a third
+// BunkerWeb 1.6.20's (= 1.6.19's) defaults for the settings that make it reach a third
 // party (src/common/core/*/plugin.json), and what each one does when on.
 const OUTBOUND: Array<{ key: string; dflt: string; safe: (v: string) => boolean; what: string }> = [
 	{
@@ -170,10 +174,19 @@ for (const [label, text] of [
 
 // ── the scheduler's job overrides, in both compose files ────────────────
 const OVERRIDES: Array<[string, string]> = [
-	['ops/bunkerweb/scheduler/jobs-plugin.json', '/usr/share/bunkerweb/core/jobs/plugin.json'],
-	['ops/bunkerweb/scheduler/mmdb-local.py', '/usr/share/bunkerweb/core/jobs/jobs/mmdb-local.py'],
-	['ops/bunkerweb/scheduler/pro-plugin.json', '/usr/share/bunkerweb/core/pro/plugin.json']
+	['ops/bunkerweb/scheduler/1.6/jobs-plugin.json', '/usr/share/bunkerweb/core/jobs/plugin.json'],
+	[
+		'ops/bunkerweb/scheduler/1.6/mmdb-local.py',
+		'/usr/share/bunkerweb/core/jobs/jobs/mmdb-local.py'
+	],
+	['ops/bunkerweb/scheduler/1.6/pro-plugin.json', '/usr/share/bunkerweb/core/pro/plugin.json']
 ];
+// The 1.5.10 ones, for servers still on 1.5.10 (lib/bunkerwebJobsHeal.ts).
+for (const f of ['jobs-plugin.json', 'mmdb-local.py', 'pro-plugin.json'])
+	check(
+		`ops/bunkerweb/scheduler/${f} (BunkerWeb 1.5.10) is still in the release`,
+		existsSync(repoPath(`ops/bunkerweb/scheduler/${f}`))
+	);
 /** Read-only bind mounts (source, target) of the service using the scheduler image. */
 function schedulerBinds(composeText: string): Array<[string, string]> {
 	// PyYAML (Ansible's own parser, already needed to render the template).
@@ -245,7 +258,16 @@ check(
 );
 
 const SRC = process.env.MORPHIT_BW_SRC ?? '';
-const srcOk = SRC !== '' && existsSync(join(SRC, 'src/common/core/jobs/plugin.json'));
+const isCheckout = SRC !== '' && existsSync(join(SRC, 'src/common/core/jobs/plugin.json'));
+const srcVersion = isCheckout ? readFileSync(join(SRC, 'src/VERSION'), 'utf8').trim() : '';
+// A checkout of another version would prove nothing about the one Morphit runs.
+if (isCheckout)
+	check(
+		`MORPHIT_BW_SRC is BunkerWeb ${BW_NEW}, the version Morphit pins`,
+		srcVersion === BW_NEW,
+		`it is ${srcVersion || 'unknown'}`
+	);
+const srcOk = isCheckout && srcVersion === BW_NEW;
 if (srcOk) {
 	const orig = (rel: string): Record<string, unknown> =>
 		JSON.parse(readFileSync(join(SRC, rel), 'utf8')) as Record<string, unknown>;
@@ -274,89 +296,36 @@ if (srcOk) {
 	);
 } else
 	check(
-		'skipped the comparison with BunkerWeb 1.5.10: MORPHIT_BW_SRC is not a BunkerWeb checkout',
+		`skipped the comparison with BunkerWeb ${BW_NEW}: MORPHIT_BW_SRC is not a ${BW_NEW} checkout`,
 		true
 	);
 
 // ── live: BunkerWeb's real scheduler, every attempt recorded ────────────
 const DEPS = process.env.MORPHIT_BW_DEPS ?? '';
-const has = (b: string): boolean => spawnSync('sh', ['-c', `command -v ${b}`]).status === 0;
-const live =
-	srcOk &&
-	DEPS !== '' &&
-	existsSync(DEPS) &&
-	process.getuid?.() === 0 &&
-	['ip', 'nft', 'unshare', 'python3.12'].every(has);
+const PY = process.env.MORPHIT_BW_PY ?? 'python3.13';
+const missing = missingTools(PY);
+const live = srcOk && DEPS !== '' && existsSync(DEPS) && missing === null;
 if (!live)
 	check(
-		'skipped the live run: needs root, ip, nft, unshare, python3.12, MORPHIT_BW_SRC and MORPHIT_BW_DEPS',
+		`skipped the live run: needs MORPHIT_BW_SRC, MORPHIT_BW_DEPS${missing ? ` and ${missing}` : ''}`,
 		true
 	);
 else {
 	const work = mkdtempSync(join(tmpdir(), 'bw-nph-'));
 	try {
-		// The scheduler image's /usr/share/bunkerweb (src/scheduler/Dockerfile).
-		const usb = join(work, 'usb');
-		mkdirSync(usb);
-		for (const [from, to] of [
-			['src/common/api', 'api'],
-			['src/common/cli', 'cli'],
-			['src/common/confs', 'confs'],
-			['src/common/db', 'db'],
-			['src/common/core', 'core'],
-			['src/common/gen', 'gen'],
-			['src/common/helpers', 'helpers'],
-			['src/common/settings.json', 'settings.json'],
-			['src/common/utils', 'utils'],
-			['src/scheduler', 'scheduler'],
-			['src/VERSION', 'VERSION']
-		])
-			cpSync(join(SRC, from!), join(usb, to!), { recursive: true });
-		mkdirSync(join(usb, 'deps'));
-		symlinkSync(DEPS, join(usb, 'deps', 'python'));
-		writeFileSync(join(usb, 'INTEGRATION'), 'Docker\n');
-		const harness = join(REPO, 'apps/ops-cli/scripts/bunkerweb-egress/run.sh');
+		const usb = buildUsb(SRC, DEPS, join(work, 'usb'));
 		const mmdb = join(SRC, 'src/bw/misc');
-		const runCase = (name: string, envText: string, binds: Array<[string, string]>) => {
-			const envFile = join(work, `${name}.env`);
-			writeFileSync(envFile, envText);
-			const out = join(work, `out-${name}`);
-			const args = binds.map(([s, t]) => `${s.replace(/^\/opt\/morphit\//, `${REPO}/`)}:${t}`);
-			spawnSync('bash', [harness, usb, mmdb, envFile, out, '180', ...args], {
-				stdio: 'ignore',
-				timeout: 400_000
+		const runCase = (name: string, envText: string, binds: Array<[string, string]>) =>
+			runScheduler({
+				usb,
+				mmdb,
+				envText,
+				binds: binds.map(([s, t]) => [s.replace(/^\/opt\/morphit\//, `${REPO}/`), t] as const),
+				work,
+				name,
+				py: PY,
+				mode: 'instances'
 			});
-			const log = existsSync(join(out, 'scheduler.log'))
-				? readFileSync(join(out, 'scheduler.log'), 'utf8')
-				: '';
-			const hosts = new Set<string>();
-			if (existsSync(join(out, 'audit.log')))
-				for (const line of readFileSync(join(out, 'audit.log'), 'utf8')
-					.split('\n')
-					.filter(Boolean)) {
-					const e = JSON.parse(line) as { ev: string; args: string };
-					const m = /^\('([^']+)', (\d+)/.exec(e.args);
-					if (!m) continue; // unix sockets
-					if (['bunkerweb', 'localhost', '127.0.0.1', '::1'].includes(m[1]!)) continue;
-					hosts.add(`${m[1]}:${m[2]}`);
-				}
-			let sink: string[] = [];
-			try {
-				const j = JSON.parse(readFileSync(join(out, 'sink.json'), 'utf8')) as {
-					nftables: Array<{ set?: { elem?: Array<{ concat: unknown[] }> } }>;
-				};
-				sink = j.nftables.flatMap((x) => x.set?.elem ?? []).map((e) => e.concat.join(' '));
-			} catch {
-				sink = ['(no record)'];
-			}
-			const cache = existsSync(join(out, 'jobs-cache.txt'))
-				? readFileSync(join(out, 'jobs-cache.txt'), 'utf8')
-				: '';
-			const vars = existsSync(join(out, 'nginx/variables.env'))
-				? readFileSync(join(out, 'nginx/variables.env'), 'utf8')
-				: '';
-			return { log, hosts: [...hosts], sink, cache, vars };
-		};
 		const ACME = /(^|\.)api\.letsencrypt\.org:/;
 		const control = runCase(
 			'defaults',
@@ -369,13 +338,23 @@ else {
 				control.hosts.some((h) => h.startsWith('api.bunkerweb.io:')),
 			control.hosts.join(' ') || 'nothing recorded'
 		);
+		// The example as an operator fills it in: the site's name in the certificate path.
+		const exampleName = parseEnvText(exampleEnv).get('SERVER_NAME')!.split(/\s+/)[0]!;
 		for (const [label, envText, binds] of [
-			['template', templateEnv, bindsFor['template compose']!],
-			['manual example', exampleEnv, bindsFor['manual compose']!]
+			[
+				'template',
+				templateEnv,
+				[...bindsFor['template compose']!, ...testCert(work, 'trade.example.org')]
+			],
+			[
+				'manual example',
+				exampleEnv.replace(/\$\{SERVER_NAME\}/g, exampleName),
+				[...bindsFor['manual compose']!, ...testCert(work, exampleName)]
+			]
 		] as const) {
-			const r = runCase(label.replace(/\s/g, '-'), envText, binds);
+			const r = runCase(label.replace(/\s/g, '-'), envText, binds as Array<[string, string]>);
 			check(
-				`${label}: BunkerWeb's scheduler ran every job once and pushed its config`,
+				`${label}: BunkerWeb's scheduler ran every job once and loaded its config into the instance`,
 				/All jobs in run_once\(\) were successful/.test(r.log) &&
 					/Successfully reloaded bunkerweb/.test(r.log),
 				r.log
@@ -408,6 +387,14 @@ else {
 				`${label}: BunkerWeb's generated settings have every privacy setting off (${BUNKERWEB_PRIVACY_SETTINGS.map((x) => x.key).join(', ')})`,
 				r.vars !== '' && problems.length === 0,
 				problems.join('; ') || 'no variables.env'
+			);
+			check(
+				`${label}: HTTP/2 on, HTTP/3 off in what BunkerWeb runs with`,
+				/^HTTP2=yes$/m.test(r.vars) && /^HTTP3=no$/m.test(r.vars)
+			);
+			check(
+				`${label}: Let's Encrypt's check-file location is one of BunkerWeb's custom configs`,
+				(r.configs.get('server-http/morphit_acme.conf') ?? '').includes(ACME_CONF)
 			);
 		}
 	} finally {

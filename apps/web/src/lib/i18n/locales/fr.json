@@ -2781,7 +2781,8 @@
 					"consecutive_dashes": "Deux tirets consécutifs ne sont pas autorisés.",
 					"leading_trailing_dash": "Le nom ne peut pas commencer ni finir par un tiret.",
 					"reserved": "Ce nom est réservé. Choisissez-en un autre.",
-					"rate_limited": "Trop de vérifications en peu de temps. Attendez une minute et réessayez."
+					"rate_limited": "Trop de vérifications en peu de temps. Attendez une minute et réessayez.",
+					"name_high_value": "Ce nom est réservé à un examen de réclamation légitime (court, marque ou mot du dictionnaire commun). Essayez un nom plus long ou personnel. Si vous avez une réclamation légitime, contactez l'opérateur."
 				}
 			},
 			"fee": {

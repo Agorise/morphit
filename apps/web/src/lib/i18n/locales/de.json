@@ -2781,7 +2781,8 @@
 					"consecutive_dashes": "Zwei Bindestriche hintereinander sind nicht erlaubt.",
 					"leading_trailing_dash": "Der Name darf weder mit einem Bindestrich beginnen noch enden.",
 					"reserved": "Dieser Name ist reserviert. Wähle einen anderen.",
-					"rate_limited": "Zu viele Prüfungen in kurzer Zeit. Warte eine Minute und versuch es nochmal."
+					"rate_limited": "Zu viele Prüfungen in kurzer Zeit. Warte eine Minute und versuch es nochmal.",
+					"name_high_value": "Dieser Name ist für die Prüfung legitimer Ansprüche reserviert (kurz, Marke oder gängiges Wort). Probiere einen längeren oder persönlicheren Namen. Bei legitimen Ansprüchen kontaktiere den Betreiber."
 				}
 			},
 			"fee": {

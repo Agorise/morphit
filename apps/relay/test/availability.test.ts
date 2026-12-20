@@ -8,6 +8,8 @@
 
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { registerAvailabilityRoutes } from '../src/api/availability.ts';
 import { Limiter } from '../src/middleware/ratelimit.ts';
@@ -79,6 +81,98 @@ describe('POST /v1/account/availability', () => {
 		expect(body.name).toBe('sally');
 		expect(body.reason).toBeUndefined();
 		expect(stub.getAccount).toHaveBeenCalledWith('sally');
+	});
+
+	it('says a name the create step would refuse as high-value is not available', async () => {
+		// Before: availability said "user001 is available" and the
+		// claim was then refused with name_high_value.
+		const stub = makeStubBlurt(null);
+		const { app, limiter } = makeApp(stub);
+		limiters.push(limiter);
+
+		for (const name of ['user001', 'bitcoin', 'abcd']) {
+			const { status, body } = await post(app, { name });
+			expect(status, name).toBe(200);
+			expect(body.available, name).toBe(false);
+			expect(body.reason, name).toBe('name_high_value');
+		}
+	});
+
+	it('follows the operator policy for high-value names (moderate lets brands through, off lets all through)', async () => {
+		const stub = makeStubBlurt(null);
+		const cases: Array<
+			[policy: 'strict' | 'moderate' | 'off', threshold: number, name: string, available: boolean]
+		> = [
+			['moderate', 4, 'bitcoin', true],
+			['moderate', 4, 'user001', false],
+			['off', 4, 'user001', true],
+			['off', 4, 'abc', true],
+			['strict', 4, 'abcde', true],
+			['strict', 5, 'abcde', false]
+		];
+		for (const [policy, shortNameThreshold, name, available] of cases) {
+			const app = new Hono();
+			const limiter = new Limiter(1000, 60_000);
+			limiters.push(limiter);
+			registerAvailabilityRoutes(app, stub.client, limiter, { policy, shortNameThreshold });
+			const { body } = await post(app, { name });
+			expect(body.available, `${policy}/${shortNameThreshold}/${name}`).toBe(available);
+		}
+	});
+
+	it('every reason it returns has page text in every web locale', async () => {
+		// The register-name page shows availability.reasons.<reason>;
+		// a reason without text falls back to a generic "not allowed".
+		const stub = makeStubBlurt(null);
+		const { app, limiter } = makeApp(stub);
+		limiters.push(limiter);
+		const reasons = new Set<string>();
+		for (const name of [
+			'ab',
+			'a'.repeat(17),
+			'1abc',
+			'ab.cd',
+			'ab_cd',
+			'abcd-',
+			'ab--cd',
+			'morphit',
+			'user001'
+		]) {
+			const { body } = await post(app, { name });
+			if (body.reason) reasons.add(body.reason);
+		}
+		expect(reasons.size).toBe(9);
+		const dir = fileURLToPath(new URL('../../web/src/lib/i18n/locales/', import.meta.url));
+		const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+		expect(files.length).toBeGreaterThanOrEqual(10);
+		for (const f of files) {
+			const loc = JSON.parse(readFileSync(dir + f, 'utf8'));
+			const have = loc.onboarding.register_name.availability.reasons as Record<string, string>;
+			for (const r of reasons)
+				expect(typeof have[r] === 'string' && have[r].length > 0, `${f}: ${r}`).toBe(true);
+		}
+	});
+
+	it('returns available=true for a name plus a year (sws2009)', async () => {
+		const stub = makeStubBlurt(null);
+		const { app, limiter } = makeApp(stub);
+		limiters.push(limiter);
+		const { body } = await post(app, { name: 'sws2009' });
+		expect(body.available).toBe(true);
+	});
+
+	it('a registered high-value name reads as taken, not as high-value', async () => {
+		const stub = makeStubBlurt({
+			name: 'bitcoin',
+			created: '2024-01-01T00:00:00',
+			balance: '0.000 BLURT',
+			pending_claimed_accounts: 0,
+			posting_pubkey: undefined
+		});
+		const { app, limiter } = makeApp(stub);
+		limiters.push(limiter);
+		const { body } = await post(app, { name: 'bitcoin' });
+		expect(body.reason).toBe('already_registered');
 	});
 
 	it('returns available=false with reason=already_registered when on-chain', async () => {

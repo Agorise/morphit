@@ -1,6 +1,6 @@
-# Managed by Ansible — BunkerWeb in all-in-one Docker mode per
-# https://docs.bunkerweb.io/.  Verify against your BunkerWeb
-# version at deploy time; this template targets 1.5.x.
+# Managed by Ansible — BunkerWeb in Docker mode per
+# https://docs.bunkerweb.io/.  This template targets BunkerWeb 1.6.20
+# (group_vars bunkerweb_image / bunkerweb_scheduler_image).
 #
 # Three services:
 #   bunkerweb         — public entry: TLS + WAF, proxies every path to
@@ -80,7 +80,8 @@ services:
     env_file:
       - ./bunkerweb.env
     volumes:
-      - bw-data:/data
+      # No /data here: in BunkerWeb 1.6 the instance keeps nothing; its
+      # scheduler (below) owns the data volume and sends it its settings.
       # Let's Encrypt certs from the host.
       - /etc/letsencrypt:/etc/letsencrypt:ro
     extra_hosts:
@@ -110,24 +111,16 @@ services:
       # its customcert job logs "not a valid file" and the instance
       # falls back to a self-signed cert.
       - /etc/letsencrypt:/etc/letsencrypt:ro
-      # BunkerWeb's scheduler manages the instance via the
-      # Docker API, so it needs the socket.  SECURITY: this is a raw
-      # read-only socket bind; the recommended hardening is a read-only
-      # docker-socket-proxy (BunkerWeb's `bw-docker` pattern) so a
-      # scheduler compromise can't drive the host's Docker — deferred
-      # because it needs real-host validation + a bundled proxy image.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # BunkerWeb 1.6's scheduler reaches the instance by its name
+      # (BUNKERWEB_INSTANCES=bunkerweb in bunkerweb.env): no Docker socket,
+      # so a scheduler compromise cannot drive the host's Docker.
       # Nothing from the internet: BunkerWeb's own GeoIP (db-ip.com), release
       # check (api.github.com) and Pro-plugin (assets.bunkerity.com) jobs run
       # whatever the settings, so the scheduler gets Morphit's job lists
       # instead. The GeoIP files come from the image (mmdb-local.py).
-      - {{ morphit_repo_path }}/ops/bunkerweb/scheduler/jobs-plugin.json:/usr/share/bunkerweb/core/jobs/plugin.json:ro
-      - {{ morphit_repo_path }}/ops/bunkerweb/scheduler/mmdb-local.py:/usr/share/bunkerweb/core/jobs/jobs/mmdb-local.py:ro
-      - {{ morphit_repo_path }}/ops/bunkerweb/scheduler/pro-plugin.json:/usr/share/bunkerweb/core/pro/plugin.json:ro
-    # The socket is root:docker mode 660; the scheduler user (101) needs
-    # the host's docker group to read it.  GID resolved by tasks/main.yml.
-    group_add:
-      - "{{ bunkerweb_docker_gid }}"
+      - {{ morphit_repo_path }}/ops/bunkerweb/scheduler/1.6/jobs-plugin.json:/usr/share/bunkerweb/core/jobs/plugin.json:ro
+      - {{ morphit_repo_path }}/ops/bunkerweb/scheduler/1.6/mmdb-local.py:/usr/share/bunkerweb/core/jobs/jobs/mmdb-local.py:ro
+      - {{ morphit_repo_path }}/ops/bunkerweb/scheduler/1.6/pro-plugin.json:/usr/share/bunkerweb/core/pro/plugin.json:ro
     networks:
       - bunkerweb_net
     depends_on:

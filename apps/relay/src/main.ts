@@ -613,7 +613,10 @@ async function main(): Promise<void> {
 
 	// Mount routes.
 	healthService.register(app);
-	registerAvailabilityRoutes(app, blurt, availLimiter);
+	registerAvailabilityRoutes(app, blurt, availLimiter, {
+		policy: cfg.highValueNamePolicy,
+		shortNameThreshold: cfg.highValueShortNameThreshold
+	});
 	inviteEndpoint.register(app);
 	createEndpoint.register(app);
 	pushEndpoints.register(app);

@@ -33,6 +33,7 @@
 
 import { ask, askYesNo, explain } from '../init/prompt.ts';
 import { startDotsSpinner } from '../init/spinner.ts';
+import { BW_NEW, EDGE_REPO, restoreBunkerwebCopy } from '../lib/bunkerweb16Heal.ts';
 import { runAsync } from '../lib/spinRun.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -288,7 +289,6 @@ export function bunkerwebCommands(
 		);
 	lines.push(
 		`sudo certbot certonly --standalone -d ${d}   # the certificate BunkerWeb serves (port 80 must be free)`,
-		'echo "DOCKER_GID=$(getent group docker | cut -d: -f3)" | sudo tee -a /etc/bunkerweb/.env',
 		'cd /etc/bunkerweb && sudo docker compose up -d'
 	);
 	return {
@@ -382,7 +382,7 @@ export async function detectBunkerWeb(
 
 /** The BunkerWeb image tag the canonical compose pins. Informational
  *  (the compose file is the source of truth); surfaced in narration. */
-export const BUNKERWEB_IMAGE = 'bunkerity/bunkerweb:1.5.10';
+export const BUNKERWEB_IMAGE = `${EDGE_REPO}:${BW_NEW}`;
 
 const DEFAULT_INSTALL_DIR = '/opt/morphit';
 
@@ -676,56 +676,6 @@ async function writeMaybeSudo(path: string, text: string): Promise<boolean> {
 	return (await runHostCmd('cp', [staged, path])) === 0;
 }
 
-/** Add `DOCKER_GID=<gid>` to a Compose `.env` text unless it already sets one.
- *  PURE. `null` text = no file yet. */
-export function withDockerGid(
-	text: string | null,
-	gid: string
-): { text: string; changed: boolean } {
-	const t = text ?? '';
-	if (/^[ \t]*DOCKER_GID[ \t]*=[ \t]*\S/m.test(t)) return { text: t, changed: false };
-	const sep = t === '' || t.endsWith('\n') ? '' : '\n';
-	return { text: `${t}${sep}DOCKER_GID=${gid}\n`, changed: true };
-}
-
-/** The host's `docker` group id, or null. IMPURE. */
-function dockerGroupGid(): string | null {
-	const r = spawnSync('getent', ['group', 'docker'], { encoding: 'utf8', timeout: 5000 });
-	const gid = (r.stdout ?? '').split(':')[2]?.trim() ?? '';
-	return r.status === 0 && /^\d+$/.test(gid) ? gid : null;
-}
-
-/**
- * The shipped compose gives BunkerWeb's scheduler the host's docker group (it
- * finds the BunkerWeb instance only through the Docker API) and refuses to
- * start without `DOCKER_GID` in `<dir>/.env`, which Compose reads. Write it
- * (root, 0640) when missing; keep a value the operator set. IMPURE.
- */
-export async function ensureDockerGidEnv(
-	dir: string,
-	gidOf: () => string | null = dockerGroupGid
-): Promise<{ ok: boolean; detail: string }> {
-	const path = join(dir, '.env');
-	const gid = gidOf();
-	const current = existsSync(path) ? await readMaybeSudo(path) : null;
-	if (existsSync(path) && current === null) return { ok: false, detail: `could not read ${path}` };
-	if (gid === null) {
-		return withDockerGid(current, '0').changed
-			? {
-					ok: false,
-					detail: `this server has no docker group, so DOCKER_GID could not be set in ${path}`
-				}
-			: { ok: true, detail: `${path} already sets DOCKER_GID` };
-	}
-	const next = withDockerGid(current, gid);
-	if (!next.changed) return { ok: true, detail: `${path} already sets DOCKER_GID` };
-	if (!(await writeMaybeSudo(path, next.text)))
-		return { ok: false, detail: `could not write ${path}` };
-	await runHostCmd('chown', ['root:root', path]);
-	await runHostCmd('chmod', ['0640', path]);
-	return { ok: true, detail: `DOCKER_GID=${gid} written to ${path}` };
-}
-
 // ─── Command ────────────────────────────────────────────────────────
 
 function color(enabled: boolean) {
@@ -742,6 +692,25 @@ function color(enabled: boolean) {
 export async function runBunkerWeb(ctx: BunkerWebCtx): Promise<number> {
 	const c = color(ctx.colorEnabled);
 	const json = ctx.flags.json === 'true';
+
+	// `bunkerweb restore`: BunkerWeb back as the newest copy the move to BW_NEW
+	// kept holds it (lib/bunkerweb16Heal.ts), and held there.
+	if (ctx.positional[0] === 'restore') {
+		if (!isRoot()) {
+			console.log(`  Run it with sudo: sudo morphit-ops bunkerweb restore`);
+			return 1;
+		}
+		console.log(`  Putting BunkerWeb back as it was before it moved to ${BW_NEW}, from the copy.`);
+		console.log('  The site is unreachable while BunkerWeb restarts.');
+		const r = await restoreBunkerwebCopy({
+			info: (m) => console.log(`  ${m}`),
+			warn: (m) => console.log(`  ${c.yellow('⚠')} ${m}`),
+			spinner: (l) => startDotsSpinner(l)
+		});
+		console.log('');
+		console.log(`  ${r.verified ? c.green('✓') : c.yellow('⚠')} ${r.detail}`);
+		return r.verified ? 0 : 1;
+	}
 
 	// Asking docker can take seconds on a busy box: under the spinner (to stderr
 	// under --json, so stdout carries only the JSON).
@@ -1138,15 +1107,6 @@ async function runBunkerwebInstaller(
 	}
 
 	// ── 5. Pull + up ────────────────────────────────────────────────
-	const gidEnv = await ensureDockerGidEnv(dstDir);
-	if (!gidEnv.ok) {
-		console.log(`  ${c.red('✗')} ${gidEnv.detail}.`);
-		console.log(
-			`      On this server run:  echo "DOCKER_GID=$(getent group docker | cut -d: -f3)" | sudo tee -a ${dstDir}/.env`
-		);
-		return 1;
-	}
-	console.log(`  ${c.dim(gidEnv.detail)}`);
 	explain(
 		"Now I'll download the BunkerWeb images and start the stack. The\n" +
 			'first pull can take a few minutes depending on your connection.'

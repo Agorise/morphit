@@ -2781,7 +2781,8 @@
 					"consecutive_dashes": "Dwa myślniki pod rząd są niedozwolone.",
 					"leading_trailing_dash": "Nazwa nie może zaczynać się ani kończyć myślnikiem.",
 					"reserved": "Ta nazwa jest zarezerwowana. Wybierz inną.",
-					"rate_limited": "Zbyt wiele sprawdzeń w krótkim czasie. Odczekaj minutę."
+					"rate_limited": "Zbyt wiele sprawdzeń w krótkim czasie. Odczekaj minutę.",
+					"name_high_value": "Ta nazwa jest zarezerwowana do weryfikacji uzasadnionych roszczeń (krótka, marka lub popularne słowo). Spróbuj dłuższej lub bardziej osobistej nazwy. Jeśli masz uzasadnione roszczenie, skontaktuj się z operatorem."
 				}
 			},
 			"fee": {

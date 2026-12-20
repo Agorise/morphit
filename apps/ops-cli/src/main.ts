@@ -296,6 +296,8 @@ function printHelp(): void {
 		'  bunkerweb                       BunkerWeb WAF installer + status: shows whether the WAF is',
 		'                                  running + healthy, and (if not) can install + bring up the',
 		'                                  canonical ops/bunkerweb stack for you, with confirmations.',
+		'  bunkerweb restore               Put BunkerWeb back from the copy its move to 1.6.20 kept',
+		'                                  (1.5.10 or 1.6.19), and keep it there (sudo).',
 		'  health [--url=URL] [--port=N]   Node health: indexer + relay /v1/health (auto-probes the',
 		'                                  Docker bridge if loopback fails), matrix-bot + mcp service',
 		'                                  state, and canary freshness. Needs no config or DB.',

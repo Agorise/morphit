@@ -3,16 +3,17 @@
  *
  * What a fresh BunkerWeb node really runs with — the Ansible template RENDERED
  * with the wizard's variables, and the manual example as an operator copies it
- * — read the way BunkerWeb 1.5.10 reads it: a key that is absent takes
+ * — read the way BunkerWeb 1.6.20 reads it: a key that is absent takes
  * BunkerWeb's default (the table in src/lib/bunkerwebPrivacy.ts, from the
- * 1.5.10 sources; this smoke also checks that 1.5.10 is the version pinned).
+ * 1.5.10 sources, the same in 1.6.19's and 1.6.20's; this smoke also checks that 1.6.20 is
+ * the version pinned).
  *
  * Fails when any feature that sends something about a visitor off the box is
  * effectively on (BunkerNet, DNSBL, the reverse-DNS black/white/grey lists,
  * the anonymous report), when anti-bot is third-party or on a live path, when
  * the two files disagree on a security-relevant setting, or when the manual
  * compose lacks what the template's compose has for the scheduler and the
- * hidden services (Docker socket, Let's Encrypt mount, 127.0.0.1:8090).
+ * hidden services (no Docker socket, Let's Encrypt mount, 127.0.0.1:8090).
  */
 import { readFileSync } from 'node:fs';
 import {
@@ -50,11 +51,11 @@ const files: Array<[string, string]> = [
 const gv = readFileSync(repoPath('ops/ansible/group_vars/all.yml'), 'utf8');
 const manualCompose = readFileSync(repoPath('ops/bunkerweb/docker-compose.yml'), 'utf8');
 check(
-	'the BunkerWeb image pinned in group_vars and the manual compose is 1.5.10 (the defaults table)',
-	/^bunkerweb_image:\s*bunkerity\/bunkerweb:1\.5\.10\b/m.test(gv) &&
-		/^bunkerweb_scheduler_image:\s*bunkerity\/bunkerweb-scheduler:1\.5\.10\b/m.test(gv) &&
+	'the BunkerWeb image pinned in group_vars and the manual compose is 1.6.20 (the defaults table)',
+	/^bunkerweb_image:\s*bunkerity\/bunkerweb:1\.6\.20\b/m.test(gv) &&
+		/^bunkerweb_scheduler_image:\s*bunkerity\/bunkerweb-scheduler:1\.6\.20\b/m.test(gv) &&
 		[...manualCompose.matchAll(/image:\s*bunkerity\/bunkerweb(?:-scheduler)?:(\S+)/g)].every((m) =>
-			/^1\.5\.10\b/.test(m[1]!)
+			/^1\.6\.20\b/.test(m[1]!)
 		)
 );
 
@@ -78,10 +79,16 @@ for (const [label, text] of files) {
 		!env.has('BLACKLIST_ASN')
 	);
 	check(
-		`${label}: no setting BunkerWeb 1.5.10 does not have (USE_BLOCK_REFERRER_NONE, BUNKERWEB_INSTANCES)`,
-		!env.has('USE_BLOCK_REFERRER_NONE') &&
-			!env.has('BLOCK_REFERRER_NONE_URL') &&
-			!env.has('BUNKERWEB_INSTANCES')
+		`${label}: no setting BunkerWeb does not have (USE_BLOCK_REFERRER_NONE, BLOCK_REFERRER_NONE_URL)`,
+		!env.has('USE_BLOCK_REFERRER_NONE') && !env.has('BLOCK_REFERRER_NONE_URL')
+	);
+	check(
+		`${label}: the scheduler reaches the instance by name (BUNKERWEB_INSTANCES=bunkerweb, BunkerWeb 1.6)`,
+		env.get('BUNKERWEB_INSTANCES') === 'bunkerweb'
+	);
+	check(
+		`${label}: HTTP/2 on, HTTP/3 off (BunkerWeb 1.6.20, nginx 1.30.9)`,
+		env.get('HTTP2') === 'yes' && env.get('HTTP3') === 'no'
 	);
 }
 
@@ -118,6 +125,10 @@ const SECURITY_KEYS = [
 	'X_FRAME_OPTIONS',
 	'PERMISSIONS_POLICY',
 	'LOG_FORMAT',
+	'HTTP2',
+	'HTTP3',
+	'BUNKERWEB_INSTANCES',
+	'CUSTOM_CONF_SERVER_HTTP_morphit_acme',
 	...BUNKERWEB_PRIVACY_SETTINGS.map((s) => s.key)
 ];
 {
@@ -134,7 +145,7 @@ const SECURITY_KEYS = [
 // ── the manual compose has what the template's compose has ──────────────
 const templateCompose = renderAnsibleTemplate(
 	'ops/ansible/roles/bunkerweb/templates/docker-compose.yml.j2',
-	{ ...wizard, bunkerweb_docker_gid: '999', morphit_repo_path: '/opt/morphit' }
+	{ ...wizard, morphit_repo_path: '/opt/morphit' }
 );
 const serviceBlock = (text: string, name: string): string =>
 	new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [A-Za-z_-]+:\\n|\\n[A-Za-z]|$)`).exec(
@@ -146,8 +157,12 @@ for (const [label, text] of [
 ] as const) {
 	const sched = serviceBlock(text, 'bunkerweb-scheduler');
 	check(
-		`${label}: the scheduler mounts the Docker socket read-only (BunkerWeb 1.5 finds the instance through it)`,
-		/- \/var\/run\/docker\.sock:\/var\/run\/docker\.sock:ro/.test(sched) && /group_add:/.test(sched)
+		`${label}: the scheduler has no Docker socket and no docker group (BunkerWeb 1.6 reaches the instance by name)`,
+		!/docker\.sock/.test(sched) && !/group_add:/.test(sched) && sched !== ''
+	);
+	check(
+		`${label}: BunkerWeb's instance keeps no /data (its scheduler owns the database)`,
+		!/- bw-data:\/data/.test(serviceBlock(text, 'bunkerweb')) && /- bw-data:\/data/.test(sched)
 	);
 	check(
 		`${label}: the scheduler mounts the Let's Encrypt certificates read-only`,

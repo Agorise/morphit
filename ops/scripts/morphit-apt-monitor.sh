@@ -11,7 +11,8 @@
 #   automatic_updates_stalled    — WARN:     (v1.24.7) security updates wait
 #                                  although this server installs them by
 #                                  itself, and no automatic run succeeded for
-#                                  MORPHIT_APT_STALL_DAYS (2) days
+#                                  MORPHIT_APT_STALL_DAYS (2) days (v1.24.9:
+#                                  read across the monthly log rotation)
 #   restart_pending              — INFO:     (v1.24.7) a restart has been needed
 #                                  for MORPHIT_APT_RESTART_DAYS (2) days or more
 #
@@ -128,23 +129,55 @@ security_count=${security_count:-0}
 # reported only when its automatic runs have stopped succeeding.
 STALL_DAYS=${MORPHIT_APT_STALL_DAYS:-2}
 UU_LOG=${MORPHIT_APT_UU_LOG:-/var/log/unattended-upgrades/unattended-upgrades.log}
+# The settings that turn the automatic runs on (Morphit's own, and Ubuntu's).
+UU_CONF=${MORPHIT_APT_UU_CONF:-/etc/apt/apt.conf.d/52morphit-automatic-updates /etc/apt/apt.conf.d/20auto-upgrades}
 auto_on=$(apt-config dump 2>/dev/null | sed -n 's/^APT::Periodic::Unattended-Upgrade "\(.*\)";$/\1/p' | tail -n 1)
 UU_CMD=${MORPHIT_APT_UU_CMD:-unattended-upgrade}
+# v1.24.9: the log as it was before the last rotation, then the current one.
+# Ubuntu rotates it monthly (compressed, and no new file until the next run
+# writes one), on the night of the 1st, hours before that day's automatic run:
+# reading the current log alone, this reported "never" on the 1st of the month
+# (2026-12-01) on a server whose automatic runs had all succeeded.
+uu_lines() {
+    if [ -f "$UU_LOG.1.gz" ]; then gzip -dc "$UU_LOG.1.gz" 2>/dev/null || true; fi
+    if [ -f "$UU_LOG.1" ]; then cat "$UU_LOG.1" 2>/dev/null || true; fi
+    if [ -f "$UU_LOG" ]; then cat "$UU_LOG" 2>/dev/null || true; fi
+}
 if [ "$security_count" -gt 0 ] && [ "$auto_on" = "1" ] && command -v "$UU_CMD" >/dev/null 2>&1; then
-    last=$(grep -E 'INFO (All upgrades installed|No packages found that can be upgraded unattended)' "$UU_LOG" 2>/dev/null \
+    now=$(date +%s)
+    last=$(uu_lines | grep -E 'INFO (All upgrades installed|No packages found that can be upgraded unattended)' \
            | tail -n 1 | cut -c1-19)
     last_epoch=$(date -d "$last" +%s 2>/dev/null || echo 0)
     [ -n "$last" ] || last_epoch=0
-    since=$(( ( $(date +%s) - last_epoch ) / 86400 ))
-    if [ "$last_epoch" -gt 0 ] && [ "$since" -lt "$STALL_DAYS" ]; then
+    since=$(( ( now - last_epoch ) / 86400 ))
+    # With no successful run in those logs: how long have they been watching?
+    # From their first line, or, with no log at all yet, from when automatic
+    # updates were turned on (the newest of the settings files). A server whose
+    # automatic runs started less than STALL_DAYS ago has not stalled; it has
+    # not had its chance yet (a new install, or automatic updates just on).
+    watching=0
+    if [ "$last_epoch" -eq 0 ]; then
+        first=$(uu_lines | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}' | head -n 1 | cut -c1-19)
+        if [ -n "$first" ]; then
+            watching=$(date -d "$first" +%s 2>/dev/null || echo 0)
+        else
+            for conf in $UU_CONF; do
+                m=$(stat -c %Y "$conf" 2>/dev/null || echo 0)
+                if [ "$m" -gt "$watching" ]; then watching=$m; fi
+            done
+        fi
+    fi
+    if { [ "$last_epoch" -gt 0 ] && [ "$since" -lt "$STALL_DAYS" ]; } \
+        || { [ "$last_epoch" -eq 0 ] && [ "$watching" -gt 0 ] \
+             && [ $(( ( now - watching ) / 86400 )) -lt "$STALL_DAYS" ]; }; then
         # Handled: the next automatic run installs them (Ubuntu also phases
         # some updates in over a few days). The digest says so, nothing more.
         payload='{"security_updates":'$security_count',"total_updates":'$total_count'}'
         emit info updates_pending_info "$payload"
         exit 0
     fi
-    [ "$last_epoch" -gt 0 ] && when="$since day(s) ago" || when="never (no successful run in its log)"
-    payload="{\"security_updates\":$security_count,\"total_updates\":$total_count,\"last_success\":\"$(json_str "$when")\",\"hint\":\"This server installs its security fixes by itself, but its last successful automatic run was $(json_str "$when"). To see why, on this server: sudo unattended-upgrade -v --dry-run ; sudo tail -n 30 $(json_str "$UU_LOG")\"}"
+    [ "$last_epoch" -gt 0 ] && when="$since day(s) ago" || when="never (no successful run in its logs)"
+    payload="{\"security_updates\":$security_count,\"total_updates\":$total_count,\"last_success\":\"$(json_str "$when")\",\"hint\":\"To see why, on this server: sudo unattended-upgrade -v --dry-run ; sudo tail -n 30 $(json_str "$UU_LOG")\"}"
     emit warn automatic_updates_stalled "$payload"
     exit 0
 fi

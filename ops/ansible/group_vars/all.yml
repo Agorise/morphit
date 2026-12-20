@@ -457,8 +457,8 @@ enable_bunkerweb: true
 # docs at deploy time — env-var names sometimes change between
 # major versions.
 # https://docs.bunkerweb.io
-bunkerweb_image: bunkerity/bunkerweb:1.5.10
-bunkerweb_scheduler_image: bunkerity/bunkerweb-scheduler:1.5.10
+bunkerweb_image: bunkerity/bunkerweb:1.6.20
+bunkerweb_scheduler_image: bunkerity/bunkerweb-scheduler:1.6.20
 
 # OWASP CRS paranoia level.  1 = lenient, 4 = paranoid.  3 is the
 # sweet spot for a public-facing API — strict enough to catch

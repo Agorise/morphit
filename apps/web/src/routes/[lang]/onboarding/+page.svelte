@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	import SeedWordList from '$components/SeedWordList.svelte';
 	import LazyLoadError from '$components/LazyLoadError.svelte';
 	import PasswordScope from '$components/PasswordScope.svelte';
 	import { localePath } from '$i18n/path';
@@ -556,14 +557,7 @@
 					class="relative mt-4 rounded-2xl border-2 border-dashed border-ink-200 bg-ink-50 p-5 dark:border-ink-700 dark:bg-ink-950"
 				>
 					{#if showSeed}
-						<ol class="grid grid-cols-2 gap-x-6 gap-y-2 font-mono text-base sm:grid-cols-3">
-							{#each seedWords as word, i}
-								<li class="flex items-baseline gap-2">
-									<span class="w-6 text-right text-xs text-ink-400">{i + 1}.</span>
-									<span class="select-all font-semibold">{word}</span>
-								</li>
-							{/each}
-						</ol>
+						<SeedWordList words={seedWords} />
 					{:else}
 						<div class="flex flex-col items-center gap-3 py-6">
 							<p class="text-sm text-ink-500">{$_('onboarding.backup.hidden_hint')}</p>

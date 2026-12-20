@@ -676,9 +676,9 @@ expect(
 			`LIMIT_CONN_MAX_HTTP2=${settings.LIMIT_CONN_MAX_HTTP2 ?? '(BunkerWeb default 100)'}`
 		);
 		expect(
-			`${label}: HTTP/2 off until BunkerWeb ships nginx 1.30.7 (CVE-2026-123633, CVE-2026-123007)`,
-			settings.HTTP2 === 'no',
-			`HTTP2=${settings.HTTP2 ?? '(BunkerWeb default yes)'}`
+			`${label}: HTTP/2 on and HTTP/3 off: BunkerWeb 1.6.20 runs nginx 1.30.9, which fixes CVE-2026-123633 and CVE-2026-123007 (v1.24.9)`,
+			settings.HTTP2 === 'yes' && settings.HTTP3 === 'no',
+			`HTTP2=${settings.HTTP2 ?? '(BunkerWeb default yes)'} HTTP3=${settings.HTTP3 ?? '(BunkerWeb 1.6 default yes)'}`
 		);
 		expect(
 			`${label}: a visitor may hold ${BW_LIMIT_CONN_MAX_HTTP1} connections over HTTP/1.1, as the upgrade heal writes`,

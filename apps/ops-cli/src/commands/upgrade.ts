@@ -209,6 +209,14 @@ import { heal as healTorOnlyEgress } from '../lib/torOnlyEgressHeal.ts';
 import { heal as healIndexerMemory } from '../lib/indexerMemoryHeal.ts';
 import { heal as healOsQuiet } from '../lib/osQuietHeal.ts';
 import { heal as healBunkerwebJobs } from '../lib/bunkerwebJobsHeal.ts';
+import {
+	ACME_CONF,
+	ACME_CONF_KEY,
+	NGINX_OF,
+	heal as healBunkerweb16,
+	imageTag,
+	nginxHasHttp2Fixes
+} from '../lib/bunkerweb16Heal.ts';
 import { healCanaryRefreshRepo, realCanaryRepoRuntime } from '../lib/canaryRepoHeal.ts';
 import { resolveInstanceOrigin, syncInstanceOrigin } from '../lib/instanceOrigin.ts';
 import {
@@ -6878,6 +6886,24 @@ export async function runWebProxyHealsNow(opts: { readonly background: boolean }
 	let detail: string | undefined;
 	let except: string | undefined;
 	try {
+		// v1.24.9 (lib/bunkerweb16Heal.ts): BunkerWeb 1.5.10 or 1.6.19 → 1.6.20
+		// (nginx 1.30.9; HTTP/2 on again from 1.5.10), checked and put back from its
+		// copy if anything is off.
+		// First: every heal after it then works on the BunkerWeb that runs. It
+		// needs the background unit's time; a shorter run defers it.
+		await reportHeal(
+			healBunkerweb16(
+				{ info, warn, spinner: (l) => startDotsSpinner(l) },
+				{
+					deadline: wwwHealDeadline({
+						background: opts.background,
+						startedAtMs: Date.parse(startedAt),
+						nowMs: Date.now(),
+						uptimeS: process.uptime()
+					})
+				}
+			)
+		);
 		await healBunkerWebWaf(undefined, installBuildDir(), {
 			reloadBudgetMs: opts.background ? 10 * 60_000 : 60_000
 		});
@@ -8561,9 +8587,23 @@ async function healBunkerWebWafSteps(
 	//    instead of one: BunkerWeb's 10 per visitor becomes 64 where the
 	//    operator left the default. Every HTTP2 line counts: the global one and
 	//    any per-site `<name>_HTTP2` (never LIMIT_CONN_MAX_HTTP2). ──
+	//    v1.24.9: only while BunkerWeb's nginx lacks the fixes (BunkerWeb 1.6.18
+	//    and later run 1.30.7+; the move to 1.6.20 turns HTTP/2 back on). ──
+	const edgeNginx =
+		NGINX_OF[imageTag(stack.edge.image)] ??
+		/nginx\/(\d+\.\d+\.\d+)/.exec(
+			(() => {
+				const r = spawnSync('docker', ['exec', bw, 'nginx', '-v'], {
+					encoding: 'utf8',
+					timeout: 20_000
+				});
+				return `${r.stdout ?? ''}${r.stderr ?? ''}`;
+			})()
+		)?.[1] ??
+		null;
 	try {
 		const keys = bwHttp2Keys(env);
-		if (keys.some((k) => unq(getVal(k)).toLowerCase() !== 'no')) {
+		if (!nginxHasHttp2Fixes(edgeNginx) && keys.some((k) => unq(getVal(k)).toLowerCase() !== 'no')) {
 			for (const k of keys) setVal(k, 'no');
 			info(
 				'WAF: HTTP/2 is off until BunkerWeb ships nginx 1.30.7, which fixes two HTTP/2 security bugs (CVE-2026-123633, CVE-2026-123007). Browsers use HTTP/1.1, as over Tor and I2P.'
@@ -8578,6 +8618,30 @@ async function healBunkerWebWafSteps(
 		}
 	} catch {
 		/* keep going */
+	}
+
+	// ── Fix H (v1.24.9): BunkerWeb 1.6's own settings stay Morphit's: HTTP/3
+	//    off (only TCP 443 is published) and Let's Encrypt's check file served
+	//    from the folder Morphit's certbot hook writes to (1.6 serves it only for
+	//    its own ACME client, which Morphit leaves off; lib/bunkerweb16Heal.ts). ──
+	if (/^1\.6\./.test(imageTag(stack.edge.image))) {
+		try {
+			if (unq(getVal('HTTP3')).toLowerCase() !== 'no') {
+				setVal('HTTP3', 'no');
+				info(
+					'WAF: HTTP/3 is off (this server publishes TCP 443 only; BunkerWeb 1.6 turns it on by default).'
+				);
+			}
+			if (unq(getVal(ACME_CONF_KEY)) !== ACME_CONF) {
+				env = env.replace(new RegExp(`^${ACME_CONF_KEY}=.*\n?`, 'gm'), '');
+				setVal(ACME_CONF_KEY, `'${ACME_CONF}'`);
+				info(
+					"WAF: BunkerWeb serves Let's Encrypt's check file again (certificate renewals need it)."
+				);
+			}
+		} catch {
+			/* keep going */
+		}
 	}
 
 	const envChanged = changed;

@@ -59,10 +59,14 @@ const AWAITING_DIGEST = new Set<string>([
 	'.forgejo/workflows/ci.yml|postgres:16',
 	'.forgejo/workflows/release.yml|postgres:16',
 	'scripts/build-offline-bundle.sh|ubuntu:24.04',
-	'ops/ansible/group_vars/all.yml|bunkerity/bunkerweb:1.5.10',
-	'ops/ansible/group_vars/all.yml|bunkerity/bunkerweb-scheduler:1.5.10',
-	'ops/bunkerweb/docker-compose.yml|bunkerity/bunkerweb:1.5.10',
-	'ops/bunkerweb/docker-compose.yml|bunkerity/bunkerweb-scheduler:1.5.10'
+	// BunkerWeb stays tag-pinned on purpose: an offline bundle's loaded image has
+	// no digest in Docker's classic store, so a digest ref would make Compose pull.
+	// The upgrade's move checks the pulled image's digest instead
+	// (IMAGE_DIGESTS in apps/ops-cli/src/lib/bunkerweb16Heal.ts).
+	'ops/ansible/group_vars/all.yml|bunkerity/bunkerweb:1.6.20',
+	'ops/ansible/group_vars/all.yml|bunkerity/bunkerweb-scheduler:1.6.20',
+	'ops/bunkerweb/docker-compose.yml|bunkerity/bunkerweb:1.6.20',
+	'ops/bunkerweb/docker-compose.yml|bunkerity/bunkerweb-scheduler:1.6.20'
 ]);
 
 /** Operator docs that mention `:latest` only to say not to use it. */

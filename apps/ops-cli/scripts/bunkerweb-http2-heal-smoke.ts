@@ -1,6 +1,7 @@
 #!/usr/bin/env tsx
 /**
- * bunkerweb-http2-heal-smoke.ts — v1.24.6, Fix G.
+ * bunkerweb-http2-heal-smoke.ts — v1.24.6, Fix G; v1.24.9: only while
+ * BunkerWeb's nginx lacks the fixes (1.6.19 runs 1.30.8, 1.6.20 1.30.9), and Fix H.
  *
  * CVE-2026-123633 and CVE-2026-123007 let a stranger run code on a server
  * through nginx's HTTP/2 code, in every nginx before 1.30.7. BunkerWeb 1.5.10
@@ -21,6 +22,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { healBunkerWebWaf } from '../src/commands/upgrade.ts';
+import { ACME_CONF, ACME_CONF_KEY, NGINX_OF } from '../src/lib/bunkerweb16Heal.ts';
 
 let pass = 0;
 const fails: string[] = [];
@@ -91,7 +93,7 @@ exit 0
 `;
 
 /** `docker inspect` JSON for the shipped stack, labelled from `etc`. */
-function inspectJson(etc: string): string {
+function inspectJson(etc: string, tag = '1.5.10'): string {
 	const labels = (service: string) => ({
 		'com.docker.compose.project': 'bunkerweb',
 		'com.docker.compose.service': service,
@@ -111,14 +113,18 @@ function inspectJson(etc: string): string {
 		Mounts: []
 	});
 	return JSON.stringify([
-		c('bunkerweb', 'bunkerity/bunkerweb:1.5.10', 'bunkerweb', {
+		c('bunkerweb', `bunkerity/bunkerweb:${tag}`, 'bunkerweb', {
 			'8443/tcp': [{ HostIp: '0.0.0.0', HostPort: '443' }]
 		}),
-		c('bunkerweb-scheduler', 'bunkerity/bunkerweb-scheduler:1.5.10', 'bunkerweb-scheduler')
+		c('bunkerweb-scheduler', `bunkerity/bunkerweb-scheduler:${tag}`, 'bunkerweb-scheduler')
 	]);
 }
 
-async function scenario(env: string, live: string, opts: { composeBroken?: boolean } = {}) {
+async function scenario(
+	env: string,
+	live: string,
+	opts: { composeBroken?: boolean; tag?: string } = {}
+) {
 	const dir = mkdtempSync(join(tmpdir(), 'bw-http2-'));
 	const bin = join(dir, 'bin');
 	const state = join(dir, 'state');
@@ -136,7 +142,7 @@ async function scenario(env: string, live: string, opts: { composeBroken?: boole
 	const envPath = join(etc, 'bunkerweb.env');
 	writeFileSync(envPath, env);
 	writeFileSync(join(etc, 'docker-compose.yml'), 'services: {}\n');
-	writeFileSync(join(state, 'inspect.json'), inspectJson(etc));
+	writeFileSync(join(state, 'inspect.json'), inspectJson(etc, opts.tag));
 	writeFileSync(join(state, 'envpath'), envPath);
 	writeFileSync(
 		join(state, 'model.json'),
@@ -267,6 +273,49 @@ const h2Rendered = (live: string): boolean =>
 	check(
 		'compose cannot recreate → env still fixed on disk, and the heal does not throw',
 		/^HTTP2=no$/m.test(r.env) && !r.threw
+	);
+}
+
+for (const tag of ['1.6.19', '1.6.20']) {
+	console.log(
+		`\n── BunkerWeb ${tag} (nginx ${NGINX_OF[tag]}, v1.24.9): HTTP/2 stays on, Fix H ──\n`
+	);
+	{
+		const env = `${STEADY}\nHTTP2=yes\nLIMIT_CONN_MAX_HTTP1=64\nHTTP3=no\n${ACME_CONF_KEY}='${ACME_CONF}'\n`;
+		const r = await scenario(env, LIVE_H2, { tag });
+		check(
+			`${tag} with Morphit's settings: HTTP2=yes kept, nothing written, nothing recreated`,
+			r.env === env && !recreated(r.calls) && !r.threw
+		);
+	}
+	{
+		const r = await scenario(`${STEADY}\nHTTP2=yes\nLIMIT_CONN_MAX_HTTP1=64\n`, LIVE_H2, { tag });
+		check(
+			`${tag} without HTTP3=no and the check-file location → both written (quoted), HTTP2=yes kept, recreated`,
+			/^HTTP3=no$/m.test(r.env) &&
+				r.env.includes(`\n${ACME_CONF_KEY}='${ACME_CONF}'\n`) &&
+				/^HTTP2=yes$/m.test(r.env) &&
+				recreated(r.calls)
+		);
+	}
+	{
+		const r = await scenario(
+			`${STEADY}\nHTTP2=yes\nLIMIT_CONN_MAX_HTTP1=64\nHTTP3=no\n${ACME_CONF_KEY}=\n`,
+			LIVE_H2,
+			{ tag }
+		);
+		check(
+			`${tag} with an emptied check-file location → written again, once`,
+			(r.env.match(new RegExp(`^${ACME_CONF_KEY}=`, 'gm')) ?? []).length === 1 &&
+				r.env.includes(`${ACME_CONF_KEY}='${ACME_CONF}'`)
+		);
+	}
+}
+{
+	const r = await scenario(`${STEADY}\nHTTP2=yes\nLIMIT_CONN_MAX_HTTP1=64\n`, LIVE_H2);
+	check(
+		'1.5.10 (nginx 1.26.2) still gets HTTP2=no',
+		/^HTTP2=no$/m.test(r.env) && !/^HTTP3=/m.test(r.env)
 	);
 }
 

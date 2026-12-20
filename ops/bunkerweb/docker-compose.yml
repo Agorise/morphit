@@ -1,4 +1,4 @@
-# Morphit — canonical BunkerWeb docker-compose.
+# Morphit — canonical BunkerWeb docker-compose (BunkerWeb 1.6.20).
 # See ops/bunkerweb/README.md for usage.
 #
 # Three services:
@@ -37,7 +37,7 @@ services:
   # lives in the certbot deploy-hook (OPERATIONS.md §35); this covers
   # the first `up` and every re-create.
   bw-init:
-    image: bunkerity/bunkerweb-scheduler:1.5.10
+    image: bunkerity/bunkerweb-scheduler:1.6.20
     container_name: bunkerweb-init
     user: "0:0"
     entrypoint: ["sh", "-c"]
@@ -56,7 +56,7 @@ services:
       - bunkerweb_net
 
   bunkerweb:
-    image: bunkerity/bunkerweb:1.5.10
+    image: bunkerity/bunkerweb:1.6.20
     container_name: bunkerweb
     # PRIVACY (v1.20.0, C1): no Docker log for the public edge.  BunkerWeb's
     # access lines (before LOG_FORMAT in bunkerweb.env drops the address), its
@@ -78,7 +78,8 @@ services:
     env_file:
       - ./bunkerweb.env
     volumes:
-      - bw-data:/data
+      # No /data here: in BunkerWeb 1.6 the instance keeps nothing; its
+      # scheduler (below) owns the data volume and sends it its settings.
       # Let's Encrypt certs from the host (per OPERATIONS.md §35).
       - /etc/letsencrypt:/etc/letsencrypt:ro
     extra_hosts:
@@ -96,7 +97,7 @@ services:
       - bunkerweb-scheduler
 
   bunkerweb-scheduler:
-    image: bunkerity/bunkerweb-scheduler:1.5.10
+    image: bunkerity/bunkerweb-scheduler:1.6.20
     container_name: bunkerweb-scheduler
     restart: unless-stopped
     env_file:
@@ -107,24 +108,16 @@ services:
       # validate and ship the cert; without this mount it logs "not a valid
       # file" and the instance falls back to a self-signed cert.
       - /etc/letsencrypt:/etc/letsencrypt:ro
-      # BunkerWeb 1.5's scheduler finds the instance through the Docker API
-      # (the image's bunkerweb.INSTANCE label); without the socket it never
-      # finds one and never pushes a config.  Read-only bind, as in the
-      # Ansible template.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # BunkerWeb 1.6's scheduler reaches the instance by its name
+      # (BUNKERWEB_INSTANCES=bunkerweb in bunkerweb.env): no Docker socket.
       # Nothing from the internet: BunkerWeb's own GeoIP (db-ip.com), release
       # check (api.github.com) and Pro-plugin (assets.bunkerity.com) jobs run
       # whatever the settings, so the scheduler gets Morphit's job lists
       # instead. The GeoIP files come from the image (mmdb-local.py).  Adjust
       # the path if you cloned morphit somewhere other than /opt/morphit.
-      - /opt/morphit/ops/bunkerweb/scheduler/jobs-plugin.json:/usr/share/bunkerweb/core/jobs/plugin.json:ro
-      - /opt/morphit/ops/bunkerweb/scheduler/mmdb-local.py:/usr/share/bunkerweb/core/jobs/jobs/mmdb-local.py:ro
-      - /opt/morphit/ops/bunkerweb/scheduler/pro-plugin.json:/usr/share/bunkerweb/core/pro/plugin.json:ro
-    # The socket is root:docker mode 660 and the scheduler runs as UID 101, so
-    # it needs the host's docker group.  Put the GID in /etc/bunkerweb/.env
-    # (Compose reads that file):  echo "DOCKER_GID=$(getent group docker | cut -d: -f3)" | sudo tee /etc/bunkerweb/.env
-    group_add:
-      - "${DOCKER_GID:?set DOCKER_GID in /etc/bunkerweb/.env (getent group docker | cut -d: -f3)}"
+      - /opt/morphit/ops/bunkerweb/scheduler/1.6/jobs-plugin.json:/usr/share/bunkerweb/core/jobs/plugin.json:ro
+      - /opt/morphit/ops/bunkerweb/scheduler/1.6/mmdb-local.py:/usr/share/bunkerweb/core/jobs/jobs/mmdb-local.py:ro
+      - /opt/morphit/ops/bunkerweb/scheduler/1.6/pro-plugin.json:/usr/share/bunkerweb/core/pro/plugin.json:ro
     networks:
       - bunkerweb_net
     depends_on:

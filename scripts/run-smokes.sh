@@ -848,6 +848,7 @@ SMOKES=(
 	".:release-packers-exclude-private-smoke"
 	".:ops-harness-anchors-smoke"
 	"apps/ops-cli:bunkerweb-no-phone-home-smoke"
+	"apps/ops-cli:bunkerweb16-migration-smoke"
 	"apps/ops-cli:kubo-no-phone-home-smoke"
 	"apps/ops-cli:tor-plain-probe-execution-smoke"
 )
@@ -855,8 +856,9 @@ SMOKES=(
 # Slow-solo smokes each run a whole toolchain — every workspace's vitest, the
 # typecheck sweep, a cold vite build — and vitest-must-pass alone took 236 s on
 # a 2-CPU host (2026-09-29, ~3,300 unit tests): right at the 240 s default. The
-# two no-phone-home smokes run a real BunkerWeb scheduler / Kubo daemon in a
-# network namespace when their prerequisites are present (2-4 min). They
+# two no-phone-home smokes and the BunkerWeb 1.6 migration smoke run a real
+# BunkerWeb scheduler / Kubo daemon in a network namespace when their
+# prerequisites are present (2-4 min). They
 # get at least MORPHIT_SLOW_SMOKE_TIMEOUT (2400 s; vitest-must-pass took 528 s on an
 # idle 2-CPU host on 2026-10-06, ~4,800 unit tests, and about 1,350 s on 2026-10-30,
 # ~7,800 unit tests, ops-cli alone 676 s); every other smoke keeps
@@ -865,7 +867,7 @@ SMOKES=(
 SLOW_SMOKE_TIMEOUT="${MORPHIT_SLOW_SMOKE_TIMEOUT:-2400}"
 smoke_timeout_for() {
 	case "$1" in
-	vitest-must-pass-smoke | workspace-typecheck-smoke | web-build-smoke | bunkerweb-no-phone-home-smoke | kubo-no-phone-home-smoke)
+	vitest-must-pass-smoke | workspace-typecheck-smoke | web-build-smoke | bunkerweb-no-phone-home-smoke | bunkerweb16-migration-smoke | kubo-no-phone-home-smoke)
 		if [ "$SLOW_SMOKE_TIMEOUT" -gt "$SMOKE_TIMEOUT" ]; then echo "$SLOW_SMOKE_TIMEOUT"; else echo "$SMOKE_TIMEOUT"; fi
 		;;
 	*) echo "$SMOKE_TIMEOUT" ;;

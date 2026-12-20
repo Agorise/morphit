@@ -33,6 +33,9 @@
  * even when nothing in the create handler did.
  */
 
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { classifyHighValueName, isHighValueBlocked } from '../src/policy/highValueName.ts';
 import { SequentialDetector } from '../src/policy/sequentialDetector.ts';
 
@@ -133,6 +136,14 @@ check(
 		'legitimate: `bob-1990` passes both layers',
 		simulate('bob-1990', '203.0.113.0/24', det) === 'passed'
 	);
+	// A short name followed by a year with no dash: refused on
+	// morphit.io before v1.24.9 (`sws2009` read as `sws2` + `009`).
+	for (const n of ['sws2009', 'bob1990', 'ken1975']) {
+		check(
+			`legitimate: \`${n}\` passes both layers`,
+			simulate(n, '203.0.113.0/24', det) === 'passed'
+		);
+	}
 	check(
 		'legitimate: `alice` passes both layers',
 		simulate('alice', '203.0.113.0/24', det) === 'passed'
@@ -183,10 +194,30 @@ check(
 	simulate('abc', '203.0.113.0/24', null, 'off') === 'passed'
 );
 
+// 9. The availability check applies the same policy the create step
+//    does: main.ts must hand the operator's Layer 7 settings to the
+//    availability route (its call site), or a page would say
+//    "available" for a name the claim refuses on a moderate/off/
+//    custom-threshold relay. (The route's behaviour per policy is
+//    in test/availability.test.ts.)
+{
+	const mainSrc = readFileSync(fileURLToPath(new URL('../src/main.ts', import.meta.url)), 'utf8');
+	const call = /registerAvailabilityRoutes\(([^;]*?)\);/s.exec(mainSrc);
+	const args = call?.[1] ?? '';
+	check(
+		'main.ts passes the operator policy and short-name threshold to the availability route',
+		/policy:\s*cfg\.highValueNamePolicy\b/.test(args) &&
+			/shortNameThreshold:\s*cfg\.highValueShortNameThreshold\b/.test(args),
+		call
+			? `call: registerAvailabilityRoutes(${args.replace(/\s+/g, ' ')})`
+			: 'no registerAvailabilityRoutes(...) call found'
+	);
+}
+
 console.log('\n──────────────────────────────────────────────────────');
 if (failures > 0) {
-	console.log(`✗ ${failures}/${failures} scenarios failed`);
+	console.log(`✗ ${failures}/22 scenarios failed`);
 	process.exit(1);
 } else {
-	console.log('✓ all 18 scenarios passed');
+	console.log('✓ all 22 scenarios passed');
 }

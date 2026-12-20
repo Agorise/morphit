@@ -9,7 +9,11 @@
  *   2. Parse body → lowercase + trim the name.
  *   3. Structural validation (cheap, no chain call).
  *   4. If structural passes, chain read.
- *   5. Merge both into one yes/no response.
+ *   5. A free name the create step would refuse under the
+ *      high-value policy (Layer 7) is reported as not available,
+ *      with the same code (`name_high_value`), so the page never
+ *      says "available" for a name the claim will refuse.
+ *   6. Merge into one yes/no response.
  */
 
 import type { Hono, Context } from 'hono';
@@ -18,6 +22,11 @@ import { z } from 'zod';
 import type { BlurtClient } from '../blurt/client.ts';
 import type { Limiter } from '../middleware/ratelimit.ts';
 import { validateBlurtName } from '../policy/name.ts';
+import {
+	classifyHighValueName,
+	isHighValueBlocked,
+	type HighValuePolicy
+} from '../policy/highValueName.ts';
 import { clientIp, canonicalBucketKey } from '../middleware/ip.ts';
 
 const requestSchema = z
@@ -26,11 +35,29 @@ const requestSchema = z
 	})
 	.strict();
 
-export function registerAvailabilityRoutes(app: Hono, blurt: BlurtClient, limiter: Limiter): void {
-	app.post('/v1/account/availability', (c) => handle(c, blurt, limiter));
+/** The high-value name policy the create step enforces. main.ts passes
+ *  the same config values it gives CreateHandler; the defaults are
+ *  CreateHandler's defaults. */
+export interface AvailabilityNamePolicy {
+	readonly policy: HighValuePolicy;
+	readonly shortNameThreshold: number;
 }
 
-async function handle(c: Context, blurt: BlurtClient, limiter: Limiter): Promise<Response> {
+export function registerAvailabilityRoutes(
+	app: Hono,
+	blurt: BlurtClient,
+	limiter: Limiter,
+	namePolicy: AvailabilityNamePolicy = { policy: 'strict', shortNameThreshold: 4 }
+): void {
+	app.post('/v1/account/availability', (c) => handle(c, blurt, limiter, namePolicy));
+}
+
+async function handle(
+	c: Context,
+	blurt: BlurtClient,
+	limiter: Limiter,
+	namePolicy: AvailabilityNamePolicy
+): Promise<Response> {
 	const ip = clientIp(c);
 	// Bucket to /64 (IPv6) or /24 (IPv4) so an attacker controlling
 	// a residential /48 or VPS /56 can't enumerate availability at
@@ -106,6 +133,15 @@ async function handle(c: Context, blurt: BlurtClient, limiter: Limiter): Promise
 
 	if (existing) {
 		return c.json({ name, available: false, reason: 'already_registered' });
+	}
+	// Free on chain: would the create step refuse it anyway? Same rule,
+	// same policy, same code — checked after the chain read so a
+	// registered name still reads as taken.
+	if (namePolicy.policy !== 'off') {
+		const hv = classifyHighValueName(name, { shortNameThreshold: namePolicy.shortNameThreshold });
+		if (hv !== null && isHighValueBlocked(hv, namePolicy.policy)) {
+			return c.json({ name, available: false, reason: 'name_high_value' });
+		}
 	}
 	return c.json({ name, available: true });
 }

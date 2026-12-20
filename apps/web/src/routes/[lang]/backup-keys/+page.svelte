@@ -4,6 +4,7 @@
 	import { DEFAULT_LOCALE, type LocaleCode } from '$i18n/locales';
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
+	import SeedWordList from '$components/SeedWordList.svelte';
 	import Head from '$components/Head.svelte';
 	import PasswordScope from '$components/PasswordScope.svelte';
 	import BusyButton from '$components/BusyButton.svelte';
@@ -455,14 +456,7 @@
 									>
 										⚠ {$_('backup_keys.show_seed.shoulder_warning')}
 									</p>
-									<ol class="grid grid-cols-2 gap-x-6 gap-y-2 font-mono text-base sm:grid-cols-3">
-										{#each seedPhase.words as word, i}
-											<li class="flex items-baseline gap-2">
-												<span class="w-6 text-right text-xs text-ink-400">{i + 1}.</span>
-												<span class="select-all font-semibold">{word}</span>
-											</li>
-										{/each}
-									</ol>
+									<SeedWordList words={seedPhase.words} />
 								</div>
 
 								{#if seedPhase.keys.length > 0}

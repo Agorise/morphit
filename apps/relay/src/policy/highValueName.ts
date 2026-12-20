@@ -354,8 +354,14 @@ const LEET_REVERSE: Readonly<Record<string, string>> = {
  *    - `alex7` (only 1 digit)
  *    - `account999` (long prefix)
  *    - `crypto-noob-2026` (long prefix + year)
+ *    - `sws2009` (four trailing digits: a name plus a year)
+ *
+ *  "EXACTLY 3 digits" means the run of digits at the end: the
+ *  lookbehind refuses a digit right before the three, so `sws2009`
+ *  (a name plus a year) is not read as `sws2` + `009`. Without it,
+ *  every short name followed by a dashless year was refused.
  */
-const NUMERIC_SUFFIX_RE = /^[a-z][a-z0-9-]{0,3}-?[0-9]{3}$/;
+const NUMERIC_SUFFIX_RE = /^[a-z][a-z0-9-]{0,3}-?(?<![0-9])[0-9]{3}$/;
 
 /** All digits and dashes only (after the required leading
  *  letter).  Captures `a000`, `a-001`, `a000000`. */

@@ -4910,11 +4910,13 @@ Six categories are recognized (in priority order):
    Conservative list — focuses on nouns with clear identity-
    marketing value.
 6. **`numeric_suffix`** — short prefix (≤4 chars) followed by
-   EXACTLY 3 digits (`usr001`, `bob-001`, `acct999`). Enumerator
-   signature. Intentionally narrow — 4-digit suffixes are
-   year-suffix forms (`bob-1990`, `crypto-noob-2026`) which
-   are legitimate user names; the cross-signup detector
-   (Layer 8) catches actual enumeration patterns instead.
+   EXACTLY 3 digits at the end (`usr001`, `bob-001`, `acct999`).
+   Enumerator signature. Intentionally narrow — 4-digit suffixes are
+   year-suffix forms (`bob-1990`, `sws2009`, `crypto-noob-2026`)
+   which are legitimate user names; the cross-signup detector
+   (Layer 8) catches actual enumeration patterns instead. (Before
+   v1.24.9 a short name followed by a dashless year, such as
+   `sws2009`, was wrongly read as `sws2` + `009` and refused.)
 
 Configuration:
 
@@ -4936,7 +4938,11 @@ Environment="MORPHIT_RELAY_HIGHVALUE_SHORT_NAME_THRESHOLD=4"
 
 When Layer 7 fires, the relay logs a structured
 `highvalue_name_rejected` event with `classification` and
-`policy` fields (never the attempted name). The user receives `400 name_high_value` with
+`policy` fields (never the attempted name). Since v1.24.9 the name
+check the signup page runs as the user types
+(`/v1/account/availability`) applies the same policy, so such a name
+never shows as available; it answers `available: false, reason:
+name_high_value`. A name refused at the claim anyway gets `400 name_high_value` with
 the localized error message:
 
 > "That name is reserved for legitimate-claim review. Try a
@@ -6092,15 +6098,16 @@ Add no `HiddenServiceDir` lines to `torrc` and no second i2pd tunnel: the instal
 
 ## 24. HTTP/2 deployment requirement (Phase F.5 cross-page trade events)
 
-**Bottom line:** since v1.24.6, keep HTTP/2 OFF until your nginx is
-1.30.7 or newer (BunkerWeb: until a BunkerWeb that ships it).
+**Bottom line:** keep HTTP/2 off on any nginx older than 1.30.7.
 CVE-2026-123633 and CVE-2026-123007 let a stranger run code on the
 server through nginx's HTTP/2 code, in every nginx before 1.30.7.
-`morphit-ops upgrade` turns it off (BunkerWeb `HTTP2=no`; `http2` taken
-off Morphit's nginx sites) and checks the running nginx.
-Since v1.21.14 a tab works under HTTP/1.1, as every Tor and I2P
-visitor always has; a later release turns HTTP/2 back on, which leaves
-the most room.
+From v1.24.6 to v1.24.8 `morphit-ops upgrade` turned it off everywhere
+(BunkerWeb `HTTP2=no`; `http2` taken off Morphit's nginx sites) and
+checked the running nginx. Since v1.24.9 BunkerWeb runs 1.6.20 with
+nginx 1.30.9 (§32, "BunkerWeb 1.6.20"), and HTTP/2 is on again there;
+where BunkerWeb is still 1.5.10 (nginx 1.26.2) the upgrade keeps it off.
+A tab works under HTTP/1.1 too (since v1.21.14), as every Tor and I2P
+visitor always has; HTTP/2 leaves the most room.
 
 ### Why
 
@@ -7382,7 +7389,7 @@ BLACKLIST_COUNTRY=
 WHITELIST_COUNTRY=
 ```
 
-**What Morphit turns off, and why.** BunkerWeb 1.5 turns several features
+**What Morphit turns off, and why.** BunkerWeb (1.5 and 1.6 alike) turns several features
 on by default that disclose visitors to someone else: BunkerNet (every
 blocked request, with the visitor's address, URL and headers, sent to
 api.bunkerweb.io), DNSBL (every visitor address looked up at Spamhaus,
@@ -7400,32 +7407,41 @@ the settings say: GeoIP databases from db-ip.com, its release list from
 api.github.com, and "preview" Pro plugins from assets.bunkerity.com (code it
 downloads and installs, even without a licence). Morphit's compose files
 mount its own job lists over the scheduler's
-(`ops/bunkerweb/scheduler/`): those jobs are gone, and the GeoIP files come
+(`ops/bunkerweb/scheduler/1.6/` for BunkerWeb 1.6.19 and 1.6.20; `ops/bunkerweb/scheduler/`
+for a server still on 1.5.10): those jobs are gone, and the GeoIP files come
 from the BunkerWeb image itself (nothing uses them: Morphit has no country
 or ASN rules). `morphit-ops
 upgrade` adds the same mounts on installed servers and checks, inside the
 scheduler and in its log, that the jobs no longer run. With the Linux
-packages, copy `jobs-plugin.json` to `/usr/share/bunkerweb/core/jobs/plugin.json`,
+packages, copy the files for your version: `jobs-plugin.json` to `/usr/share/bunkerweb/core/jobs/plugin.json`,
 `mmdb-local.py` (executable) to `/usr/share/bunkerweb/core/jobs/jobs/` and
 `pro-plugin.json` to `/usr/share/bunkerweb/core/pro/plugin.json`, again after
 each BunkerWeb package upgrade. BunkerWeb then contacts no one. The antibot challenge is off too: it is
-site-wide in BunkerWeb 1.5, so it would challenge every visitor and break
-the JSON API.
+site-wide in BunkerWeb 1.5 (1.6 can limit it to some addresses), so it would
+challenge every visitor and break the JSON API.
 
 Tune `LIMIT_REQ_RATE` for your traffic. The `10r/s` in the example above is conservative — typical Morphit instances see a handful of orderbook fetches per second per browser, which fits. BunkerWeb counts it per visitor AND per file, on every address no other rule matches: never set it below `3r/s` there, because a first visit fetches some script files three times within a second (the page, the offline cache, the tamper check). The standard install leaves the site's own files unlimited and keeps `2r/s` only for IPFS, RSS and MCP (`ops/bunkerweb/README.md`).
 
 ### Docker install
 
-If you're already running Morphit in Docker (see §33), BunkerWeb has an official `bunkerweb/bunkerweb` image. Compose snippet:
+If you're already running Morphit in Docker (see §33), BunkerWeb has official images. BunkerWeb 1.6 is two containers: the instance (nginx) and its scheduler, which holds the settings and the database and sends the instance its configuration. The full stack Morphit ships is `ops/bunkerweb/docker-compose.yml`; the core of it:
 
 ```yaml
 services:
   bunkerweb:
-    image: bunkerity/bunkerweb:1.5.10   # the version ops/bunkerweb/docker-compose.yml ships
+    image: bunkerity/bunkerweb:1.6.20   # the version ops/bunkerweb/docker-compose.yml ships
     ports:
       - "80:8080"
       - "443:8443"
     environment:
+      API_WHITELIST_IP: "127.0.0.0/8 172.20.0.0/16"   # the scheduler's network
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+  bunkerweb-scheduler:
+    image: bunkerity/bunkerweb-scheduler:1.6.20
+    environment:
+      BUNKERWEB_INSTANCES: "bunkerweb"  # reaches the instance by name: no Docker socket
+      API_WHITELIST_IP: "127.0.0.0/8 172.20.0.0/16"
       SERVER_NAME: "morphit.example.com"
       USE_REVERSE_PROXY: "yes"
       REVERSE_PROXY_HOST: "http://web:3000"
@@ -7434,6 +7450,7 @@ services:
       USE_CUSTOM_SSL: "yes"
       CUSTOM_SSL_CERT: "/etc/letsencrypt/live/morphit.example.com/fullchain.pem"
       CUSTOM_SSL_KEY: "/etc/letsencrypt/live/morphit.example.com/privkey.pem"
+      HTTP3: "no"                       # only TCP 443 is published
       USE_BAD_BEHAVIOR: "yes"
       BAD_BEHAVIOR_STATUS_CODES: "401 405 444"
       USE_MODSECURITY: "yes"
@@ -7447,10 +7464,17 @@ services:
       USE_REVERSE_SCAN: "no"
       USE_ANTIBOT: "no"
     volumes:
+      - bw-data:/data                   # its database
       - /etc/letsencrypt:/etc/letsencrypt:ro
-    depends_on:
-      - web
+      # Morphit's job lists (ops/bunkerweb/scheduler/1.6/): nothing fetched from the internet
+      - /opt/morphit/ops/bunkerweb/scheduler/1.6/jobs-plugin.json:/usr/share/bunkerweb/core/jobs/plugin.json:ro
+      - /opt/morphit/ops/bunkerweb/scheduler/1.6/mmdb-local.py:/usr/share/bunkerweb/core/jobs/jobs/mmdb-local.py:ro
+      - /opt/morphit/ops/bunkerweb/scheduler/1.6/pro-plugin.json:/usr/share/bunkerweb/core/pro/plugin.json:ro
+volumes:
+  bw-data:
 ```
+
+If the host's certbot gets the certificate through BunkerWeb (§35, "If you used BunkerWeb"), add the Let's Encrypt location from `ops/bunkerweb/bunkerweb.env.example` (`CUSTOM_CONF_SERVER_HTTP_morphit_acme`) to the scheduler's settings.
 
 ### Tuning for Morphit specifically
 
@@ -7492,6 +7516,26 @@ For a domain of its own (`vigilante.trading`, `example.com.mx` — not a subdoma
 - **Installs and upgrades.** The guided install sets it up: it asks Let's Encrypt for the domain, then adds `www` to the same certificate (while `www` does not point at the server yet, only that addition is refused). `sudo morphit-ops upgrade` does it on installed servers once `www` points at the server (looked up from DNS servers directly — systemd-resolved's upstream servers when it runs, not the hosts file): it writes the two settings (a copy of the old file is kept next to it, `bunkerweb.env.bak-<number>`), recreates BunkerWeb's services (a plain `docker restart` keeps a container's old settings), checks the redirect live, proves Let's Encrypt's path with a test file put into BunkerWeb's own Let's Encrypt folder, adds `www` to the certificate — keeping the certificate's own deploy hook, preferred chain and key reuse (not OCSP Must-Staple, which Let's Encrypt no longer issues) — and checks `https://www.<domain>` passes a certificate check. When BunkerWeb refuses the settings, or the site stops answering, the old file goes back. A settings file that names `www` while the running containers do not is loaded by recreating them, once per version of the file; when the Compose service sets `SERVER_NAME` itself (`environment:`) or does not read the file, the file is left alone and the upgrade names what to change. When `www` has no DNS record, it says which record to add; when a certificate names `www` but `www` has no record any more, it is issued again without it (a renewal would fail otherwise). It runs in the upgrade's background part and leaves a step for the next upgrade rather than start one that would not finish in that run's time.
 
 - **BunkerWeb 1.5 with one site.** BunkerWeb serves only the names in its own site list (`bw_services`, in its database) and puts only the first name of `SERVER_NAME` there, so `www.<domain>` was left out however often the containers were recreated. When `nginx -T` inside BunkerWeb shows that `www` is not served although the running containers have it in `SERVER_NAME`, the upgrade adds `www.<domain>` to that list (after a copy of BunkerWeb's database, `db.pre-morphit-sites-<number>.sqlite3`, next to the database inside the scheduler container; the domain stays first), restarts the scheduler so it builds its config again, and checks with `nginx -T` again. It does this only for BunkerWeb's default SQLite database; with another database, or when it cannot add the name, it says so and names the one command whose output to send for a look.
+
+### BunkerWeb 1.6.20 (v1.24.9)
+
+New installs get BunkerWeb 1.6.20 (nginx 1.30.9). It fixes the two HTTP/2 bugs of §24, which 1.5.10 (nginx 1.26.2) has, and six later nginx bugs that 1.6.19 (nginx 1.30.8) still has: CVE-2026-137663, -141128 (a worker crash on TLS 1.3 connections, which Morphit's sites use), -141132, -141133, -141135 and -141138. Its scheduler image also carries SQLite 3.54.1. A server installed earlier runs 1.5.10 (or 1.6.19, where the owner tried the move by hand), and `sudo morphit-ops upgrade` moves it in its background step (`morphit-web-heal`; its outcome is in `/var/log/morphit/web-heal.log` and in the next `morphit-ops status`):
+
+1. It downloads BunkerWeb 1.6.20 first and uses it only when its digest is the one Morphit checked (`IMAGE_DIGESTS` in `lib/bunkerweb16Heal.ts`, read from Docker Hub on a server). If Docker Hub refuses, or serves something else for the tag, nothing changes and the next upgrade tries again.
+2. It keeps a full copy in `/var/backups/morphit/bunkerweb-<version>-<time>/` (`<version>` is 1.5.10 or 1.6.19): BunkerWeb's data volume (`bw-data.tar`, with its database), its compose file (`compose.yml`), its settings file (`settings.env`) and where each one was (`stack.json`). BunkerWeb's scheduler is stopped while the copy is made; the site keeps being served.
+3. From 1.5.10, it removes the "Pro preview" plugins BunkerWeb 1.5 downloaded without a licence (they do nothing, and 1.6 would try to run them), with BunkerWeb 1.5.10's own code.
+4. From 1.5.10, it edits the two files: every BunkerWeb image to 1.6.20; no Docker socket and no docker group for the scheduler (1.6 reaches the instance by name, `BUNKERWEB_INSTANCES=bunkerweb`); Morphit's 1.6 job lists (`ops/bunkerweb/scheduler/1.6/`); no `/data` on the instance (in 1.6 it belongs to the scheduler); `HTTP2=yes`, `HTTP3=no` (only TCP 443 is published), and the Let's Encrypt location below. From 1.6.19 the files already have all that: only the three image tags change.
+5. It recreates BunkerWeb and its scheduler (the site is unreachable until the new one has loaded its settings). The scheduler moves its database to 1.6.20 by itself.
+6. It checks, by asking this server: BunkerWeb and its scheduler run 1.6.20; nginx is 1.30.7 or later; the site and `www` answer as they did before the move; Let's Encrypt's check file is served for the domain and `www` (following redirects, as Let's Encrypt does); browsers get HTTP/2; BunkerWeb runs with Morphit's privacy settings; the scheduler runs Morphit's job lists and ran none of the jobs that phone home; Morphit's API firewall exception is there once.
+7. If anything is off, it puts everything back from the copy, starts the BunkerWeb it had again, checks that the site answers, and says what failed. The new scheduler's log stays next to the copy (`scheduler-1.6.20.log`, addresses masked). The same Morphit release does not try again (each try makes the site unreachable for a moment); the next release does. To try again sooner: `sudo rm /var/lib/morphit-ops/bunkerweb-16-tried && sudo morphit-ops upgrade --heals`.
+
+**The Let's Encrypt location.** Morphit's certbot hook puts Let's Encrypt's check file in BunkerWeb's own folder inside its container (§35). BunkerWeb 1.5 served that folder in every site; 1.6 serves it only for its own ACME client, which Morphit leaves off. So the settings file carries `CUSTOM_CONF_SERVER_HTTP_morphit_acme`, a location that serves `/.well-known/acme-challenge/<token>` from that folder with BunkerWeb's own checks off for it, as 1.5 had them. `morphit-ops upgrade` puts it back if it goes missing.
+
+**Going back.** `sudo morphit-ops bunkerweb restore` puts back the newest copy (data, compose file, settings file), starts the BunkerWeb it holds (1.5.10 or 1.6.19) and checks that the site answers. On 1.5.10 HTTP/2 is off again. From then on the upgrade leaves BunkerWeb on that version; to let it move again: `sudo rm /var/lib/morphit-ops/bunkerweb-hold`.
+
+**When it does not move.** It says why and changes nothing when BunkerWeb is not Morphit's layout: another version than 1.5.10 or 1.6.19, not started by Docker Compose, several compose or settings files, no data volume at `/data`, or a `BUNKERWEB_INSTANCES` naming something else. Then HTTP/2 stays off. To move such a stack by hand, make the same changes as step 4 and keep a copy of `/data` first; BunkerWeb's scheduler moves its own database.
+
+**What changes for you.** Settings now go to the scheduler: `docker logs bunkerweb-scheduler` shows what it did with them (`Successfully reloaded bunkerweb` once a new configuration is loaded). The first start after the move logs once that Morphit's www rule file from 1.5 was "DROPPED" in favour of the same rule from the settings file; that is expected.
 
 ### What BunkerWeb does NOT do
 
@@ -7636,7 +7680,7 @@ sudo ufw insert 1 deny from 198.51.100.50
 
 **5. No per-AS (ASN) blocks.** BunkerWeb's ASN blocks need the blacklist plugin, with its per-visitor reverse-DNS queries, and they turn away everyone on a VPN or hosting network — often the privacy-minded users Morphit is for. Morphit ships none.
 
-**6. Keep BunkerWeb's antibot off.** In BunkerWeb 1.5 `USE_ANTIBOT` is site-wide: it challenges every visitor to the whole site, and `ANTIBOT_URI` only sets where the challenge page renders. On a live API path it breaks the signup flow. Morphit's own ALTCHA proof-of-work already guards signup (§18).
+**6. Keep BunkerWeb's antibot off.** In BunkerWeb 1.5 `USE_ANTIBOT` is site-wide: it challenges every visitor to the whole site, and `ANTIBOT_URI` only sets where the challenge page renders (1.6 adds `ANTIBOT_INCLUDE_URI` / `ANTIBOT_IGNORE_URI`; Morphit still keeps it off). On a live API path it breaks the signup flow. Morphit's own ALTCHA proof-of-work already guards signup (§18).
 
 **7. Bigger request-body limit ONLY for canary verification.** The canary endpoint at `/canary.txt` returns a few KB; defaults are fine. But if you ever serve large operator-disclosure documents (e.g., `/operator-disclosure.pdf`), bump `MAX_CLIENT_SIZE` to allow them:
 
@@ -10726,7 +10770,7 @@ Squatters typically don't route through anonymity networks because the latency d
 
 **b. Never block by country.** No Morphit instance turns visitors away by country, not even under attack: people behind national firewalls must be able to reach the instance they choose. Block the attacking addresses or networks ("Advanced WAF rule tuning", item 3).
 
-BunkerWeb's ASN blocks, its blacklist plugin and a "require a `Referer:`" rule are deliberately not on this list. ASN blocks need the blacklist plugin (a reverse-DNS query for every visitor) and turn away VPN users; the referer rule is not a BunkerWeb 1.5.10 setting at all, and Morphit's pages send no `Referer` anyway (`Referrer-Policy: no-referrer`). BunkerWeb's antibot challenge is site-wide and stays off (§32).
+BunkerWeb's ASN blocks, its blacklist plugin and a "require a `Referer:`" rule are deliberately not on this list. ASN blocks need the blacklist plugin (a reverse-DNS query for every visitor) and turn away VPN users; the referer rule is not a BunkerWeb setting at all (1.5.10 or 1.6), and Morphit's pages send no `Referer` anyway (`Referrer-Policy: no-referrer`). BunkerWeb's antibot challenge is site-wide and stays off (§32).
 
 ### 38.7 The "diamond-hardened" preset
 

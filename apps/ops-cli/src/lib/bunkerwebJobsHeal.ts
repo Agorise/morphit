@@ -15,7 +15,12 @@
  * mmdb-local.py putting the image's own GeoIP files in place instead, and the
  * Pro plugin file without its job) read-only over the image's.
  *
- * WHAT, on this server: for each running BunkerWeb 1.5.10 scheduler started by
+ * BunkerWeb 1.6.19 and 1.6.20 (v1.24.9) have the same four, still with no
+ * setting, and the same job lists: their scheduler gets Morphit's 1.6 copies
+ * (ops/bunkerweb/scheduler/1.6/), mounted at the same places; the move to 1.6.20
+ * (lib/bunkerweb16Heal.ts) mounts them.
+ *
+ * WHAT, on this server: for each running BunkerWeb 1.5.10, 1.6.19 or 1.6.20 scheduler started by
  * Docker Compose whose live job lists still name one of those jobs, the three
  * read-only mounts are added to its service in the compose file that defines
  * it (kept byte for byte otherwise; a copy is kept first), Compose must show
@@ -58,20 +63,40 @@ export const SCHEDULER_JOB_FILES: ReadonlyArray<{ readonly rel: string; readonly
 			target: '/usr/share/bunkerweb/core/pro/plugin.json'
 		}
 	];
-/** BunkerWeb 1.5.10 jobs that reach a third party whatever the settings. */
+/** The same for BunkerWeb 1.6.19 and 1.6.20 (1.6 changed the job lists;
+ *  1.6.20's are 1.6.19's byte for byte; lib/bunkerweb16Heal.ts). */
+export const SCHEDULER_JOB_FILES_16: ReadonlyArray<{
+	readonly rel: string;
+	readonly target: string;
+}> = SCHEDULER_JOB_FILES.map((f) => ({
+	rel: f.rel.replace('ops/bunkerweb/scheduler/', 'ops/bunkerweb/scheduler/1.6/'),
+	target: f.target
+}));
+/** Morphit's job files for each BunkerWeb version it knows. */
+export const JOB_FILES_FOR: Readonly<
+	Record<string, ReadonlyArray<{ readonly rel: string; readonly target: string }>>
+> = {
+	'1.5.10': SCHEDULER_JOB_FILES,
+	'1.6.19': SCHEDULER_JOB_FILES_16,
+	'1.6.20': SCHEDULER_JOB_FILES_16
+};
+/** BunkerWeb 1.5.10 and 1.6 jobs that reach a third party whatever the settings. */
 export const PHONE_HOME_JOBS: readonly string[] = [
 	'mmdb-country',
 	'mmdb-asn',
 	'update-check',
 	'download-pro-plugins'
 ];
-/** BunkerWeb 1.5.10's own plugins (src/common/core). */
+/** BunkerWeb 1.5.10's and 1.6's own plugins (src/common/core; the same in 1.6.19 and 1.6.20). */
 const CORE_PLUGINS = new Set(
-	'antibot authbasic backup badbehavior blacklist brotli bunkernet clientcache cors country customcert db dnsbl errors greylist gzip headers inject jobs letsencrypt limit metrics misc modsecurity php pro realip redirect redis reverseproxy reversescan selfsigned sessions ui whitelist'.split(
+	'antibot authbasic backup badbehavior blacklist brotli bunkernet clientcache cors country crowdsec customcert db dnsbl errors greylist grpc gzip headers inject jobs letsencrypt limit metrics misc modsecurity mtls php pro realip redirect redis reverseproxy reversescan robotstxt securitytxt selfsigned sessions ssl templates ui whitelist zstd'.split(
 		' '
 	)
 );
-const VERSION = '1.5.10';
+/** The scheduler finished its first run of every job (1.5.10: "All jobs in
+ *  run_once() were successful" / "At least one job in run_once() failed";
+ *  1.6.19 also "Jobs failed in run_once(): …"). */
+const RAN_ONCE = /(?:jobs?|failed) in run_once\(\)/i;
 
 /** Job names in a BunkerWeb plugin.json text ([] when it has none or is not one). PURE. */
 export function jobsListed(pluginJson: string | null): string[] {
@@ -83,9 +108,10 @@ export function jobsListed(pluginJson: string | null): string[] {
 	}
 }
 
-/** Jobs a scheduler log says it ran ("Executing job <job> from plugin <plugin>"). PURE. */
+/** Jobs a scheduler log says it ran: "Executing job <job> from plugin <plugin> ..."
+ *  (1.5.10) or "Executing job '<job>' from plugin '<plugin>'..." (1.6.19). PURE. */
 export function jobsRun(log: string): Array<{ job: string; plugin: string }> {
-	return [...log.matchAll(/Executing job (\S+) from plugin (\S+)/g)]
+	return [...log.matchAll(/Executing job '?([^'\s]+)'? from plugin '?([^'\s]+?)'?(?:\.\.\.|\s|$)/g)]
 		.map((m) => ({ job: m[1]!, plugin: m[2]! }))
 		.filter((j) => j.job !== 'scheduler');
 }
@@ -118,7 +144,12 @@ export interface MountPlan {
  * an entry mounting something else there is a conflict (nothing is added).
  * Only the short `- source:target[:ro]` volume form is read. PURE.
  */
-export function planSchedulerMounts(text: string, service: string, root: string): MountPlan {
+export function planSchedulerMounts(
+	text: string,
+	service: string,
+	root: string,
+	files: ReadonlyArray<{ readonly rel: string; readonly target: string }> = SCHEDULER_JOB_FILES
+): MountPlan {
 	const lines = text.split('\n');
 	const r = serviceRange(lines, service);
 	if (!r) return { text, added: [], conflicts: [] };
@@ -144,7 +175,7 @@ export function planSchedulerMounts(text: string, service: string, root: string)
 	const added: string[] = [];
 	const conflicts: string[] = [];
 	const add: string[] = [];
-	for (const f of SCHEDULER_JOB_FILES) {
+	for (const f of files) {
 		const src = join(root, f.rel);
 		const at = have.find((h) => h.dst === f.target);
 		if (at) {
@@ -235,17 +266,21 @@ export async function healBunkerwebJobs(
 				? ` Settings on this server still make BunkerWeb download something (Morphit sets none of them): ${notes.join('; ')}; remove them from BunkerWeb's settings if you do not need them.`
 				: '';
 		if (notes.length > 0) verified = false;
-		if (!new RegExp(`:${VERSION.replace(/\./g, '\\.')}(@|$)`).test(s.image)) {
+		const version = Object.keys(JOB_FILES_FOR).find((v) =>
+			new RegExp(`:${v.replace(/\./g, '\\.')}(@|$)`).test(s.image)
+		);
+		if (version === undefined) {
 			details.push(
-				`BunkerWeb's jobs: ${s.name} runs ${s.image}, not ${VERSION}, so Morphit's job lists (made for ${VERSION}) were not mounted.${extra}`
+				`BunkerWeb's jobs: ${s.name} runs ${s.image}, and Morphit's job lists are made for ${Object.keys(JOB_FILES_FOR).join(' and ')}, so they were not mounted.${extra}`
 			);
 			strategy = 'left-alone';
 			verified = false;
 			continue;
 		}
+		const FILES = JOB_FILES_FOR[version]!;
 		const live = () => [
-			...jobsListed(rt.execCat(s.name, SCHEDULER_JOB_FILES[0]!.target)),
-			...jobsListed(rt.execCat(s.name, SCHEDULER_JOB_FILES[2]!.target))
+			...jobsListed(rt.execCat(s.name, FILES[0]!.target)),
+			...jobsListed(rt.execCat(s.name, FILES[2]!.target))
 		];
 		const before = live();
 		if (before.length > 0 && !before.some((j) => PHONE_HOME_JOBS.includes(j))) {
@@ -269,7 +304,7 @@ export async function healBunkerwebJobs(
 			continue;
 		}
 		const root = rt.installRoot();
-		const missing = SCHEDULER_JOB_FILES.filter((f) => !rt.exists(join(root, f.rel)));
+		const missing = FILES.filter((f) => !rt.exists(join(root, f.rel)));
 		if (missing.length > 0) {
 			details.push(
 				`BunkerWeb's jobs: ${missing.map((f) => f.rel).join(', ')} not found under ${root}; ${s.name} was left as it is.`
@@ -291,7 +326,7 @@ export async function healBunkerwebJobs(
 			verified = false;
 			continue;
 		}
-		const plan = planSchedulerMounts(orig.toString('utf8'), ref.service, root);
+		const plan = planSchedulerMounts(orig.toString('utf8'), ref.service, root, FILES);
 		if (plan.conflicts.length > 0 || plan.added.length === 0) {
 			details.push(
 				plan.conflicts.length > 0
@@ -322,7 +357,7 @@ export async function healBunkerwebJobs(
 			continue;
 		}
 		const binds = rt.composeBinds(ref, ref.service) ?? [];
-		const shown = SCHEDULER_JOB_FILES.every((f) =>
+		const shown = FILES.every((f) =>
 			binds.some((b) => b.target === f.target && b.source === join(root, f.rel) && b.ro)
 		);
 		if (!shown) {
@@ -348,7 +383,7 @@ export async function healBunkerwebJobs(
 				while (rt.now() < until) {
 					running = (rt.containers() ?? []).some((c) => c.name === s.name && c.running);
 					if (logs) log = rt.logsSince(s.name, since);
-					if (running && (!logs || /jobs in run_once\(\)/.test(log))) break;
+					if (running && (!logs || RAN_ONCE.test(log))) break;
 					await rt.sleep(opts.pollMs ?? 5_000);
 				}
 				lists = running ? live() : [];
@@ -361,7 +396,7 @@ export async function healBunkerwebJobs(
 		const foreign = ran.filter((j) => !CORE_PLUGINS.has(j.plugin));
 		const ok =
 			running &&
-			(!logs || /jobs in run_once\(\)/.test(log)) &&
+			(!logs || RAN_ONCE.test(log)) &&
 			lists.includes('mmdb-local') &&
 			!lists.some((j) => PHONE_HOME_JOBS.includes(j)) &&
 			phoned.length === 0;

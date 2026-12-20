@@ -30,9 +30,14 @@ export type SchedulerCycle =
 
 /** The scheduler's own words when the edge's config test rejects its config. */
 const REFUSED = /config check failed|failing over to last working configuration/i;
-/** …and when the edge accepted a reload. BunkerWeb logs this after a failover
- *  too (it reloads the OLD config), so a refusal anywhere in the window wins. */
-const RELOADED = /Successfully sent API request to \S+\/reload\b/;
+/** …and when the edge accepted a reload: "Successfully reloaded bunkerweb"
+ *  (1.5.10 and 1.6.19), or 1.5.10's API line for a plain /reload. BunkerWeb
+ *  1.6.19 also sends /reload?test=yes for the configuration it already had,
+ *  first thing after a restart (before it builds the new one), so that line
+ *  alone is not a load. BunkerWeb logs a reload after a failover too (it
+ *  reloads the OLD config), so a refusal anywhere in the window wins. */
+const RELOADED =
+	/Successfully reloaded bunkerweb\b|Successfully sent API request to \S+\/reload(?![?\w])/;
 
 /** nginx's reason, from the edge's log: `[emerg] 162#162: <reason>`. PURE. */
 export function nginxRefusal(edgeLogs: string): string | null {

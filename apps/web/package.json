@@ -6,11 +6,11 @@
 	"description": "Morphit web frontend — SvelteKit SSG, PWA, No-JS read-only paths",
 	"license": "AGPL-3.0-or-later",
 	"scripts": {
-		"dev": "vite dev --host",
+		"dev": "vite dev",
 		"prebuild": "npm run build:sitemap && npm run build:llms-full",
 		"build": "node scripts/build-shipped-guard.mjs",
 		"postbuild": "npm run build:verify-json",
-		"preview": "vite preview --host",
+		"preview": "vite preview",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc --noEmit -p tsconfig.sw.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "tsx ../../scripts/lint-gate-smoke.ts",

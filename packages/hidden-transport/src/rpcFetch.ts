@@ -85,8 +85,11 @@ export const RPC_BLOCK_BUDGET_BYTES = 1024 * 1024;
 const HISTORY_LIMIT_MAX = 10_000;
 
 /** No request may be answered with more than this: 10,000 history entries at
- *  the per-entry budget, plus the envelope. Proven against the worst parse
- *  bomb under the relay's 512M MemoryMax by apps/relay:rpc-reply-bomb-smoke. */
+ *  the per-entry budget, plus the envelope. Only the indexer asks for such
+ *  pages (the relay's history walk asks for 1,000, under the base cap).
+ *  apps/relay:rpc-reply-bomb-smoke proves the worst parse bombs at this budget,
+ *  two at once, under half the indexer's MemoryMax, and at the relay's own
+ *  largest page, three at once, under the relay's. */
 export const RPC_REPLY_CEILING_BYTES =
 	HISTORY_LIMIT_MAX * RPC_HISTORY_ENTRY_BUDGET_BYTES + RPC_REPLY_BASE_BYTES;
 

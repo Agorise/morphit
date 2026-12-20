@@ -2781,7 +2781,8 @@
 					"consecutive_dashes": "Due trattini consecutivi non sono ammessi.",
 					"leading_trailing_dash": "Il nome non può iniziare o finire con un trattino.",
 					"reserved": "Questo nome è riservato. Scegline un altro.",
-					"rate_limited": "Troppi controlli in poco tempo. Aspetta un minuto e riprova."
+					"rate_limited": "Troppi controlli in poco tempo. Aspetta un minuto e riprova.",
+					"name_high_value": "Quel nome è riservato per revisione di rivendicazioni legittime (corto, marca o parola comune). Prova un nome più lungo o personale. Se hai una rivendicazione legittima, contatta l'operatore."
 				}
 			},
 			"fee": {

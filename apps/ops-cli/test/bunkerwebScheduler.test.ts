@@ -45,6 +45,21 @@ describe('readSchedulerCycle — BunkerWeb’s own verdict on the config it buil
 	it('a clean rebuild is LOADED', () => {
 		expect(readSchedulerCycle(HEALTHY_SCHED)).toEqual({ kind: 'loaded' });
 	});
+	it('BunkerWeb 1.6.19 (lines from its real scheduler): the early test reload of the old config is PENDING, "Successfully reloaded bunkerweb" is LOADED', () => {
+		const early =
+			"[2026-12-08 17:03:41 +0000] [API.CALLER] [1261] [ℹ️ ] - Successfully sent API request to http://bunkerweb:5000/reload?test=yes\n[2026-12-08 17:03:41 +0000] [SCHEDULER] [1261] [ℹ️ ] - Executing job 'mmdb-local' from plugin 'jobs'...";
+		expect(readSchedulerCycle(early)).toEqual({ kind: 'pending' });
+		expect(
+			readSchedulerCycle(
+				`${early}\n[2026-12-08 17:03:42 +0000] [API.CALLER] [1261] [ℹ️ ] - Successfully sent API request to http://bunkerweb:5000/reload?test=yes\n[2026-12-08 17:03:42 +0000] [SCHEDULER] [1261] [ℹ️ ] - Successfully reloaded bunkerweb`
+			)
+		).toEqual({ kind: 'loaded' });
+		expect(
+			readSchedulerCycle(
+				`${early}\n[SCHEDULER] - Error while reloading bunkerweb, failing over to last working configuration ...\n[SCHEDULER] - Successfully reloaded bunkerweb`
+			).kind
+		).toBe('refused');
+	});
 	it('jobs still running (no reload yet) is PENDING', () => {
 		expect(
 			readSchedulerCycle('[SCHEDULER] - Executing job mmdb-country from plugin jobs ...')

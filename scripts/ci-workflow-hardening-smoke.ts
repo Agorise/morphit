@@ -505,6 +505,88 @@ for (const file of workflowFiles) {
 		: fail(name, 'a packer lost --mode=go-w');
 }
 
+/* ---------------- invariant: one smoke pulse per job ----------------
+ *
+ * (v1.24.9) A pulse of the smoke suite took 44 minutes on the CI runner on
+ * 2026-11-30, and the job that ran two of them was stopped by the 90-minute
+ * ceiling halfway through the second. The release job ran one pulse and then
+ * built and published, which would have passed its own 60 minutes. So every
+ * job that runs run-smokes.sh runs it once, not in a loop; ci.yml keeps three
+ * pulses, each in a job after the one before (`needs`, so no two share the
+ * runner); and in release.yml the pulse runs in its own job, which the job
+ * that publishes the release needs.
+ */
+{
+	const executed = (body: string): string[] => body.split('\n').filter((l) => !/^\s*#/.test(l));
+	const bodyOf = (j: ParsedJob): string =>
+		readFileSync(join(REPO_ROOT, j.workflow), 'utf8')
+			.split('\n')
+			.slice(j.startLine - 1, j.endLine)
+			.join('\n');
+	const runsSmokes = (j: ParsedJob): number =>
+		executed(bodyOf(j)).filter((l) => /\bbash scripts\/run-smokes\.sh\b/.test(l)).length;
+	const needsOf = (j: ParsedJob): string[] => {
+		const m = /^ {4}needs:\s*(.+)$/m.exec(bodyOf(j));
+		return m
+			? m[1]!
+					.replace(/[[\]]/g, '')
+					.split(',')
+					.map((x) => x.trim())
+			: [];
+	};
+	const smokeJobs = allJobs.filter((j) => runsSmokes(j) > 0);
+	const name1 = 'every job that runs run-smokes.sh runs it once (one pulse a job)';
+	// The step that runs it, from its `- ` line to the next step's.
+	const smokeStep = (j: ParsedJob): string[] => {
+		const lines = executed(bodyOf(j));
+		const at = lines.findIndex((l) => /\bbash scripts\/run-smokes\.sh\b/.test(l));
+		let from = at;
+		while (from > 0 && !/^ {6}- /.test(lines[from]!)) from--;
+		let to = at + 1;
+		while (to < lines.length && !/^ {6}- /.test(lines[to]!) && !/^ {2}\S/.test(lines[to]!)) to++;
+		return lines.slice(from, to);
+	};
+	const looped = smokeJobs.filter(
+		(j) => runsSmokes(j) !== 1 || smokeStep(j).some((l) => /^\s*(for|while|until)\b/.test(l))
+	);
+	if (smokeJobs.length === 0) fail(name1, 'no job runs scripts/run-smokes.sh');
+	else if (looped.length > 0)
+		fail(
+			name1,
+			`${looped.map((j) => `${j.workflow}::${j.name}`).join('; ')} runs more than one pulse — a pulse takes about 44 minutes on the CI runner, and two do not fit the 90-minute ceiling`
+		);
+	else pass(`${name1} (${smokeJobs.length} jobs)`);
+
+	const name2 = 'ci.yml runs three pulses, each in a job after the one before';
+	const ci = smokeJobs.filter((j) => j.workflow.endsWith('ci.yml'));
+	const chained = ci.filter((j) => ci.some((o) => needsOf(j).includes(o.name))).length;
+	if (ci.length !== 3) fail(name2, `ci.yml has ${ci.length} smoke job(s), not 3`);
+	else if (chained !== 2)
+		fail(name2, `${chained} of the later two smoke jobs need an earlier one; two share the runner`);
+	else pass(name2);
+
+	const name3 = 'release.yml runs its pulse in its own job, which the publishing job needs';
+	const relJobs = allJobs.filter((j) => j.workflow.endsWith('release.yml'));
+	const relSmoke = relJobs.filter((j) => runsSmokes(j) > 0);
+	const publisher = relJobs.find((j) => /- name: Publish Forgejo release/.test(bodyOf(j)));
+	if (relSmoke.length !== 1 || publisher === undefined)
+		fail(
+			name3,
+			`${relSmoke.length} smoke job(s); publishing job ${publisher ? 'found' : 'missing'}`
+		);
+	else if (relSmoke[0] === publisher)
+		fail(
+			name3,
+			'the job that publishes the release also runs the smoke pulse, and the two do not fit its timeout'
+		);
+	else if (!needsOf(publisher).includes(relSmoke[0]!.name))
+		fail(
+			name3,
+			`${publisher.name} does not need ${relSmoke[0]!.name}: it would publish before the smokes passed`
+		);
+	else pass(name3);
+}
+
 let failed = 0;
 for (const r of results) {
 	if (r.passed) {

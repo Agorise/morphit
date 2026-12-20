@@ -2781,7 +2781,8 @@
 					"consecutive_dashes": "No se permiten dos guiones seguidos.",
 					"leading_trailing_dash": "El nombre no puede empezar ni terminar con un guion.",
 					"reserved": "Ese nombre está reservado. Elige otro.",
-					"rate_limited": "Demasiadas comprobaciones en poco tiempo. Espera un minuto y vuelve a intentarlo."
+					"rate_limited": "Demasiadas comprobaciones en poco tiempo. Espera un minuto y vuelve a intentarlo.",
+					"name_high_value": "Ese nombre está reservado para revisión de reclamos legítimos (es corto, una marca o una palabra común). Prueba un nombre más largo o personal. Si tienes un reclamo legítimo, contacta al operador."
 				}
 			},
 			"fee": {

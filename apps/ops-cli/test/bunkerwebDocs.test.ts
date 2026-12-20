@@ -30,12 +30,14 @@ function fenceAfter(text: string, heading: string): string {
 	return m![1]!;
 }
 
-/** The `environment:` of a compose snippet's first service, as env-file text. */
+/** The `environment:` of the service that holds BunkerWeb's settings (1.6: the
+ *  scheduler; else the first service), as env-file text. */
 function composeEnvironment(text: string): string {
 	const doc = yaml.load(text) as {
-		services: Record<string, { environment?: Record<string, string> }>;
+		services: Record<string, { image?: string; environment?: Record<string, string> }>;
 	};
-	const svc = Object.values(doc.services)[0]!;
+	const all = Object.values(doc.services);
+	const svc = all.find((s) => /bunkerweb-scheduler:/.test(s.image ?? '')) ?? all[0]!;
 	return Object.entries(svc.environment ?? {})
 		.map(([k, v]) => `${k}=${String(v)}`)
 		.join('\n');

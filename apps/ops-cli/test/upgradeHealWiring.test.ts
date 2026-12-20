@@ -43,6 +43,7 @@ for (const [mod, name] of [
 	['../src/lib/kuboVersionHeal.ts', 'kubo'],
 	['../src/lib/osQuietHeal.ts', 'quiet'],
 	['../src/lib/bunkerwebJobsHeal.ts', 'jobs'],
+	['../src/lib/bunkerweb16Heal.ts', 'bw16'],
 	['../src/lib/indexerMemoryHeal.ts', 'memory']
 ] as const) {
 	vi.doMock(mod, async () => ({
@@ -279,10 +280,11 @@ describe('heal wiring in the self-heal phase', () => {
 		expect(out).toMatch(/QUIET-DETAIL/);
 	});
 
-	it('the BunkerWeb jobs heal runs right after the proxy-config heal, then the www heal, in the (background) web-proxy job', async () => {
+	it('the BunkerWeb 1.6 move runs first, the jobs heal right after the proxy-config heal, then the www heal, in the (background) web-proxy job', async () => {
 		called.length = 0;
 		await upgrade.runWebProxyHealsNow({ background: true });
-		expect(called).toEqual(['proxy', 'jobs', 'www']);
+		expect(called).toEqual(['bw16', 'proxy', 'jobs', 'www']);
+		expect(out).toMatch(/BW16-DETAIL/);
 		expect(out).toMatch(/JOBS-DETAIL/);
 		expect(out).toMatch(/WWW-DETAIL/);
 	});

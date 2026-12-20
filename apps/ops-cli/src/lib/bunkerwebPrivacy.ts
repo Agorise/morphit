@@ -58,7 +58,7 @@ export interface PrivacySetting {
 	readonly key: string;
 	/** Morphit's value. */
 	readonly value: string;
-	/** BunkerWeb 1.5.10's default when the key is absent. */
+	/** BunkerWeb's default when the key is absent (1.5.10, 1.6.19 and 1.6.20 alike). */
 	readonly bunkerwebDefault: string;
 	/** What the feature does when it is on (for operator-facing lines). */
 	readonly what: string;

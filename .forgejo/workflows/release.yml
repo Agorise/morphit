@@ -5,7 +5,8 @@
 # ci.yml runs on every push, tag pushes may bypass branch-protected
 # CI in some forge configs), then builds a
 # release tarball with the manifest of files needed to reproduce
-# the deploy.
+# the deploy. The smoke suite runs in its own job (`release-smokes`)
+# and the release job starts only after it passed.
 #
 # Tag format: `v<MAJOR>.<MINOR>.<PATCH>` (e.g. `v1.0.0-beta.1`).
 #
@@ -35,31 +36,22 @@ defaults:
     shell: sh -c 'umask 022 && exec sh -e "$0"' {0}
 
 jobs:
-  release:
-    name: Build + publish release tarball
+  release-smokes:
+    name: Smoke suite on the tagged commit (one pulse)
     runs-on: ubuntu-24.04
-    # NB: Forgejo does NOT implement GitHub's `permissions:` key (it warns
-    # and ignores it), so we don't set one. The Publish step's token scope
-    # comes from Forgejo's default Actions token (repo-scoped) or, if that
-    # is capped, an operator-supplied MORPHIT_RELEASE_TOKEN secret.
-    # One smoke pulse took 19.5 minutes on this runner (2026-09-29), so the
-    # job runs ONE pulse (~20 min) plus tag verification, typecheck,
-    # ansible-lint, tarball build, checksum and upload: ~30 min. 60 = 2×.
-    # (Three pulses here would be ~70 min and could not fit under the 90-min
-    # ceiling ci-workflow-hardening-smoke allows with any safety margin; the
-    # tagged commit already passed ci.yml's triple-pulse — Block 2's gate.)
-    timeout-minutes: 60
+    # Its own job, before the release job (`needs` there). A pulse took 19.5
+    # minutes on this runner on 2026-09-29 and 44 minutes on 2026-11-30: with
+    # the build and publish steps after it, the release job would have passed
+    # its 60 minutes. One pulse here leaves about twice its time under the
+    # 90-minute ceiling ci-workflow-hardening-smoke allows (the same rule as
+    # ci.yml's smoke jobs: if one pulse outgrows half of it, split the smoke
+    # list across jobs, never raise the cap). No signing secret or token is
+    # used in this job.
+    timeout-minutes: 90
     # Same heap as ci.yml's smokes job: the memory stress smoke allocates near
     # V8's ~2 GB default on the container executor.
     env:
       NODE_OPTIONS: --max-old-space-size=3072
-      # The ONLY keys whose signatures make a tag a release and, when the
-      # signing secret is set, sign its tarball (space-separated, upper-case fingerprints). Trust is decided
-      # here, never by which .asc files the tagged tree carries under
-      # .forgejo/release-signers/ (a tag pusher controls those). Must equal
-      # RELEASE_SIGNER_FINGERPRINTS in packages/operator-config, which installed
-      # nodes check tarball signatures against (release-signer-pin-smoke).
-      MORPHIT_RELEASE_SIGNERS: 7B4C1D189DBB610C473B59ED53524E1F1017EB9C
     # Same Postgres sidecar as ci.yml's smokes job: the relay's drainer and
     # adversarial-RPC smokes drive a real database and fail the suite without one.
     services:
@@ -75,6 +67,86 @@ jobs:
           --health-timeout 5s
           --health-retries 20
 
+    steps:
+      - name: Checkout (full history, as the release job)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Check the umask is 022, and drop group/other write from the checkout
+        # The checkout above ran under the runner's umask, which may be 000.
+        run: |
+          [ "$(umask)" = 0022 ] || { echo "::error::this step runs with umask $(umask), not 0022: defaults.run.shell did not apply" >&2; exit 1; }
+          chmod -R go-w .
+
+      - name: Install Node.js 22 LTS
+        uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4.0.3
+        with:
+          node-version: 22
+
+      - name: Install build tools + pip
+        run: |
+          # Plain apt-get as root in the container executor (no sudo, no
+          # source-list overrides — see ci.yml); the retry loop rides out a
+          # brief mirror hiccup.
+          for i in 1 2 3; do
+            apt-get update -qq && break
+            echo "apt-get update attempt $i failed; retrying in 5s..."
+            sleep 5
+          done
+          apt-get install -y --no-install-recommends \
+            build-essential python3 python3-pip
+
+      - name: Install workspace dependencies
+        # No install scripts: the lockfile's packages are unpacked, nothing they
+        # ship is run. The two native add-ons the Matrix bot's smokes load are
+        # then put in place and checked against pinned SHA-256s
+        # (scripts/fetch-matrix-bot-natives.mjs, the pins Ansible installs use).
+        run: |
+          set -eu
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/fetch-matrix-bot-natives.mjs .
+
+      - name: Install ansible-lint (pinned, hash-checked; for ansible-lint-smoke)
+        run: |
+          pip3 install --break-system-packages --quiet --require-hashes \
+            -r .forgejo/ansible-lint-requirements.txt
+
+      - name: Smoke suite (one pulse; ci.yml ran three on this commit)
+        env:
+          # The `postgres` service sidecar (declared above), reachable by name.
+          TEST_DATABASE_URL: postgres://morphit_test:test@postgres:5432/morphit_test
+          # This commit already passed ci.yml's STRICT npm-audit gate. A HIGH
+          # advisory published since then is reported (loudly, as a warning)
+          # instead of failing the release; a new CRITICAL still fails it.
+          # Only this step may set it (ci-workflow-hardening-smoke checks).
+          MORPHIT_AUDIT_GATE_MODE: report
+        run: bash scripts/run-smokes.sh
+
+  release:
+    name: Build + publish release tarball
+    # Only after the smoke suite passed on this commit.
+    needs: release-smokes
+    runs-on: ubuntu-24.04
+    # NB: Forgejo does NOT implement GitHub's `permissions:` key (it warns
+    # and ignores it), so we don't set one. The Publish step's token scope
+    # comes from Forgejo's default Actions token (repo-scoped) or, if that
+    # is capped, an operator-supplied MORPHIT_RELEASE_TOKEN secret.
+    # The smoke pulse runs in release-smokes, before this job. Here: tag
+    # verification, typecheck, ansible-lint, the website build, tarball,
+    # checksum, offline bundle, signing, IPFS CID, upload and publish, about
+    # 15 minutes; 60 leaves room. (The tagged commit already passed ci.yml's
+    # triple-pulse — Block 2's gate.)
+    timeout-minutes: 60
+    # The same heap as the release-smokes job.
+    env:
+      NODE_OPTIONS: --max-old-space-size=3072
+      # The ONLY keys whose signatures make a tag a release and, when the
+      # signing secret is set, sign its tarball (space-separated, upper-case fingerprints). Trust is decided
+      # here, never by which .asc files the tagged tree carries under
+      # .forgejo/release-signers/ (a tag pusher controls those). Must equal
+      # RELEASE_SIGNER_FINGERPRINTS in packages/operator-config, which installed
+      # nodes check tarball signatures against (release-signer-pin-smoke).
+      MORPHIT_RELEASE_SIGNERS: 7B4C1D189DBB610C473B59ED53524E1F1017EB9C
     steps:
       - name: Checkout (full history for git describe)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -223,17 +295,6 @@ jobs:
       - name: ansible-lint (production profile)
         working-directory: ops/ansible
         run: ansible-lint --offline --strict playbook.yml
-
-      - name: Smoke suite (one pulse; ci.yml ran three on this commit)
-        env:
-          # The `postgres` service sidecar (declared above), reachable by name.
-          TEST_DATABASE_URL: postgres://morphit_test:test@postgres:5432/morphit_test
-          # This commit already passed ci.yml's STRICT npm-audit gate. A HIGH
-          # advisory published since then is reported (loudly, as a warning)
-          # instead of failing the release; a new CRITICAL still fails it.
-          # Only this step may set it (ci-workflow-hardening-smoke checks).
-          MORPHIT_AUDIT_GATE_MODE: report
-        run: bash scripts/run-smokes.sh
 
       - name: Compute release version + validate tag format
         id: ver

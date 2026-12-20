@@ -162,6 +162,21 @@ describe('classifyHighValueName', () => {
 			// Layer 8 if it's actually enumeration).
 			expect(classifyHighValueName('account999')).toBe(null);
 		});
+
+		it('does NOT flag a short name followed by a year with no dash (sws2009)', () => {
+			// The run of trailing digits is what counts: `sws2009` ends in
+			// FOUR digits, so it is a name plus a year, not `sws2` + `009`.
+			// Refused on morphit.io (2026-12-19) before this was fixed.
+			for (const n of ['sws2009', 'bob1990', 'ken1975', 'max2024', 'jo2000', 'abc12345']) {
+				expect(classifyHighValueName(n), n).toBe(null);
+			}
+		});
+
+		it('still flags exactly three trailing digits after a short prefix that contains a digit', () => {
+			// A digit inside the prefix is fine; the counter is the last three.
+			expect(classifyHighValueName('a1b001')).toBe('numeric_suffix');
+			expect(classifyHighValueName('r2d-001')).toBe('numeric_suffix');
+		});
 	});
 
 	describe('legitimate names pass', () => {

@@ -205,6 +205,14 @@
       "title": "SvelteKit: Private `query.batch` functions could collide, producing unexpected parameter / function combinations",
       "lastReviewed": "2026-11-17",
       "rationale": "Affects SvelteKit remote functions (`query.batch`) on a SvelteKit server. Morphit's site is a static adapter-static build with no SvelteKit server and no remote functions (no *.remote.ts, no imports from $app/server). The fix is SvelteKit 3.3.0 (a major); patch with that upgrade."
+    },
+    "GHSA-p4f5-76q4-ffq7": {
+      "package": "vite",
+      "severity": "critical",
+      "category": "dev-build-only",
+      "title": "Vite: Network-exposed development server permits remote code execution",
+      "lastReviewed": "2026-12-19",
+      "rationale": "Dev/test/build tooling only; never shipped to or run on a node (nodes serve the prebuilt frontend). Needs the Vite DEV server reachable from the network: CI, the release build and every smoke run only `vite build` and vitest, which serve nothing, and no doc tells anyone to start `vite dev`. Since v1.24.9 apps/web's `dev` and `preview` scripts no longer pass `--host`, so a developer's `npm run dev` listens on localhost only. Vite 5.4.21 is the newest 5.x; the fix is vite 6.4.6 (a major, tied to SvelteKit's and vitest's Vite range); patch with that upgrade."
     }
   }
 }

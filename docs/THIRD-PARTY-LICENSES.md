@@ -90,7 +90,7 @@ they redistribute third-party software under that software's own licenses:
 | Node.js runtime (22.x) | `vendor/node/` | MIT, with bundled components under their own permissive licenses (its `LICENSE` file lists them) | https://github.com/nodejs/node, tag of the bundled version |
 | Kubo (IPFS) | `vendor/kubo/` | MIT OR Apache-2.0 | https://github.com/ipfs/kubo, tag of the bundled version |
 | Ubuntu 24.04 packages, appliance bundle only (the `.deb` closure: PostgreSQL, Tor, i2pd, Docker Engine, Ansible, fail2ban, AIDE, rkhunter, Postfix, certbot and their dependencies) | `vendor/apt/` | each package's own license, in its `/usr/share/doc/<package>/copyright` once installed (GPL, LGPL, BSD, MIT, Apache-2.0, PostgreSQL and others) | Ubuntu: `apt-get source <package>` on a 24.04 system, or https://launchpad.net/ubuntu/+source/<package>; Docker Engine: https://github.com/moby/moby |
-| BunkerWeb 1.5.10 and its scheduler (container images), appliance bundle only | `vendor/docker/` | AGPL-3.0 (BunkerWeb), with the images' Linux userland under its own licenses | https://github.com/bunkerity/bunkerweb, tag `v1.5.10` |
+| BunkerWeb 1.6.20 and its scheduler (container images), appliance bundle only | `vendor/docker/` | AGPL-3.0 (BunkerWeb), with the images' Linux userland under its own licenses | https://github.com/bunkerity/bunkerweb, tag `v1.6.20` |
 | nginx (alpine) base image of the `frontend` container, appliance bundle only | `vendor/docker/` | BSD-2-Clause (nginx), Alpine userland under its own licenses | https://nginx.org/en/download.html and https://gitlab.alpinelinux.org/alpine/aports |
 
 `vendor/BUNDLE-MANIFEST.txt` in each bundle lists the exact versions and

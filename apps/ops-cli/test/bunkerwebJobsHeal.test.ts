@@ -9,6 +9,7 @@ import {
 	operatorDownloads,
 	planSchedulerMounts,
 	SCHEDULER_JOB_FILES,
+	SCHEDULER_JOB_FILES_16,
 	type JobsRuntime
 } from '../src/lib/bunkerwebJobsHeal.ts';
 import type { ContainerInfo } from '../src/lib/proxyConfigHeal.ts';
@@ -152,7 +153,40 @@ describe('BunkerWeb’s scheduler runs Morphit’s job lists (nothing from the i
 		expect(b.ups).toBe(0);
 		expect(b.files.get(COMPOSE)!.toString()).toBe(OLD_COMPOSE);
 	});
-	it('another BunkerWeb version: left alone (the lists are made for 1.5.10)', async () => {
+	it.each(['1.6.19', '1.6.20'])(
+		'BunkerWeb %s: the 1.6 lists (ops/bunkerweb/scheduler/1.6/), seen running in its log form',
+		async (v) => {
+			const b = new Box();
+			b.c = sched({ image: `bunkerity/bunkerweb-scheduler:${v}` });
+			b.exists = (p: string) => SCHEDULER_JOB_FILES_16.some((f) => join(ROOT, f.rel) === p);
+			b.runLog = (m) =>
+				[
+					...(m ? ['mmdb-local', 'api-server-cert'] : ['mmdb-country', 'update-check']),
+					'failover-backup'
+				]
+					.map((j) => `[SCHEDULER] - Executing job '${j}' from plugin 'jobs'...`)
+					.join('\n') + '\n[SCHEDULER] - Jobs failed in run_once(): backup/backup-data\n';
+			const r = await healBunkerwebJobs(ctx, { runtime: b });
+			expect(r.strategy).toBe('applied');
+			expect(r.verified).toBe(true);
+			const text = b.files.get(COMPOSE)!.toString();
+			for (const f of SCHEDULER_JOB_FILES_16)
+				expect(text).toContain(`- ${join(ROOT, f.rel)}:${f.target}:ro`);
+			expect(text).not.toMatch(/scheduler\/jobs-plugin\.json/);
+		}
+	);
+	it('BunkerWeb 1.6.19 still running a phone-home job (1.6 log form): put back', async () => {
+		const b = new Box();
+		b.c = sched({ image: 'bunkerity/bunkerweb-scheduler:1.6.19' });
+		b.exists = (p: string) => SCHEDULER_JOB_FILES_16.some((f) => join(ROOT, f.rel) === p);
+		b.ignoreMounts = true;
+		b.runLog = () =>
+			"[SCHEDULER] - Executing job 'mmdb-country' from plugin 'jobs'...\nAll jobs in run_once() were successful\n";
+		const r = await healBunkerwebJobs(ctx, { runtime: b, waitMs: 20_000 });
+		expect(r.strategy).toBe('fallback-restored');
+		expect(r.detail).toMatch(/mmdb-country/);
+	});
+	it('another BunkerWeb version: left alone (the lists are made for 1.5.10, 1.6.19 and 1.6.20)', async () => {
 		const b = new Box();
 		b.c = sched({ image: 'bunkerity/bunkerweb-scheduler:1.6.0' });
 		const r = await healBunkerwebJobs(ctx, { runtime: b });
@@ -203,6 +237,15 @@ describe('BunkerWeb’s scheduler runs Morphit’s job lists (nothing from the i
 		expect(
 			jobsRun('Executing job mmdb-local from plugin jobs ...\nExecuting job scheduler ...')
 		).toEqual([{ job: 'mmdb-local', plugin: 'jobs' }]);
+		// BunkerWeb 1.6.19's form (seen from its real scheduler).
+		expect(
+			jobsRun(
+				"[SCHEDULER] [1261] [ℹ️ ] - Executing job 'mmdb-local' from plugin 'jobs'...\n[SCHEDULER] - Executing job 'download-pro-plugins' from plugin 'pro'...\nExecuting job scheduler ..."
+			)
+		).toEqual([
+			{ job: 'mmdb-local', plugin: 'jobs' },
+			{ job: 'download-pro-plugins', plugin: 'pro' }
+		]);
 		expect(
 			operatorDownloads(['EXTERNAL_PLUGIN_URLS=', 'PRO_LICENSE_KEY=', 'MODSECURITY_CRS_VERSION=4'])
 		).toEqual([]);

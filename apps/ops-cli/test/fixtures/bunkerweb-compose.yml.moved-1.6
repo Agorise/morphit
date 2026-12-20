@@ -1,0 +1,181 @@
+# Managed by Ansible — BunkerWeb in all-in-one Docker mode per
+# https://docs.bunkerweb.io/.  Verify against your BunkerWeb
+# version at deploy time; this template targets 1.5.x.
+#
+# Three services:
+#   bunkerweb         — public entry: TLS + WAF, proxies every path to
+#                       `frontend` (REVERSE_PROXY_HOST)
+#   bunkerweb-scheduler — config management agent
+#   frontend          — plain nginx that serves the SvelteKit static
+#                       build AND reverse-proxies /v1/, /relay/, /rss/
+#                       + SSE to the relay + indexer on the host
+#                       (the frontend/ build context is copied from
+#                       /opt/morphit/ops/bunkerweb/frontend
+#                       by tasks/main.yml)
+#
+# Topology:  client ──TLS──> bunkerweb ──> frontend ──> host relay/indexer
+#
+# The morphit relay + indexer run on the HOST (not in this compose),
+# reachable from the `frontend` container via host.docker.internal
+# (= this network's gateway, 172.20.0.1).  They bind on all interfaces (group_vars
+# morphit_*_bind_host) because a loopback-only bind is unreachable
+# from the bridge; UFW (default-deny + the bunkerweb-role bridge
+# allow) keeps the public out.
+
+services:
+
+  # ── Clearnet TLS edge (BunkerWeb WAF). Omitted for a Tor-only node,
+  # which serves its onion straight from the frontend below (no cert, no
+  # public 80/443). ─────────────────────────────────────────────────────
+  # the bw-data named volume is created root-owned, but the
+  # scheduler + instance run as UID 101 and must write their config DB
+  # there ("Database is not initialized" otherwise).  This one-shot init
+  # (root) fixes ownership before anything else starts; scheduler
+  # depends_on it completing.
+  bw-init:
+    image: bunkerity/bunkerweb-scheduler:1.6.19
+    container_name: bunkerweb-init
+    user: "0:0"
+    entrypoint: ["sh", "-c"]
+    # (a) — make the config volume writable by UID 101.
+    # (b) — make the Let's Encrypt cert readable by GID 101
+    #     (certbot writes it root-only in a 0700 archive dir; the
+    #     scheduler + instance run as 101 and otherwise serve a
+    #     self-signed fallback).  Runs on every `compose up`, so it also
+    #     re-asserts perms after a re-create.  For RENEWAL and for a
+    #     DEFERRED (first-online) cert, the same fix lives in the certbot
+    #     deploy-hook and morphit-first-online respectively.
+    command:
+      - >-
+        chown -R 101:101 /data && chmod -R u+rwX /data;
+        chgrp -R 101 /etc/letsencrypt/live /etc/letsencrypt/archive 2>/dev/null || true;
+        chmod -R g+rX /etc/letsencrypt/live /etc/letsencrypt/archive 2>/dev/null || true
+    restart: "no"
+    volumes:
+      - bw-data:/data
+      - /etc/letsencrypt:/etc/letsencrypt
+    networks:
+      - bunkerweb_net
+
+  bunkerweb:
+    image: bunkerity/bunkerweb:1.6.19
+    container_name: bunkerweb
+    # PRIVACY (v1.20.0, C1): no Docker log for the public edge.  BunkerWeb's
+    # access lines (before LOG_FORMAT in bunkerweb.env drops the address), its
+    # error lines ("client: <address>"), its ban notices and ModSecurity's audit
+    # entries all name visitors, and Docker keeps a container's log on disk with
+    # no size limit.  To watch it live while you debug, with nothing stored:
+    #   sudo docker attach --no-stdin --sig-proxy=false bunkerweb
+    # (Ctrl-C detaches; the container keeps running.)
+    # If CrowdSec (or anything else) reads this container's log through
+    # Docker, `none` blinds it: use `driver: local` with options
+    # max-size: "5m" and max-file: "1" instead, and keep LOG_FORMAT's
+    # $remote_addr (morphit-ops upgrade does exactly that when it finds one).
+    logging:
+      driver: none
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+      - "443:8443"
+    env_file:
+      - ./bunkerweb.env
+    volumes:
+      # Let's Encrypt certs from the host.
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    extra_hosts:
+      # So BunkerWeb can reach the relay + indexer on the host.
+      # host.docker.internal = THIS network's gateway (172.20.0.1, the first
+      # address of the pinned subnet below), i.e. the host as seen from
+      # bunkerweb_net.  `host-gateway` resolved to docker0 (172.17.0.1), a
+      # different bridge that only worked because the host routes between
+      # them, and does not exist at all when Docker runs without docker0.
+      # (v1.20.0, B11)
+      - "host.docker.internal:172.20.0.1"
+    networks:
+      - bunkerweb_net
+    depends_on:
+      - bunkerweb-scheduler
+
+  bunkerweb-scheduler:
+    image: bunkerity/bunkerweb-scheduler:1.6.19
+    container_name: bunkerweb-scheduler
+    restart: unless-stopped
+    env_file:
+      - ./bunkerweb.env
+    volumes:
+      - bw-data:/data
+      # the scheduler (not just the instance) reads
+      # CUSTOM_SSL_CERT to validate + ship the cert; without this mount
+      # its customcert job logs "not a valid file" and the instance
+      # falls back to a self-signed cert.
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      # Nothing from the internet: BunkerWeb's own GeoIP (db-ip.com), release
+      # check (api.github.com) and Pro-plugin (assets.bunkerity.com) jobs run
+      # whatever the settings, so the scheduler gets Morphit's job lists
+      # instead. The GeoIP files come from the image (mmdb-local.py).
+      - /opt/morphit/ops/bunkerweb/scheduler/1.6/jobs-plugin.json:/usr/share/bunkerweb/core/jobs/plugin.json:ro
+      - /opt/morphit/ops/bunkerweb/scheduler/1.6/mmdb-local.py:/usr/share/bunkerweb/core/jobs/jobs/mmdb-local.py:ro
+      - /opt/morphit/ops/bunkerweb/scheduler/1.6/pro-plugin.json:/usr/share/bunkerweb/core/pro/plugin.json:ro
+    networks:
+      - bunkerweb_net
+    depends_on:
+      bw-init:
+        condition: service_completed_successfully
+
+
+  # Serves the built SvelteKit site + reverse-proxies the API paths to
+  # the relay + indexer on the host.  BunkerWeb proxies everything here
+  # (REVERSE_PROXY_HOST=http://frontend:8088).  The build context is
+  # copied to /etc/bunkerweb/frontend by tasks/main.yml.
+  frontend:
+    build:
+      context: ./frontend
+    container_name: morphit-frontend
+    # No visitor address reaches this log (the frontend's access log is off
+    # and its error lines name BunkerWeb or the bridge gateway), so keep it —
+    # bounded, so it can never fill the disk.  (v1.20.0, C1)
+    logging:
+      driver: local
+      options:
+        max-size: "1m"
+        max-file: "2"
+    restart: unless-stopped
+    # publish the frontend (the nginx that serves the site AND fans out
+    # /v1 -> indexer, /relay -> relay) on a HOST LOOPBACK port so the Tor + I2P
+    # hidden services can reach it. They can't go through BunkerWeb (it force-
+    # redirects http->https, which Tor/I2P can't follow) and the container isn't
+    # otherwise host-published. Loopback-only: never exposed to the LAN/internet.
+    ports:
+      - "127.0.0.1:8090:80"
+    volumes:
+      # The SvelteKit production build from the cloned repo, read-only.
+      - /opt/morphit/apps/web/build:/usr/share/nginx/html:ro
+    extra_hosts:
+      - "host.docker.internal:172.20.0.1"
+    networks:
+      - bunkerweb_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  bw-data:
+
+networks:
+  bunkerweb_net:
+    name: bunkerweb_net
+    driver: bridge
+    ipam:
+      config:
+        # Pin the CIDR so the operator can hard-code it in
+        # MORPHIT_RELAY_TRUSTED_PROXY_IPS without having to
+        # re-inspect after a rebuild.
+        # The gateway is not listed: Docker gives a pinned subnet's first
+        # address (172.20.0.1) to the gateway by default, and adding a key
+        # to an EXISTING network's config would make compose want to
+        # recreate the network on installed boxes.  host.docker.internal
+        # above relies on it being 172.20.0.1; `morphit-ops upgrade` reads
+        # the real gateway before it relies on it.
+        - subnet: 172.20.0.0/16

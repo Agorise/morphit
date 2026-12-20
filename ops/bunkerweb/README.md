@@ -97,10 +97,8 @@ sudo cp ops/bunkerweb/bunkerweb.env.example /etc/bunkerweb/bunkerweb.env
 
 # 2. Edit the env file — set SERVER_NAME, the operator-tunable
 #    values flagged with DUMMY-VALUE (no country blocks, ever; no ASN
-#    blocks: they need the blacklist plugin, which Morphit leaves off).  Then give compose the Docker
-#    socket's group:
+#    blocks: they need the blacklist plugin, which Morphit leaves off).
 sudoedit /etc/bunkerweb/bunkerweb.env
-echo "DOCKER_GID=$(getent group docker | cut -d: -f3)" | sudo tee /etc/bunkerweb/.env
 
 # 3. Ensure /etc/letsencrypt/ has a cert for SERVER_NAME (per
 #    OPERATIONS.md §35).  BunkerWeb mounts this read-only.
@@ -143,7 +141,7 @@ cd /etc/bunkerweb && sudo docker compose up -d
 #   re-up:
 #     sudo docker run --rm --entrypoint sh \
 #       -v bunkerweb_bw-data:/data -v /etc/letsencrypt:/etc/letsencrypt \
-#       bunkerity/bunkerweb-scheduler:1.5.10 -c \
+#       bunkerity/bunkerweb-scheduler:1.6.20 -c \
 #       'chown -R 101:101 /data; chgrp -R 101 /etc/letsencrypt/live /etc/letsencrypt/archive; chmod -R g+rX /etc/letsencrypt/live /etc/letsencrypt/archive'
 #     cd /etc/bunkerweb && sudo docker compose up -d
 
@@ -238,12 +236,25 @@ it.  See `docs/OPERATIONS.md` §37.19 for the concrete curl test.
 
 ## Version pinning + drift
 
-BunkerWeb's env-var names change between major versions (1.5.x →
-1.6.x is a known transition with renames).  Image tags are pinned
-in `docker-compose.yml`.  When upgrading, read the BunkerWeb
-release notes for env-var renames and update `bunkerweb.env`
-accordingly.  Do NOT upgrade across major versions without
-testing in staging.
+Image tags are pinned in `docker-compose.yml` (BunkerWeb 1.6.20, which runs
+nginx 1.30.9). Morphit's job lists in `scheduler/1.6/` are made for 1.6.19 and
+1.6.20 (their lists are the same): a different BunkerWeb version needs its own (they keep the
+scheduler from fetching anything from the internet). Read BunkerWeb's
+release notes for setting renames before changing the tags.
+
+A server installed before v1.24.9 runs BunkerWeb 1.5.10 (nginx 1.26.2, HTTP/2
+off). `morphit-ops upgrade` moves it to 1.6.20 by itself, and a server on 1.6.19
+too: it downloads 1.6.20 first (and checks its image digests), keeps a full copy
+of BunkerWeb's data, compose file and settings file in
+`/var/backups/morphit/bunkerweb-<version>-<time>/`, removes BunkerWeb 1.5's
+unused "Pro preview" plugins (from 1.5.10), edits the two files (the changes
+above, plus `HTTP2=yes`, `HTTP3=no` and the Let's Encrypt location; from 1.6.19
+only the image tags change), restarts BunkerWeb and checks the site, www,
+Let's Encrypt's check file, HTTP/2, the privacy settings and the scheduler's
+jobs. If any check fails it puts everything back from the copy. To go back by
+hand later: `sudo morphit-ops bunkerweb restore` (it puts back the newest copy,
+and the upgrade then leaves BunkerWeb on that version until
+`/var/lib/morphit-ops/bunkerweb-hold` is removed).
 
 ## Customization that's expected per-deployment
 
@@ -336,16 +347,13 @@ WAF/CRS/rate-limit/bad-behavior settings, the same security headers,
 and the same list of BunkerWeb features turned OFF because they would
 tell a third party about your visitors: BunkerNet, DNSBL, the
 black/white/greylist plugins and the anonymous report; antibot off).
-In both, the scheduler finds the BunkerWeb instance through the Docker
-socket (mounted read-only, with a `group_add` for the socket's group —
-the manual compose needs `DOCKER_GID` in `/etc/bunkerweb/.env`: `echo
-"DOCKER_GID=$(getent group docker | cut -d: -f3)" | sudo tee
-/etc/bunkerweb/.env`) and pushes the configuration over the instance
-API; there is no shared-volume coordination. Both mount
-`/etc/letsencrypt` into the scheduler and the instance, both run the
-`bw-init` one-shot that fixes `bw-data` + certificate ownership, and
-both publish the frontend on `127.0.0.1:8090` (where Tor and i2pd
-deliver hidden-service visitors). `BUNKERWEB_INSTANCES` is not a
-BunkerWeb 1.5.10 setting and appears in neither. A smoke compares the
+In both, BunkerWeb 1.6's scheduler reaches the instance by its name
+(`BUNKERWEB_INSTANCES=bunkerweb` in the settings file; no Docker socket,
+no docker group) and pushes the configuration over the instance API; the
+data volume (`bw-data`, BunkerWeb's database) belongs to the scheduler
+alone. Both mount `/etc/letsencrypt` into the scheduler and the instance,
+both run the `bw-init` one-shot that fixes `bw-data` + certificate
+ownership, and both publish the frontend on `127.0.0.1:8090` (where Tor
+and i2pd deliver hidden-service visitors). A smoke compares the
 security-relevant keys of the example env with the template.
 
