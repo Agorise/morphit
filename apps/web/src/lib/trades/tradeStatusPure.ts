@@ -76,6 +76,12 @@ export interface TradeState {
 	readonly txid?: string;
 	readonly claimedMemo?: string;
 	readonly fundsSentAt?: Date;
+	/** v1.24.10: which side posted a Payment Receipt in this thread. The
+	 *  "rate this trade" card opens by itself when the PEER sent one (they
+	 *  paid you), never just because YOU did — the payer used to be asked
+	 *  to mark the trade complete before the other side had sent anything. */
+	readonly receiptFromMe?: true;
+	readonly receiptFromPeer?: true;
 
 	readonly verifyResult?: VerifyResult | 'pending';
 	readonly mismatchField?: MismatchField;
@@ -332,6 +338,12 @@ export function recordFundsSentPure(
 		verifyResult: sameClaim ? base.verifyResult : args.method === 'blurt' ? 'pending' : undefined,
 		mismatchField: sameClaim ? base.mismatchField : undefined,
 		fundsSentAt: base?.fundsSentAt ?? now,
+		...(args.direction === 'outgoing' || base?.receiptFromMe
+			? { receiptFromMe: true as const }
+			: {}),
+		...(args.direction === 'incoming' || base?.receiptFromPeer
+			? { receiptFromPeer: true as const }
+			: {}),
 		engagedPeer,
 		updatedAt: now
 	});

@@ -21,8 +21,12 @@ import type { Database } from '$db/pool';
 import type { AssetTicker } from '@morphit/asset-registry';
 import { decodeCursor, encodeCursor, errorBody, isCursorTime, isAccountName } from '$api/shared';
 import { andLocallyShown } from '$api/localHiding';
-import { tradeCountJoin, feedbackAggregateJoin } from '$api/reputationJoin';
-import { computeReputationScore } from '$indexer/reputation/score';
+import {
+	tradeCountJoin,
+	feedbackAggregateJoin,
+	PREVIOUS_SELECT_COLUMNS_SQL,
+	reputationScoreOfRow
+} from '$api/reputationJoin';
 import { validateOrderPermlink } from '$indexer/permlink';
 import { countForSybilTier } from '$api/sybilTier';
 
@@ -116,6 +120,10 @@ interface OrderRow {
 	/** v1.8.15 — MAX(created_at) of included feedback; drives the composite
 	 *  score's recency factor. NULL when there is no included feedback. */
 	last_feedback_at: Date | null;
+	/** v1.24.10: the rise cap's inputs (reputationScoreOfRow). */
+	feedback_weight_prev?: number;
+	weighted_rating_prev?: string | null;
+	last_feedback_at_prev?: Date | null;
 	/** v1.8.15 — true iff this account appears in a suspicious_reciprocity
 	 *  pair (Signal B). Drives the profile-style trust pill on the card. */
 	reciprocity_flagged: boolean;
@@ -171,11 +179,7 @@ function rowToWire(r: OrderRow) {
 		// an orderbook card show the identical ⭐ number for the same account.
 		feedback_count: r.feedback_count,
 		weighted_rating: r.weighted_rating === null ? null : Number(r.weighted_rating),
-		reputation_score: computeReputationScore({
-			count: Number(r.feedback_weight),
-			weightedAvg: r.weighted_rating === null ? null : Number(r.weighted_rating),
-			lastFeedbackAtMs: r.last_feedback_at === null ? null : r.last_feedback_at.getTime()
-		}),
+		reputation_score: reputationScoreOfRow(r),
 		reciprocity_flagged: r.reciprocity_flagged,
 		is_new_trader: r.is_new_trader,
 		created_at: r.created_at.toISOString(),
@@ -224,6 +228,7 @@ const ORDER_SELECT = `SELECT o.account, o.permlink, o.side, o.asset, o.asset_net
 			        COALESCE(f.cw, 0)::float8 AS feedback_weight,
 			        CASE WHEN f.r IS NOT NULL THEN f.r::text ELSE NULL END AS weighted_rating,
 			        f.last_feedback_at,
+			        ${PREVIOUS_SELECT_COLUMNS_SQL},
 			        EXISTS (
 			          SELECT 1 FROM suspicious_reciprocity sr
 			           WHERE sr.account_a = o.account OR sr.account_b = o.account

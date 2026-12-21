@@ -391,11 +391,11 @@ A reference list of 300+ specific things Morphit does — privacy, security, dec
 
 171. **Source code at git.agorise.net/agorise/morphit.** Self-hosted Forgejo (Git forge), not GitHub. The project's own infrastructure is decentralized too.
 
-172. **53 ADRs** (Architectural Decision Records) in `docs/adr/`, numbered 0001–0054 (0016 retracted), each recording a design choice with its alternatives and tradeoff. Topics span key custody (0010), chat reputation + crypto (0014, 0015), YubiKey unlock (0017), release trust anchor (0019), QR pairing (0022), one ADR per tradable-asset addition (0023–0036, 0053–0054), cash-by-mail (0037), reputation hardening (0038), self-sovereign pricing (0039–0042), opt-in TOTP 2FA (0043), AI-agent integration via MCP (0044), shared network-defense primitives (0045), Blurt signing off `elliptic` (0046), Tor-onion by default (0047), sub-6s chat (0048, 0051), payment-proof reputation deferred for privacy (0049), provenance-is-not-capability (0050), and federated peer-to-peer chat delivery (0052).
+172. **54 ADRs** (Architectural Decision Records) in `docs/adr/`, numbered 0001–0055 (0016 retracted), each recording a design choice with its alternatives and tradeoff. Topics include key custody (0010), chat reputation and crypto (0014, 0015), the release trust anchor (0019), one ADR per tradable asset (0023–0036, 0053–0054), reputation hardening (0038), self-sovereign pricing (0039–0042), Tor by default (0047), federated chat delivery (0052) and sock-puppet resistance (0055).
 
 173. **More than 40 design and operations documents** in `docs/`, plus the ADRs. Architecture, operations runbook, security model, fees-and-rewards reference, threat model, metadata-leak catalog, integration test design — all public.
 
-174. **Design records next to the decisions.** `docs/ARCHITECTURE.md`, the 53 ADRs and design notes such as `docs/CHAT-CRYPTO.md`, `docs/LOCK-SESSION-DESIGN.md` and `docs/OPERATOR-TRUST-DESIGN.md` say what was built, why, and what was deliberately left out.
+174. **Design records next to the decisions.** `docs/ARCHITECTURE.md`, the 54 ADRs and design notes such as `docs/CHAT-CRYPTO.md`, `docs/LOCK-SESSION-DESIGN.md` and `docs/OPERATOR-TRUST-DESIGN.md` say what was built, why, and what was deliberately left out.
 
 175. **A binding grandma-UX standard.** `docs/UX-STANDARD.md` applies to every page, form and button in the web app, treating "can a non-crypto-native person actually use this" as a first-order engineering concern.
 
@@ -771,7 +771,7 @@ A reference list of 300+ specific things Morphit does — privacy, security, dec
 
 351. **Save any chat as a PDF that cites the blockchain.** Every message in the export cites its Blurt transaction ID, so anyone can find that message's ciphertext on a public block explorer. The PDF itself is not tamper-proof, and the chain holds only ciphertext, so a third party cannot read a message from the chain without a key. It's generated in your browser from the already-decrypted messages.
 
-352. **A reputation score that shows its work — and can't be bought with volume.** Alongside the raw trade count, each trader gets a 0–5 composite reputation score: their time-decayed rating, shrunk toward neutral so a single glowing (possibly fake) review can't spike a newcomer, plus a bounded track-record bonus that applies only when the rating is already above neutral. A high-volume scammer stays low; sustained good behaviour is rewarded. The reputation-receipt endpoint returns the full factor breakdown so anyone can re-derive the number from the raw feedback rows.
+352. **A reputation score that shows its work — and can't be bought with volume or sock puppets.** Each trader gets a 0–5 score: their time-decayed rating, shrunk toward neutral so one glowing review can't spike a newcomer, plus a small bonus only for an above-neutral record. Reviews from a closed ring count a tenth, a brand-new account's review counts half for its first month, and a score rises at most 1 point in 30 days (ADR-0055). The reputation-receipt endpoint returns every factor, so anyone can re-derive the number from the raw feedback rows.
 
 353. **Every timestamp is 24-hour UTC, to the second.** Dates and times sitewide — pages, PDFs, and exports — render as "30 June, 2026 @ 16:45:18 UTC": day-first, the month translated into your language, 24-hour clock, a literal UTC suffix, and seconds. Unambiguous across time zones and locales, and precise enough to line up with an on-chain transaction if a record ever has to hold up in a dispute.
 
@@ -789,7 +789,7 @@ Every claim in this document is verifiable. The repository is at **git.agorise.n
 
 - **Smoke suite**: `bash scripts/run-smokes.sh` — 737 runners, triple-pulse stable
 - **Threat model**: `docs/audit/2026-10-stride-matrix.md`, `docs/audit/2026-10-attack-tree.md`, `docs/audit/2026-10-red-team-narrative.md`
-- **Architecture decisions**: `docs/adr/0001-*.md` through `docs/adr/0054-*.md` (53 ADRs; 0016 was retracted and the number isn't reused)
+- **Architecture decisions**: `docs/adr/0001-*.md` through `docs/adr/0055-*.md` (54 ADRs; 0016 was retracted and the number isn't reused)
 - **Fees and rewards**: `docs/FEES-AND-REWARDS.md` (line-cited to source)
 - **Public API**: `docs/API.md`
 - **Operator runbook**: `docs/OPERATIONS.md`

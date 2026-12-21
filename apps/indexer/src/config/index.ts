@@ -10,7 +10,14 @@
 
 import { DEFAULT_XMR_EXPLORERS, parseXmrExplorerList } from './xmrExplorers';
 import { z } from 'zod';
-import { parseRoomAlias, MORPHIT_GENESIS_BLOCK, DEFAULT_BLURT_RPC_ENDPOINTS, DEFAULT_HIDDEN_BLURT_RPC_ENDPOINTS, normalizeContactUrl, sanitizeBrandName } from '@morphit/operator-config';
+import {
+	parseRoomAlias,
+	MORPHIT_GENESIS_BLOCK,
+	DEFAULT_BLURT_RPC_ENDPOINTS,
+	DEFAULT_HIDDEN_BLURT_RPC_ENDPOINTS,
+	normalizeContactUrl,
+	sanitizeBrandName
+} from '@morphit/operator-config';
 import {
 	DEFAULT_BTC_FEE_EXPLORERS,
 	DEFAULT_HIVE_PAYMENT_NODES,
@@ -35,7 +42,10 @@ function listOf(s: string): string[] {
 export function explorerOperatorCount(list: readonly string[]): number {
 	return new Set(list.map(explorerOperatorOf)).size;
 }
-import { hiddenServiceProxyConfigFromEnv, type HiddenServiceProxyConfig } from '@morphit/hidden-transport';
+import {
+	hiddenServiceProxyConfigFromEnv,
+	type HiddenServiceProxyConfig
+} from '@morphit/hidden-transport';
 import { CANONICAL_TREASURY } from '$config/canonicalTreasury';
 import { isValidChatLinkTemplate } from './chatLinkTemplate';
 
@@ -1208,9 +1218,7 @@ const envSchema = z.object({
 	// Additional no-key crypto→USD sources (averaged with Coingecko).
 	MORPHIT_INDEXER_COINPAPRIKA_BASE_URL: z.string().default('https://api.coinpaprika.com/v1'),
 	MORPHIT_INDEXER_KRAKEN_BASE_URL: z.string().default('https://api.kraken.com/0/public'),
-	MORPHIT_INDEXER_CRYPTOCOMPARE_BASE_URL: z
-		.string()
-		.default('https://min-api.cryptocompare.com'),
+	MORPHIT_INDEXER_CRYPTOCOMPARE_BASE_URL: z.string().default('https://min-api.cryptocompare.com'),
 	MORPHIT_INDEXER_CRYPTOCOMPARE_API_KEY: z.string().optional(),
 	MORPHIT_INDEXER_BINANCE_BASE_URL: z.string().default('https://api.binance.com'),
 	MORPHIT_INDEXER_COINBASE_BASE_URL: z.string().default('https://api.exchange.coinbase.com'),
@@ -1244,9 +1252,7 @@ const envSchema = z.object({
 		.default(60 * 60 * 1000),
 	MORPHIT_INDEXER_FX_FETCH_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
 	// Free, no-key, privacy-respecting providers (deep failover chain).
-	MORPHIT_INDEXER_FX_FRANKFURTER_BASE_URL: z
-		.string()
-		.default('https://api.frankfurter.dev/v1'),
+	MORPHIT_INDEXER_FX_FRANKFURTER_BASE_URL: z.string().default('https://api.frankfurter.dev/v1'),
 	MORPHIT_INDEXER_FX_ER_API_BASE_URL: z.string().default('https://open.er-api.com/v6'),
 	MORPHIT_INDEXER_FX_CURRENCY_API_BASE_URL: z
 		.string()
@@ -1276,14 +1282,8 @@ const envSchema = z.object({
 	// CP130_ASSET_DEFAULTS). Defaults match BLURT's historical range; an
 	// operator can tighten these but the hardcoded outer bounds in
 	// morphitNativeFetcher.ts take precedence (defense E).
-	MORPHIT_INDEXER_PRICE_FEED_NATIVE_PLAUSIBLE_MIN: z.coerce
-		.number()
-		.positive()
-		.default(0.0001),
-	MORPHIT_INDEXER_PRICE_FEED_NATIVE_PLAUSIBLE_MAX: z.coerce
-		.number()
-		.positive()
-		.default(0.1),
+	MORPHIT_INDEXER_PRICE_FEED_NATIVE_PLAUSIBLE_MIN: z.coerce.number().positive().default(0.0001),
+	MORPHIT_INDEXER_PRICE_FEED_NATIVE_PLAUSIBLE_MAX: z.coerce.number().positive().default(0.1),
 	// denomination fiat ticker.  3-8 uppercase chars.  Default
 	// 'USD' preserves behavior; operators in non-USD markets
 	// (or hedging against USD erosion) can set EUR, GBP, JPY, BRL,
@@ -1291,10 +1291,7 @@ const envSchema = z.object({
 	// See ADR-0040.
 	MORPHIT_INDEXER_PRICE_FEED_DENOMINATION_FIAT: z
 		.string()
-		.regex(
-			/^[A-Z]{3,8}$/,
-			'must be 3-8 uppercase letters (e.g. USD, EUR, XDR, XAU)'
-		)
+		.regex(/^[A-Z]{3,8}$/, 'must be 3-8 uppercase letters (e.g. USD, EUR, XDR, XAU)')
 		.default('USD'),
 	// Defense F — cross-instance peer disagreement detector.
 	// The ALERT is opt-in (default false): when enabled, sustained
@@ -1312,10 +1309,7 @@ const envSchema = z.object({
 	// per-asset static-floor defaults for BTC + XMR.  These
 	// are USD-shaped defaults; operators in non-USD denominations
 	// override to match their unit.  See ADR-0042.
-	MORPHIT_INDEXER_PRICE_FEED_BTC_STATIC_FLOOR: z.coerce
-		.number()
-		.positive()
-		.default(64_700),
+	MORPHIT_INDEXER_PRICE_FEED_BTC_STATIC_FLOOR: z.coerce.number().positive().default(64_700),
 	MORPHIT_INDEXER_PRICE_FEED_XMR_STATIC_FLOOR: z.coerce.number().positive().default(333),
 
 	// Featured-slot auction.
@@ -1449,15 +1443,19 @@ const envSchema = z.object({
 	// and would in any case self-refund via recurrent_transfer).
 	MORPHIT_INDEXER_RELAY_ACCOUNT: z.string().min(3).max(16).default('morphit-relay'),
 	// Poll cadence — how often we scan for users below the threshold.
-	// Default every 6 hours; the refill isn't time-critical.
+	// Default every hour (v1.24.10; was 6 hours): a new member chatting
+	// through their first trade can spend their last BLURT within an hour,
+	// and a top-up six hours later came after they had given up.
 	MORPHIT_INDEXER_LOW_BALANCE_REFILL_INTERVAL_MS: z.coerce
 		.number()
 		.int()
 		.positive()
-		.default(6 * 60 * 60_000),
+		.default(60 * 60_000),
 	// Balance below which we consider the user needs a dust top-up.
-	// Default 0.5 BLURT — enough for a few ops but running thin.
-	MORPHIT_INDEXER_LOW_BALANCE_THRESHOLD_BLURT: z.coerce.number().positive().default(0.5),
+	// Default 1.5 BLURT (v1.24.10; was 0.5): a short chat message costs about
+	// 0.2 BLURT, so 0.5 meant about two messages left — the top-up came only
+	// once the member was already stuck. 1.5 is about seven messages.
+	MORPHIT_INDEXER_LOW_BALANCE_THRESHOLD_BLURT: z.coerce.number().positive().default(1.5),
 	// How recently must the user have had a Morphit op to count as
 	// active? Default 7 days — a user who hasn't touched Morphit in
 	// a week doesn't need a dust refill from us.
@@ -1466,12 +1464,14 @@ const envSchema = z.object({
 	// again. Default 3 days — stops a user who burns through dust
 	// in a day from becoming a refill treadmill.
 	MORPHIT_INDEXER_LOW_BALANCE_REFILL_COOLDOWN_DAYS: z.coerce.number().int().positive().default(3),
-	// Amount per refill. Default 1 BLURT (the one-time starter balance is
-	// larger at 4 BLURT); keeps per-refill cost at $0.002 or so.
-	MORPHIT_INDEXER_LOW_BALANCE_REFILL_AMOUNT_BLURT: z.coerce.number().positive().default(1),
+	// Amount per refill. Default 2 BLURT (v1.24.10; was 1): about ten short
+	// chat messages, enough to finish a trade. The one-time starter balance
+	// is 4 BLURT. At most once per account per cooldown.
+	MORPHIT_INDEXER_LOW_BALANCE_REFILL_AMOUNT_BLURT: z.coerce.number().positive().default(2),
 	// Max accounts to process per scan. Hard cap to bound RPC load
 	// and damage if a bug sends refills to everyone. Default 50;
-	// at 6h intervals that's 200/day max.
+	// at hourly scans that's at most 1,200 balance checks a day, and each
+	// account is refilled at most once per cooldown.
 	MORPHIT_INDEXER_LOW_BALANCE_MAX_BATCH: z.coerce.number().int().positive().max(500).default(50),
 
 	// ─── Operator-account balance monitoring ─────────────────────
@@ -2048,14 +2048,11 @@ export function loadConfig(): Config {
 		// morphit_native price feed
 		priceFeedNativeEnabled: e.MORPHIT_INDEXER_PRICE_FEED_NATIVE_ENABLED,
 		priceFeedStablecoinKeys: e.MORPHIT_INDEXER_PRICE_FEED_STABLECOIN_KEYS,
-		priceFeedNativePlausibleMin:
-			e.MORPHIT_INDEXER_PRICE_FEED_NATIVE_PLAUSIBLE_MIN,
-		priceFeedNativePlausibleMax:
-			e.MORPHIT_INDEXER_PRICE_FEED_NATIVE_PLAUSIBLE_MAX,
+		priceFeedNativePlausibleMin: e.MORPHIT_INDEXER_PRICE_FEED_NATIVE_PLAUSIBLE_MIN,
+		priceFeedNativePlausibleMax: e.MORPHIT_INDEXER_PRICE_FEED_NATIVE_PLAUSIBLE_MAX,
 		priceFeedDenominationFiat: e.MORPHIT_INDEXER_PRICE_FEED_DENOMINATION_FIAT,
 		priceFeedPeerMonitorEnabled: e.MORPHIT_INDEXER_PEER_PRICE_MONITOR_ENABLED,
-		priceFeedPeerSampleIntervalMinutes:
-			e.MORPHIT_INDEXER_PEER_PRICE_SAMPLE_INTERVAL_MINUTES,
+		priceFeedPeerSampleIntervalMinutes: e.MORPHIT_INDEXER_PEER_PRICE_SAMPLE_INTERVAL_MINUTES,
 		priceFeedBtcStaticFloor: e.MORPHIT_INDEXER_PRICE_FEED_BTC_STATIC_FLOOR,
 		priceFeedXmrStaticFloor: e.MORPHIT_INDEXER_PRICE_FEED_XMR_STATIC_FLOOR,
 

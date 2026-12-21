@@ -73,12 +73,17 @@ import { z } from 'zod';
 
 import type { Database } from '$db/pool';
 import { errorBody, isAccountName } from '$api/shared';
-import { reviewWeightSql, tradeCountSql } from '$api/reputationJoin';
-import {
-	reputationDecayWeight,
-	REPUTATION_DECAY_HALF_LIFE_DAYS
-} from '$indexer/reputation/decay';
+import { baseReviewWeightSql, tradeCountSql } from '$api/reputationJoin';
+import { reputationDecayWeight, REPUTATION_DECAY_HALF_LIFE_DAYS } from '$indexer/reputation/decay';
 import { computeReputationScoreDetailed } from '$indexer/reputation/score';
+import {
+	MATURITY_FLOOR,
+	MATURITY_FULL_DAYS,
+	RING_FACTOR_FLOOR,
+	RING_FACTOR_STEP,
+	SCORE_RISE_CAP,
+	SCORE_RISE_WINDOW_DAYS
+} from '$indexer/reputation/reviewTrust';
 import {
 	provenTradeSql,
 	REPEAT_TRADE_PROOF_WINDOW_HOURS,
@@ -115,6 +120,17 @@ interface ReceiptRow {
 	/** v1.23.5: the trade it reviews is proven (both reviewed each other
 	 *  citing that order, and its owner completed it naming the other). */
 	proven: boolean;
+	/** v1.24.10 (ADR-0055 M1): the reviewer's trading partners who are
+	 *  neither this account nor one of its partners (null: not worked out
+	 *  yet), and the factor it gives: min(1, 0.1 + 0.3 · n). */
+	outside_partners: number | null;
+	ring_factor: number;
+	/** v1.24.10 (ADR-0055 M2): 0.5 for a brand-new reviewer account, rising
+	 *  to 1 at 30 days. */
+	maturity_factor: number;
+	/** What the review weighs in the score: review_weight × ring_factor ×
+	 *  maturity_factor (0 when it does not count). */
+	weight: number;
 	included: boolean;
 	excluded_reason: ExclusionReason;
 }
@@ -129,8 +145,14 @@ interface ReceiptResponse {
 		count_included: number; // rows that count toward weighted_rating
 		count_excluded: number;
 		/** v1.23.5: SUM(review_weight) over the included rows — the n of the
-		 *  score formula (a repeat trade's review counts half). */
+		 *  score formula (a repeat trade's review counts half; v1.24.10: times
+		 *  the review's ring and maturity factors). */
 		count_weighted: number;
+		/** v1.24.10 (ADR-0055 M1): this account's trading partners, and how
+		 *  many of them are independent (they also trade outside its circle):
+		 *  "Traded with N different people". */
+		partners: number;
+		independent_partners: number;
 		/** COMPLETED TRADES (both parties credited, sock-puppet-pair
 		 *  filtered). A DIFFERENT number from every count above: those are
 		 *  RATINGS. This is what the 🌱 new-trader sprout keys off since v1.5.5,
@@ -150,6 +172,11 @@ interface ReceiptResponse {
 		reputation_bonus: number;
 		reputation_experience_frac: number;
 		reputation_recency_frac: number;
+		/** v1.24.10 (ADR-0055 M2): the score SCORE_RISE_WINDOW_DAYS ago (from
+		 *  the rows written by then; null when none), and whether the rise cap
+		 *  held today's score down to it + SCORE_RISE_CAP. */
+		reputation_previous_score: number | null;
+		reputation_rise_capped: boolean;
 	};
 	rows: ReceiptRow[];
 }
@@ -163,16 +190,15 @@ interface FeedbackQueryRow {
 	order_permlink: string | null;
 	proven: boolean;
 	review_weight: number | null;
+	outside_partners: number | null;
+	ring_factor: number | null;
+	maturity_factor: number | null;
 }
 
 /** Membership-test helper: does (reviewer, subject) appear in the
  *  given signal-table set?  Both tables use canonical (a < b)
  *  ordering; we canonicalize the lookup key. */
-function isFlaggedPair(
-	set: Set<string>,
-	reviewer: string,
-	subject: string
-): boolean {
+function isFlaggedPair(set: Set<string>, reviewer: string, subject: string): boolean {
 	const [a, b] = reviewer < subject ? [reviewer, subject] : [subject, reviewer];
 	return set.has(`${a}|${b}`);
 }
@@ -186,9 +212,7 @@ export function reputationReceiptRoute(db: Database): Hono {
 			return c.json(errorBody('bad_request', 'invalid account name'), 400);
 		}
 
-		const parsed = querySchema.safeParse(
-			Object.fromEntries(new URL(c.req.url).searchParams)
-		);
+		const parsed = querySchema.safeParse(Object.fromEntries(new URL(c.req.url).searchParams));
 		if (!parsed.success) {
 			return c.json(
 				errorBody('bad_request', parsed.error.issues.map((i) => i.message).join('; ')),
@@ -210,8 +234,9 @@ export function reputationReceiptRoute(db: Database): Hono {
 		// receipt would need to surface that limitation explicitly.
 		const rowsRes = await db.query<FeedbackQueryRow>(
 			`SELECT f.source_trx_id, f.reviewer, f.subject, f.rating, f.created_at, f.order_permlink,
-			        (CASE WHEN f.order_permlink IS NULL THEN 0 ELSE ${reviewWeightSql('f')} END) AS review_weight,
-			        (f.order_permlink IS NOT NULL AND ${provenTradeSql('f')}) AS proven
+			        (CASE WHEN f.order_permlink IS NULL THEN 0 ELSE ${baseReviewWeightSql('f')} END) AS review_weight,
+			        (f.order_permlink IS NOT NULL AND ${provenTradeSql('f')}) AS proven,
+			        f.outside_partners, f.ring_factor, f.maturity_factor
 			   FROM feedback f
 			  WHERE f.subject = $1
 			  ORDER BY f.created_at ASC, f.id ASC`,
@@ -221,7 +246,7 @@ export function reputationReceiptRoute(db: Database): Hono {
 		// ─── Pull flag sets in parallel ─────────────────────────────
 		// All four signal tables are queried; for each, build a set
 		// of canonical "a|b" pair strings for O(1) membership tests.
-		const [sr, ra, owpo, rc, tcRes] = await Promise.all([
+		const [sr, ra, owpo, rc, tcRes, tpRes] = await Promise.all([
 			db.query<{ account_a: string; account_b: string }>(
 				`SELECT account_a, account_b FROM suspicious_reciprocity
 				  WHERE account_a = $1 OR account_b = $1`,
@@ -256,6 +281,10 @@ export function reputationReceiptRoute(db: Database): Hono {
 			db.query<{ c: number }>(
 				`SELECT COALESCE((SELECT t.c FROM (${tradeCountSql(`SELECT $1::text`)}) t), 0)::int AS c`,
 				[account]
+			),
+			db.query<{ partners: number; independent_partners: number }>(
+				`SELECT partners, independent_partners FROM trader_partners WHERE account = $1`,
+				[account]
 			)
 		]);
 
@@ -272,6 +301,13 @@ export function reputationReceiptRoute(db: Database): Hono {
 		let weightSum = 0;
 		let weightedSum = 0;
 		let lastIncludedMs: number | null = null;
+		// v1.24.10: the same sums over the rows written SCORE_RISE_WINDOW_DAYS
+		// ago or earlier (decay still as of `asOf`, as the aggregates do).
+		const prevCutoffMs = asOfMs - SCORE_RISE_WINDOW_DAYS * MS_PER_DAY;
+		let prevWeighted = 0;
+		let prevWeightSum = 0;
+		let prevWeightedSum = 0;
+		let prevLastMs: number | null = null;
 		const receiptRows: ReceiptRow[] = [];
 
 		// v1.23.5: what each review weighs is stored with it (review_weight:
@@ -283,7 +319,10 @@ export function reputationReceiptRoute(db: Database): Hono {
 			const ageMs = Math.max(0, asOfMs - row.created_at.getTime());
 			const ageDays = ageMs / MS_PER_DAY;
 			const weight = reputationDecayWeight(ageMs);
-			const k = row.order_permlink === null ? 0 : Number(row.review_weight ?? 0);
+			const base = row.order_permlink === null ? 0 : Number(row.review_weight ?? 0);
+			const ring = row.ring_factor === null ? 1 : Number(row.ring_factor);
+			const maturity = row.maturity_factor === null ? 1 : Number(row.maturity_factor);
+			const k = base * ring * maturity;
 
 			let reason: ExclusionReason = null;
 			if (row.order_permlink === null) {
@@ -308,6 +347,12 @@ export function reputationReceiptRoute(db: Database): Hono {
 				weightedSum += row.rating * weight * k;
 				const ms = row.created_at.getTime();
 				if (lastIncludedMs === null || ms > lastIncludedMs) lastIncludedMs = ms;
+				if (ms <= prevCutoffMs) {
+					prevWeighted += k;
+					prevWeightSum += weight * k;
+					prevWeightedSum += row.rating * weight * k;
+					if (prevLastMs === null || ms > prevLastMs) prevLastMs = ms;
+				}
 			}
 
 			receiptRows.push({
@@ -318,31 +363,44 @@ export function reputationReceiptRoute(db: Database): Hono {
 				order_permlink: row.order_permlink,
 				age_days: Math.round(ageDays * 100) / 100,
 				decay_weight: Math.round(weight * 100000) / 100000,
-				review_weight: included ? k : 0,
+				review_weight: included ? base : 0,
 				proven: row.proven,
+				outside_partners: row.outside_partners,
+				ring_factor: ring,
+				maturity_factor: maturity,
+				weight: included ? Math.round(k * 100000) / 100000 : 0,
 				included,
 				excluded_reason: reason
 			});
 		}
 
-		const weightedRating =
-			weightSum > 0 ? Math.round((weightedSum / weightSum) * 100) / 100 : null;
+		const weightedRating = weightSum > 0 ? Math.round((weightedSum / weightSum) * 100) / 100 : null;
 
 		// Composite reputation score + its factor breakdown, so a reader can
 		// re-derive the "⭐ 4.06" shown on order cards from these same rows.
-		const scoreBreakdown = computeReputationScoreDetailed({
-			count: countWeighted,
-			weightedAvg: weightedRating,
-			lastFeedbackAtMs: lastIncludedMs,
-			asOfMs
-		});
+		const prevRating =
+			prevWeightSum > 0 ? Math.round((prevWeightedSum / prevWeightSum) * 100) / 100 : null;
+		const scoreBreakdown = computeReputationScoreDetailed(
+			{
+				count: countWeighted,
+				weightedAvg: weightedRating,
+				lastFeedbackAtMs: lastIncludedMs,
+				asOfMs
+			},
+			{ count: prevWeighted, weightedAvg: prevRating, lastFeedbackAtMs: prevLastMs }
+		);
 
 		const response: ReceiptResponse = {
 			account,
 			as_of: asOf.toISOString(),
 			decay_half_life_days: REPUTATION_DECAY_HALF_LIFE_DAYS,
 			formula:
-				'weighted_rating = SUM(rating × decay_weight × review_weight) / SUM(decay_weight × review_weight) ' +
+				'weighted_rating = SUM(rating × decay_weight × weight) / SUM(decay_weight × weight) ' +
+				'where weight = review_weight × ring_factor × maturity_factor (v1.24.10, ADR-0055: ' +
+				`ring_factor = min(1, ${RING_FACTOR_FLOOR} + ${Math.round(RING_FACTOR_STEP * 1000) / 1000} · outside_partners), outside_partners being the reviewer's ` +
+				'trading partners who are neither this account nor one of its partners; maturity_factor = ' +
+				`${MATURITY_FLOOR} + ${1 - MATURITY_FLOOR} · min(1, reviewer account age in days / ${MATURITY_FULL_DAYS}), 1 for an account ` +
+				'created before this indexer watched the chain; both worked out again every few minutes), ' +
 				'where decay_weight = 0.5 ^ (age_days / decay_half_life_days) and review_weight is 1 for ' +
 				"the reviewer's latest order-bound review of this account and " +
 				`${REPEAT_TRADE_WEIGHT} for an earlier one that is spaced (walking the reviewer's ` +
@@ -351,7 +409,9 @@ export function reputationReceiptRoute(db: Database): Hono {
 				`${REPEAT_TRADE_PROOF_WINDOW_HOURS} ` +
 				`hours of the completion — and at least ${REPEAT_TRADE_SPACING_HOURS} hours after the last spaced one) and ` +
 				`at least ${REPEAT_TRADE_SPACING_HOURS} hours before the latest one. ` +
-				'reputation_score = base + bonus, where n = SUM(review_weight) (count_weighted), ' +
+				'reputation_score = min(base + bonus, previous + ' +
+				`${SCORE_RISE_CAP}) where previous is the same score from the rows written ${SCORE_RISE_WINDOW_DAYS} days before as_of or earlier ` +
+				'(3.0 when there were none: the rise cap), n = SUM(weight) (count_weighted), ' +
 				'base = (n·weighted_rating + K·μ)/(n + K) ' +
 				'(Bayesian shrinkage toward neutral prior μ=3.0, K=4), and ' +
 				'bonus = 0.5 · experience_frac · recency_frac · max(0,(base−μ)/(5−μ)) ' +
@@ -362,12 +422,14 @@ export function reputationReceiptRoute(db: Database): Hono {
 				'is in suspicious_reciprocity OR related_accounts OR one_way_pile_on.attacking_reviewers ' +
 				'OR review_concentration with dominant_subject = subject, ' +
 				'and every review whose review_weight is 0. ' +
-				'See apps/indexer/src/indexer/reputation/{decay,score}.ts and ADR-0038.',
+				'See apps/indexer/src/indexer/reputation/{decay,score,reviewTrust}.ts, ADR-0038 and ADR-0055.',
 			summary: {
 				count_total: rowsRes.rows.length,
 				count_included: countIncluded,
 				count_excluded: rowsRes.rows.length - countIncluded,
 				count_weighted: Math.round(countWeighted * 100) / 100,
+				partners: tpRes.rows[0]?.partners ?? 0,
+				independent_partners: tpRes.rows[0]?.independent_partners ?? 0,
 				trade_count: tcRes.rows[0]?.c ?? 0,
 				weight_sum: Math.round(weightSum * 100000) / 100000,
 				weighted_rating: weightedRating,
@@ -375,7 +437,9 @@ export function reputationReceiptRoute(db: Database): Hono {
 				reputation_base: scoreBreakdown.base,
 				reputation_bonus: scoreBreakdown.bonus,
 				reputation_experience_frac: scoreBreakdown.experienceFrac,
-				reputation_recency_frac: scoreBreakdown.recencyFrac
+				reputation_recency_frac: scoreBreakdown.recencyFrac,
+				reputation_previous_score: scoreBreakdown.previousScore ?? null,
+				reputation_rise_capped: scoreBreakdown.riseCapped === true
 			},
 			rows: receiptRows
 		};
@@ -389,7 +453,7 @@ export function reputationReceiptRoute(db: Database): Hono {
 			asOf.toISOString() +
 			'|' +
 			// v1.23.5: a review's weight changes when its trade is proven later.
-			receiptRows.map((r) => `${r.source_trx_id}:${r.review_weight}`).join(',');
+			receiptRows.map((r) => `${r.source_trx_id}:${r.weight}`).join(',');
 		const etag = `"${simpleHash(etagInput)}"`;
 		c.header('ETag', etag);
 		c.header('Cache-Control', 'public, max-age=60');

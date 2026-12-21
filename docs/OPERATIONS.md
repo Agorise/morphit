@@ -333,15 +333,20 @@ that cost BLURT:
    the user earns it.
 
 3. **Low-balance auto-refill (ADR-0010 §3).**  When a
-   user runs critically low on BLURT (default threshold
-   0.5 BLURT) and they've been active recently, your
-   indexer signals the relay to top them up with a
-   small refill (default 1 BLURT).  This keeps active
-   users from getting stuck mid-flow because they ran
-   out of chain gas.  This feature is **always on**:
-   there is no switch to turn it off.
+   user runs low on BLURT (default threshold 1.5 BLURT,
+   about seven short chat messages) and they've been active
+   recently, your indexer signals the relay to top them up
+   (default 2 BLURT, at most once per user every 3 days).
+   "Active" means they posted a fee-paid order on your
+   instance in the last 7 days, or your relay signed them
+   up and they sent a chat message in that time (v1.24.10:
+   before, a new member who only answered other people's
+   orders was never topped up).  This keeps active users
+   from getting stuck mid-trade because they ran out of
+   chain gas.  This feature is **always on**: there is no
+   switch to turn it off.
    `MORPHIT_INDEXER_LOW_BALANCE_REFILL_INTERVAL_MS` only sets how
-   often the indexer scans (default 6 hours); it must be above 0
+   often the indexer scans (default every hour); it must be above 0
    — `0` stops the indexer from booting.
 
 4. **Routine relay ops** — chat-identity
@@ -12179,7 +12184,7 @@ what is queued in `relay_pending_transfers`):
 |---|---|
 | Account creation chain fee | HTTP endpoint on the relay (`/v1/account/create`) |
 | Welcome bonus (20 BLURT) | `morphit_feedback_v1` op on chain with `order_permlink` |
-| Low-balance dust refill (~1 BLURT) | Scanner finds user active in last N days, balance below threshold |
+| Low-balance top-up (2 BLURT by default) | Scanner finds user active in last N days, balance below threshold (1.5 BLURT by default) |
 | Loyalty milestone BP delegation | Cumulative-BLURT-paid threshold crossed |
 
 (The operator's 90% share of a BLURT fee is not a relay

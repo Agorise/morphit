@@ -67,6 +67,11 @@
 		 *  earlier is wiped (its text stays in the box while the chat is open).
 		 *  Drafts are plain text in localStorage, so they would outlive leaving. */
 		persistDraft?: boolean;
+		/** v1.24.10: text to put in the box (e.g. "Not yet" on the trade-done
+		 *  prompt fills "I don't think this trade is finished yet: "). Applied
+		 *  each time `nonce` changes; the cursor goes to the end so the member
+		 *  can finish the sentence. Never sends anything by itself. */
+		prefill?: { readonly text: string; readonly nonce: number } | null;
 	}
 
 	let {
@@ -75,7 +80,8 @@
 		onSend,
 		isLocked = false,
 		onkeydown,
-		persistDraft = true
+		persistDraft = true,
+		prefill = null
 	}: Props = $props();
 
 	/** Maximum plaintext codepoints per message. Matches the
@@ -101,6 +107,14 @@
 	const draftKey = $derived(orderPermlink ? `chat.${peer}#${orderPermlink}` : `chat.${peer}`);
 
 	let text = $state('');
+	let prefillNonceSeen = 0;
+	$effect(() => {
+		const p = prefill;
+		if (p === null || p.nonce === prefillNonceSeen) return;
+		prefillNonceSeen = p.nonce;
+		text = p.text;
+		void tick().then(() => inputRef?.focus());
+	});
 	let sending = $state(false);
 	/** v1.5.0 — bound to the composer input so we can re-focus it after a
 	 *  send (keeps the cursor in the field unless the user clicks away). */

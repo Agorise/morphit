@@ -753,7 +753,8 @@
 			"aria_open": "Opciones de conversación",
 			"verify_peer": "Verificar contacto",
 			"star_aria": "Destacar esta conversación",
-			"unstar_aria": "Quitar de destacados"
+			"unstar_aria": "Quitar de destacados",
+			"trade_complete": "Operación completada"
 		},
 		"verify_peer": {
 			"title": "Verificar número de seguridad",
@@ -877,6 +878,27 @@
 			"confirmed": "{amount} {coin} recibidos · {n, plural, one {# confirmación} other {# confirmaciones}}",
 			"checked_ago": "comprobado por última vez hace {minutes, plural, one {# minuto} other {# minutos}}",
 			"old": "Este pago en {coin} se hizo antes de que se compartiera la dirección en este chat: no es un pago de esta operación."
+		},
+		"trade_done": {
+			"title": "Operación completada",
+			"peer_completed_and_rated": "@{peer} marcó esta operación como completada y te calificó",
+			"peer_completed": "@{peer} marcó esta operación como completada.",
+			"peer_rated": "@{peer} te calificó",
+			"your_turn": "Tu turno: ¿cómo te fue con @{peer}?",
+			"rate_cta": "Calificar a @{peer}",
+			"owner_says_done": "@{peer} dice que esta operación está completada y te calificó",
+			"owner_agree": "¿Estás de acuerdo?",
+			"yes_complete": "Sí, completar y calificar",
+			"not_yet": "Todavía no",
+			"not_yet_prefill": "Creo que esta operación todavía no ha terminado: ",
+			"already_rated": "Ya calificaste a @{peer} por esta operación.",
+			"stars_aria": "{n} de 5 estrellas"
+		},
+		"low_blurt": {
+			"left": "{n, plural, one {Te queda BLURT para unos # mensaje.} other {Te queda BLURT para unos # mensajes.}}",
+			"none_left": "No te queda BLURT suficiente para enviar un mensaje.",
+			"topup_coming": "Ya viene una recarga gratuita de {amount} BLURT.",
+			"get_more": "Conseguir más BLURT"
 		}
 	},
 	"cheat_sheet": {
@@ -1285,7 +1307,7 @@
 			},
 			"vs_bisq_haveno": {
 				"q": "¿En qué se diferencia {brand} de Bisq o Haveno/Retoswap?",
-				"a": "Bisq y Haveno (y RetoSwap, un fork de Haveno) son los proyectos más cercanos al nuestro en espíritu: sin custodia, entre personas, sin KYC. Haveno es un fork de Bisq, así que funcionan de forma muy parecida.\n\nLas principales diferencias:\n• **App de escritorio vs. navegador.** Bisq y Haveno son apps de escritorio. {brand} funciona en cualquier navegador, también en teléfonos, sin instalar nada.\n• **Escrow vs. reputación.** En Bisq y Haveno, los dos traders bloquean monedas más un depósito de garantía en un escrow multifirma (2 de 3 en Haveno), y unos árbitros resuelven las disputas. {brand} no tiene escrow, ni depósito, ni árbitro: confías en la reputación del otro trader, firmada en la cadena.\n• **Más cosas que intercambiar.** Toda operación en Haveno incluye Monero. {brand} admite muchas monedas, además de efectivo y trueque.\n• **Más vías de acceso.** Se puede acceder a las instancias de {brand} por la clearnet/web normal, Tor, I2P, ENS y Lokinet.\n\nUna red de seguridad con escrow y árbitros también es algo que atacar. El protocolo de operaciones de Haveno fue atacado el 20 de mayo de 2026 (unos $2,7 millones, con un mensaje de árbitro falsificado) y de nuevo el 16 de junio de 2026 a través de su proceso de disputas (unos 1.500 XMR, según las primeras estimaciones). RetoSwap pausó las operaciones las dos veces. Bisq también fue hackeado en el pasado, y se robaron fondos de usuarios.\n\n{brand} no tiene árbitro, escrow ni pago por disputas al que puedan apuntar ataques como estos. El precio es que solo tú decides en quién confiar. La reputación lo es todo."
+				"a": "Bisq y Haveno (y RetoSwap, un fork de Haveno) son los proyectos más cercanos al nuestro en espíritu: sin custodia, entre personas, sin KYC. Haveno es un fork de Bisq, así que funcionan de forma muy parecida.\n\nLas principales diferencias:\n• **App de escritorio vs. navegador.** Bisq y Haveno son apps de escritorio. {brand} funciona en cualquier navegador, también en teléfonos, sin instalar nada.\n• **Escrow vs. reputación.** En Bisq y Haveno, los dos traders bloquean monedas más un depósito de garantía en un escrow multifirma (2 de 3 en Haveno), y unos árbitros resuelven las disputas. {brand} no tiene escrow, ni depósito, ni árbitro: confías en la reputación del otro trader, firmada en la cadena.\n• **Más cosas que intercambiar.** Toda operación en Haveno incluye Monero. {brand} admite muchas monedas, además de efectivo y trueque.\n• **Más vías de acceso.** Se puede acceder a las instancias de {brand} por la clearnet/web normal, Tor, I2P, ENS y Lokinet.\n\nUna red de seguridad con escrow y árbitros también es algo que atacar. El protocolo de operaciones de Haveno fue atacado el 20 de mayo de 2026 (unos $2,7 millones, con un mensaje de árbitro falsificado) y de nuevo el 16 de junio de 2026 a través de su proceso de disputas (unos 1.500 XMR, según las primeras estimaciones). RetoSwap pausó las operaciones las dos veces. El 18 de diciembre de 2026 detuvo las operaciones por tercera vez después de que un trader perdiera 1 XMR: según relatos en su chat comunitario, una oferta manipulada engañó a su app para que firmara lo que el árbitro aceptó como su confirmación de \"pago recibido\". Bisq también fue hackeado en el pasado, y se robaron fondos de usuarios.\n\n{brand} no tiene árbitro, escrow ni pago por disputas al que puedan apuntar ataques como estos. El precio es que solo tú decides en quién confiar. La reputación lo es todo."
 			},
 			"vs_openmonero": {
 				"q": "¿En qué se diferencia {brand} de OpenMonero?",
@@ -1366,6 +1388,10 @@
 			"sybil_protection": {
 				"q": "¿Cómo evita {brand} las reseñas falsas?",
 				"a": "De tres maneras:\n\n• **Una reseña necesita una conversación real.** Solo puedes dejar una reseña a alguien con quien hayas chateado de verdad: al menos 2 mensajes en cada sentido, durante al menos 15 minutos. Nadie puede dejarse una reseña a sí mismo.\n• **Las órdenes cuestan dinero.** Cada orden tiene una pequeña tarifa de publicación. Si se paga en BLURT, la tarifa sube rápido a partir de tu 4.ª orden abierta o publicada en las últimas 24 horas. Las órdenes falsas salen caras.\n• **Los patrones sospechosos no cuentan.** El indexador busca cuentas que parecen ser la misma persona, como dos cuentas que se intercambian reseñas de 5 estrellas o un grupo de cuentas nuevas que se unen contra alguien. Sus reseñas se marcan como \"No cuenta para la valoración\", y una pareja ya descubierta intercambiando reseñas no puede publicar otras nuevas."
+			},
+			"sock_puppets": {
+				"q": "¿Puede alguien usar cuentas falsas para darse una buena reputación?",
+				"a": "Puede intentarlo, pero es lento, cuesta dinero y suele notarse. Esto es lo que se lo impide.\n\n**Una reseña necesita una conversación real.** Una reseña solo cuenta si las dos cuentas de verdad chatearon (al menos 2 mensajes en cada sentido, durante al menos 15 minutos) y menciona una orden por la que una de ellas pagó una tarifa de publicación. Nadie puede dejarse una reseña a sí mismo.\n\n**Un solo fan no basta.** Solo la última reseña de una persona sobre ti cuenta entera; una anterior cuenta la mitad como mucho. Las puntuaciones parten de un 3,0 neutral sobre 5, así que una reseña perfecta solo sube a un trader nuevo a cerca de 3,4. Acercarse a 5 requiere buenas reseñas de muchas personas distintas.\n\n**Los círculos cerrados cuentan poco.** Una reseña cuenta entera solo si quien la deja también opera con otras personas, fuera del círculo del trader. Un grupo de cuentas que solo operan entre sí casi no gana nada con sus reseñas, y cada perfil dice con cuántas personas distintas ha operado de verdad un trader.\n\n**Lento a propósito.** Una reseña de una cuenta recién creada cuenta la mitad hasta que la cuenta cumple un mes, y una puntuación puede subir como mucho 1 punto en 30 días. Fingir un buen nombre lleva meses, no un fin de semana.\n\n**Las cuentas nuevas están racionadas.** Crear cada cuenta nueva le cuesta a un sitio de {brand} unos 104 BLURT, así que los registros están limitados: 2 por dirección de internet al día, con al menos una hora de diferencia, más un tope diario para todo el sitio. Crear cuentas en Blurt por tu cuenta cuesta la misma tarifa de tu propio bolsillo. Y, tras la primera orden gratuita de cada cuenta, cada publicación cuesta una tarifa.\n\n**Los patrones de trampa se detectan.** {brand} busca constantemente cuentas que actúan como una sola persona: dos cuentas que solo se intercambian reseñas de 5 estrellas, una cuenta que dirige la mayoría de sus reseñas u operaciones a un mismo trader, o un grupo de cuentas nuevas que se une contra alguien. Esas reseñas aparecen atenuadas y marcadas como \"No cuenta para la valoración\", y puede mostrarse un aviso en el perfil.\n\n**Los recién llegados están bien señalados.** Hasta que una cuenta tiene 4 operaciones completadas, aparece un brote 🌱 junto a su nombre. No es una señal de alarma, solo un recordatorio para empezar con poco.\n\n**Cualquiera puede comprobar los números.** Cada sitio de {brand} publica un recibo de reputación de cada trader: cada reseña sobre él, si contó y, si no, por qué. Otras apps y mercados pueden leer los mismos datos gratis a través de la API pública. Mira '¿Puedo construir un explorador de bloques o agregador sobre los datos de Morphit?'.\n\n**La parte honesta.** Ningún sistema abierto puede hacer imposible el engaño sin pedir documentos de identidad, y {brand} nunca lo hará. Lo que sí puede es hacer que engañar sea lento, caro y fácil de detectar, para que ser un trader real y honesto sea siempre el camino más fácil. Con alguien nuevo: fíjate en el 🌱, lee sus reseñas y empieza con poco.\n\nPara los detalles, mira '¿Cómo evita {brand} las reseñas falsas?'."
 			},
 			"no_js": {
 				"q": "¿Puedo usar {brand} sin JavaScript?",
@@ -1453,7 +1479,7 @@
 			},
 			"how_operators_earn": {
 				"q": "¿Cómo ganan los operadores?",
-				"a": "La mayoría de las órdenes pagan una pequeña tarifa de publicación: unos $0,125 en BLURT (a mitad de precio, a propósito) o unos $0,25 en BTC o XMR. Las órdenes publicadas a través de tu sitio llevan tu etiqueta de operador.\n\n**Tarifas en BLURT: 90% para ti, 10% para la tesorería de Morphit.** La propia transacción del usuario paga las dos partes a la vez: el 90% directo a tu cuenta de comisiones y el 10% a la tesorería, que financia el proyecto. Nadie guarda tu parte, y nadie puede retenerla.\n\n**Tarifas en BTC y XMR: 100% para la tesorería de Morphit.** La cadena de Blurt no puede repartirlas, y repartirlas a mano significaría que alguien guardara tu dinero.\n\n**También para ti:** el 90% de las pujas por espacios destacados en tu sitio (tú fijas el precio por hora; 50 BLURT/hora por defecto) y de las tarifas que pagan los desconocidos por enviar un primer mensaje (desde 5 BLURT).\n\n**Lo que pagas tú:** unos 104 BLURT por cada cuenta nueva que crea tu relay (la tarifa de 100 BLURT de la cadena más 4 BLURT de fondos iniciales); 10 BLURT más 10 BLURT convertidos en Blurt Power cuando un usuario completa una primera operación en un anuncio que pagó en tu sitio; y recargas de 1 BLURT para usuarios activos que se quedan sin saldo. Las recompensas en Blurt Power (una participación de bienvenida de 1 BP y recompensas de fidelidad de hasta 1.260 BP por usuario) se prestan, así que ese BLURT sigue siendo tuyo. Además, tu servidor.\n\nCon BLURT a $0,002, tu parte de un anuncio es de unos 56 BLURT, así que unos dos anuncios pagados cubren una cuenta nueva."
+				"a": "La mayoría de las órdenes pagan una pequeña tarifa de publicación: unos $0,125 en BLURT (a mitad de precio, a propósito) o unos $0,25 en BTC o XMR. Las órdenes publicadas a través de tu sitio llevan tu etiqueta de operador.\n\n**Tarifas en BLURT: 90% para ti, 10% para la tesorería de Morphit.** La propia transacción del usuario paga las dos partes a la vez: el 90% directo a tu cuenta de comisiones y el 10% a la tesorería, que financia el proyecto. Nadie guarda tu parte, y nadie puede retenerla.\n\n**Tarifas en BTC y XMR: 100% para la tesorería de Morphit.** La cadena de Blurt no puede repartirlas, y repartirlas a mano significaría que alguien guardara tu dinero.\n\n**También para ti:** el 90% de las pujas por espacios destacados en tu sitio (tú fijas el precio por hora; 50 BLURT/hora por defecto) y de las tarifas que pagan los desconocidos por enviar un primer mensaje (desde 5 BLURT).\n\n**Lo que pagas tú:** unos 104 BLURT por cada cuenta nueva que crea tu relay (la tarifa de 100 BLURT de la cadena más 4 BLURT de fondos iniciales); 10 BLURT más 10 BLURT convertidos en Blurt Power cuando un usuario completa una primera operación en un anuncio que pagó en tu sitio; y recargas de 2 BLURT para usuarios activos que se quedan sin saldo. Las recompensas en Blurt Power (una participación de bienvenida de 1 BP y recompensas de fidelidad de hasta 1.260 BP por usuario) se prestan, así que ese BLURT sigue siendo tuyo. Además, tu servidor.\n\nCon BLURT a $0,002, tu parte de un anuncio es de unos 56 BLURT, así que unos dos anuncios pagados cubren una cuenta nueva."
 			},
 			"how_to_find_good_operator": {
 				"q": "¿Cómo encuentro un buen operador para usar?",
@@ -1601,7 +1627,7 @@
 			},
 			"what_is_reputation": {
 				"q": "¿Cómo funciona el sistema de reputación de {brand}?",
-				"a": "Después de una operación, cada parte puede calificar a la otra de 1 a 5 estrellas y añadir un comentario corto — una vez por orden. Las reseñas se guardan en la blockchain de Blurt, así que son públicas y permanentes. Nadie, ni siquiera el sitio, puede editarlas ni borrarlas.\n\nEl perfil de cada trader muestra sus reseñas, un desglose por estrellas y una **puntuación de reputación de 0 a 5** (por ejemplo, 4,06). La misma puntuación aparece en sus órdenes, junto a cuántas operaciones ha completado.\n\nCómo funciona la puntuación, en palabras sencillas:\n\n• Las reseñas más nuevas cuentan más. Una reseña pierde la mitad de su peso cada año.\n• Un trader con solo unas pocas reseñas se queda cerca de un 3,0 neutral, así que una sola reseña brillante no puede hacer que un desconocido parezca un veterano.\n• Un historial largo, reciente y bueno gana un pequeño bono. Operar mucho nunca puede rescatar malas calificaciones.\n• Solo cuentan las reseñas de alguien con quien operaste de verdad. Los patrones que parecen falsos se dejan fuera.\n\n**Tu reputación lo es todo.** {brand} no tiene escrow ni árbitro. Tu historial es lo que permite que un desconocido confíe en ti, así que trata cada operación como si importara — porque importa."
+				"a": "Después de una operación, cada parte puede calificar a la otra de 1 a 5 estrellas y añadir un comentario corto — una vez por orden. Las reseñas se guardan en la blockchain de Blurt, así que son públicas y permanentes. Nadie, ni siquiera el sitio, puede editarlas ni borrarlas.\n\nEl perfil de cada trader muestra sus reseñas, un desglose por estrellas y una **puntuación de reputación de 0 a 5** (por ejemplo, 4,06). La misma puntuación aparece en sus órdenes, junto a cuántas operaciones ha completado.\n\nCómo funciona la puntuación, en palabras sencillas:\n\n• Las reseñas más nuevas cuentan más. Una reseña pierde la mitad de su peso cada año.\n• Un trader con solo unas pocas reseñas se queda cerca de un 3,0 neutral, así que una sola reseña brillante no puede hacer que un desconocido parezca un veterano.\n• Un historial largo, reciente y bueno gana un pequeño bono. Operar mucho nunca puede rescatar malas calificaciones.\n• Solo cuentan las reseñas de alguien con quien operaste de verdad. Los patrones que parecen falsos se dejan fuera.\n• Una reseña cuenta entera solo si quien la deja también opera con otras personas. Un grupo cerrado de cuentas que solo operan entre sí casi no gana nada con sus reseñas.\n• Una reseña de una cuenta recién creada cuenta la mitad hasta que la cuenta cumple un mes.\n• Una puntuación puede subir como mucho 1 punto en 30 días, así que nadie llega a la cima de la noche a la mañana.\n\n**Tu reputación lo es todo.** {brand} no tiene escrow ni árbitro. Tu historial es lo que permite que un desconocido confíe en ti, así que trata cada operación como si importara — porque importa."
 			},
 			"how_to_build_high_reputation": {
 				"q": "¿Cómo construyo una alta puntuación de reputación en {brand}?",
@@ -1653,7 +1679,7 @@
 			},
 			"how_morphit_protects_me": {
 				"q": "¿Cómo me protege {brand} de los estafadores e impide que obtengan mis claves privadas o datos personales?",
-				"a": "Sobre todo teniendo poco que valga la pena robar, más algunas redes de seguridad.\n\n**Poco que robar.** {brand} nunca guarda tus monedas, y tus claves privadas se crean en tu dispositivo y nunca se envían al sitio. No se pide correo, teléfono ni documento de identidad, y las direcciones IP solo se guardan en memoria, para limitar el abuso. Un servidor hackeado no tiene ninguna de tus claves ni identidades — aunque podría servir código de página manipulado, así que usa sitios en los que confíes.\n\n**Guardia de claves.** Pega algo que parezca una clave privada o una frase semilla en un chat, una orden o una reseña y verás una advertencia en rojo; si envías de todos modos, solo salen sus primeros 6 y últimos 4 caracteres. Mira '¿Por qué {brand} me avisó sobre una clave privada en mi mensaje?'.\n\n**Filtros contra el spam.** Un desconocido que no está respondiendo a una de tus órdenes debe pagar una pequeña comisión en BLURT para escribirte primero, salvo que tú le hayas escrito antes. Las cuentas bloqueadas no pueden contactarte. Mira '¿Cómo evita {brand} el spam y los mensajes no solicitados de desconocidos?'.\n\n**Reseñas difíciles de falsificar.** Una reseña solo cuenta si quien la deja de verdad chateó contigo y menciona una orden por la que uno de los dos pagó una tarifa de publicación — y solo su última reseña sobre ti cuenta entera (una anterior cuenta la mitad, y solo por una operación que ambos reseñaron y que se marcó como completada). Mira '¿Cómo evita {brand} las reseñas falsas?'.\n\n**Un sitio blindado.** Lo que envías se revisa, y las páginas solo ejecutan el código propio del sitio. Mira '¿Es {brand} vulnerable a ataques, robo de datos o bloqueos?'.\n\nNingún software puede impedir que un estafador te convenza de hacer un mal trato — mira '¿Qué estafas debo vigilar en {brand}?'."
+				"a": "Sobre todo no guardando nada que valga la pena robar, y haciendo que hacer trampa sea lento, caro y fácil de detectar.\n\n**Tus monedas se quedan contigo.** {brand} nunca guarda tus monedas. Cada uno paga directamente al otro, así que no hay ningún montón de dinero que un ladrón pueda llevarse.\n\n**Tus claves se quedan contigo.** Tus claves privadas se crean en tu propio dispositivo y nunca se envían al sitio. Si pegas algo que parece una clave privada o tus 12 palabras en un chat, una orden o una reseña, primero verás una advertencia en rojo. Si lo envías de todos modos, solo salen los primeros 6 y los últimos 4 caracteres. Mira '¿Por qué {brand} me avisó sobre una clave privada en mi mensaje?'.\n\n**Nada tuyo que robar.** {brand} nunca te pide correo, teléfono ni documento de identidad. Un servidor hackeado no tiene ninguna de tus claves ni identidades. (Aun así podría mostrarte páginas manipuladas, así que usa sitios en los que confíes.)\n\n**Los desconocidos no pueden inundarte.** Alguien que no está respondiendo a una de tus órdenes debe pagar una pequeña comisión para escribirte primero, salvo que tú le hayas escrito antes. Nadie a quien bloquees puede contactarte. Mira '¿Cómo evita {brand} el spam y los mensajes no solicitados de desconocidos?'.\n\n**Las reseñas son difíciles de falsificar.** Una reseña solo cuenta si quien la deja de verdad chateó contigo y menciona una orden por la que uno de los dos pagó una tarifa de publicación. Los patrones de trampa habituales se detectan, y esas reseñas dejan de contar. Mira '¿Cómo evita {brand} las reseñas falsas?' y '¿Puede alguien usar cuentas falsas para darse una buena reputación?'.\n\n**Un sitio blindado.** Lo que envías se revisa, y las páginas solo ejecutan el código propio del sitio. Mira '¿Es {brand} vulnerable a ataques, robo de datos o bloqueos?'.\n\n**Lo que solo tú puedes hacer.** Ningún sitio web puede impedir que alguien te convenza de hacer un mal trato. Lee las reseñas del trader, empieza con poco con alguien nuevo, mantén la conversación en el chat de {brand} y nunca le des a nadie tus 12 palabras ni tus claves. Mira '¿Qué estafas debo vigilar en {brand}?'."
 			},
 			"chat_anti_spam": {
 				"q": "¿Cómo evita {brand} el spam y los mensajes no solicitados de desconocidos?",
@@ -1938,7 +1964,9 @@
 			"comment_placeholder": "Lo que quieras sobre cómo fue la operación.",
 			"submit": "Enviar comentario",
 			"submitting": "Enviando…",
-			"subject_locked_label": "Estás reseñando a"
+			"subject_locked_label": "Estás reseñando a",
+			"heading_rate": "Calificar a @{peer}",
+			"heading_complete_rate": "Completar y calificar a @{peer}"
 		},
 		"error": {
 			"subject_invalid": "No parece un nombre de cuenta válido.",
@@ -1958,7 +1986,7 @@
 		"heading": "{count, plural, one {Tienes una reseña pendiente por dejar} other {Tienes # reseñas pendientes por dejar}}",
 		"subheading": "Tus contrapartes ya reseñaron estas operaciones. Reciprocar construye tu reputación y la suya.",
 		"row_intro": "",
-		"row_after_name": "te reseñó hace {hours} horas",
+		"row_after_name": "{hours, plural, =0 {te reseñó hace menos de una hora} one {te reseñó hace # hora} other {te reseñó hace # horas}}",
 		"row_order_label": "Anuncio",
 		"cta_inline": "Dejar reseña",
 		"cta_navigate": "Ir al anuncio",
@@ -4057,7 +4085,7 @@
 			"pay_account": "Arranque: 104 BLURT por cada cuenta **nueva** que crea tu sitio (la comisión de la cadena más 4 BLURT para empezar).",
 			"pay_bonus": "10 BLURT + 10 Blurt Power (BP) al completarse el primer intercambio (pagado) de tu usuario.",
 			"pay_lent": "Recompensas en BP prestadas: participación de bienvenida de 1 BP y recompensas del programa de fidelidad de hasta 1260 BP por usuario. Puedes retirarlas.",
-			"pay_top_up": "Recargas de 1 BLURT para tus usuarios activos que se quedan sin saldo (como máximo cada 3 días por usuario).",
+			"pay_top_up": "Recargas de 2 BLURT para tus usuarios activos que se quedan sin saldo (como máximo cada 3 días por usuario).",
 			"fund": "Antes de abrir tu sitio, pon BLURT en tu cuenta de relay para las cuentas nuevas y BP para las recompensas. Los acaparadores de nombres se disuaden y se limitan automáticamente.",
 			"rule": "Regla general: con BLURT a $0.002, una comisión de publicación son unos 63 BLURT y tu parte unos 56 BLURT, así que 2 publicaciones pagadas cubren con creces una cuenta **nueva**."
 		}
@@ -5226,7 +5254,7 @@
 	},
 	"rewards": {
 		"heading": "Lo que obtienes en {brand}",
-		"intro": "Cada recompensa la paga en la cadena Blurt el relay de este sitio, normalmente más o menos un minuto después de que la cadena registre lo que la ganó (las recargas se revisan cada pocas horas).",
+		"intro": "Cada recompensa la paga en la cadena Blurt el relay de este sitio, normalmente más o menos un minuto después de que la cadena registre lo que la ganó (las recargas se revisan cada hora).",
 		"free_account_title": "Una cuenta gratis",
 		"free_account_body": "Pagamos la comisión de cuenta de la cadena (unos 100 BLURT) y ponemos 4 BLURT en tu monedero para empezar: suficiente para configurar todo tu perfil, publicar tu primera orden y enviar tus primeros mensajes.",
 		"free_buy_title": "Tu primera compra es gratis",
@@ -5238,7 +5266,7 @@
 		"loyalty_title": "Recompensas de fidelidad, hasta 1.260 BP",
 		"loyalty_body": "A medida que tus comisiones de publicación en BLURT suman 100, 500, 2.000 y 10.000 BLURT, se te prestan 10, 50, 200 y 1.000 Blurt Power más. Las recompensas por debajo del mínimo de la cadena (unos 33 BP) se prestan cuando tu total lo alcanza, normalmente en el hito de 500 BLURT (61 BP).",
 		"top_up_title": "Recargas cuando te quedas sin saldo",
-		"top_up_body": "Si publicaste una orden aquí en la última semana y tu saldo baja de 0,5 BLURT, recibes 1 BLURT (como máximo cada 3 días).",
+		"top_up_body": "Si publicaste una orden aquí en la última semana, o te registraste en este sitio y enviaste un mensaje de chat en la última semana, y tu saldo baja de 1,5 BLURT, recibes 2 BLURT (como máximo cada 3 días).",
 		"lent_note": "El Blurt Power prestado aumenta tu peso de voto en Blurt y sigue siendo del relay.",
 		"learn_more": "Cómo funcionan las recompensas"
 	},
@@ -5295,5 +5323,8 @@
 		"sort_reverse": "Invertir el orden",
 		"table_caption": "Testigos de Blurt",
 		"missed_short": "{count, plural, one {# perdido} other {# perdidos}}"
+	},
+	"reputation": {
+		"partners_line": "{n, plural, one {Ha operado con # persona} other {Ha operado con # personas distintas}}"
 	}
 }

@@ -100,6 +100,14 @@ vi.mock('$lib/stores/toast', () => ({ showToast: (m: string) => void toasts.push
 const chainAcks = vi.hoisted(() => [] as unknown[][]);
 /** Broadcasts still to fail (an RPC outage). */
 const chainAckFailures = vi.hoisted(() => ({ left: 0 }));
+/** The liquid BLURT the view sees (v1.24.10: below 1, no chain read ack). */
+const liquidHolder = vi.hoisted(() => ({ v: 4 }));
+vi.mock('$lib/balance/liquidBlurt', async () => {
+	const { readable } = await import('svelte/store');
+	return {
+		watchLiquidBlurt: () => readable({ kind: 'ok', liquidBlurt: liquidHolder.v })
+	};
+});
 vi.mock('$blurt/ops/chatRead', () => ({
 	broadcastChatRead: async (...a: unknown[]) => {
 		chainAcks.push(a);
@@ -282,6 +290,7 @@ afterEach(async () => {
 	toasts.length = 0;
 	chainAcks.length = 0;
 	chainAckFailures.left = 0;
+	liquidHolder.v = 4;
 	panel.props = null;
 	localStorage.clear();
 });
@@ -719,6 +728,18 @@ describe('W-M3: the acks carry the newest message shown', () => {
 		v.deps.onHistoryChange?.({ ready: true, loading: true, complete: false, failed: false });
 		await v.settle();
 		expect(chainAcks).toHaveLength(1);
+	});
+
+	it('v1.24.10: below 1 BLURT the read receipt stays off the chain (kept for messages)', async () => {
+		const { getLastVisited } = await import('$lib/chat/readState');
+		liquidHolder.v = 0.5;
+		const v = await render(PEER, 'sell');
+		await v.push([{ createdAt: new Date('2026-10-21T11:30:00Z') }]);
+		v.deps.onHistoryChange?.({ ready: true, loading: false, complete: false, failed: false });
+		await v.settle();
+		// Read on this device all the same.
+		expect(getLastVisited(PEER, ORDER)).toBe('2026-10-21T11:30:00.000Z');
+		expect(chainAcks).toEqual([]);
 	});
 
 	it('nothing shown: no ack at all (never the device clock)', async () => {

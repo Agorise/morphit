@@ -38,13 +38,13 @@
  */
 
 import { Hono } from 'hono';
-import { computeReputationScore } from '$indexer/reputation/score';
 import {
 	feedbackAggregateJoin,
 	accountsJoin,
 	profileJoin,
 	engagementJoin,
-	tradeCountJoin
+	tradeCountJoin,
+	PREVIOUS_SELECT_COLUMNS_SQL
 } from '$api/reputationJoin';
 import { z } from 'zod';
 
@@ -203,6 +203,10 @@ interface OrderRow {
 	 *  recency factor of the composite reputation score. NULL when the
 	 *  account has no included feedback. */
 	last_feedback_at: Date | null;
+	/** v1.24.10: the rise cap's inputs (reputationScoreOfRow). */
+	feedback_weight_prev?: number;
+	weighted_rating_prev?: string | null;
+	last_feedback_at_prev?: Date | null;
 	/** Derived from trade_count < 4 — shows the 🌱 sprout chip
 	 *  during the account's first four COMPLETED TRADES (v1.5.5;
 	 *  was: first four received reviews). The underlying
@@ -391,6 +395,7 @@ export function orderbookRoute(db: Database, poller: Poller, operatorAccount: st
 			        COALESCE(f.cw, 0)::float8 AS feedback_weight,
 			        CASE WHEN f.r IS NOT NULL THEN f.r::text ELSE NULL END AS weighted_rating,
 			        f.last_feedback_at,
+			        ${PREVIOUS_SELECT_COLUMNS_SQL},
 			        -- v1.5.5 — REAL completed trades, not the feedback proxy.
 			        -- Everything trade-shaped on this endpoint (is_new_trader,
 			        -- min_trades, sort=trades) used feedback_count as a stand-in

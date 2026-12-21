@@ -126,6 +126,7 @@ export const FAQ_KEYS = [
 	'security_engineering_rigor',
 	'how_morphit_protects_me',
 	'sybil_protection',
+	'sock_puppets',
 	'scam_patterns',
 	'why_self_trading_fails',
 	'why_multi_accounts_fail',
@@ -454,10 +455,22 @@ export const FAQ_RELATED: Partial<Record<FaqKey, readonly FaqKey[]>> = {
 	// abuse, chat_anti_spam is contact-channel abuse, both share
 	// the same economic-deterrent design pattern.
 	sybil_protection: [
+		'sock_puppets',
 		'why_self_trading_fails',
 		'why_multi_accounts_fail',
 		'chat_anti_spam',
 		'feedback_suppressed'
+	],
+	// The plain-words umbrella for "can someone farm a reputation with fake
+	// accounts" (ADR-0055): its pills are the in-depth articles it sums up,
+	// plus the public API it points other apps at.
+	sock_puppets: [
+		'sybil_protection',
+		'why_multi_accounts_fail',
+		'why_self_trading_fails',
+		'feedback_suppressed',
+		'new_trader_badge',
+		'public_api'
 	],
 	why_self_trading_fails: ['why_multi_accounts_fail', 'sybil_protection'],
 	why_multi_accounts_fail: ['why_self_trading_fails', 'sybil_protection'],
@@ -522,16 +535,17 @@ export const FAQ_RELATED: Partial<Record<FaqKey, readonly FaqKey[]>> = {
 		'data_collection'
 	],
 	how_morphit_protects_me: [
-		// Pills mirror the six articles this answer explicitly says "See 'X'"
+		// Pills mirror the articles this answer explicitly says "See 'X'"
 		// for, in the order the answer introduces them (scanner → stranger
-		// gates → block/hide → fake-review defense → web hardening → social
-		// engineering). security_engineering_rigor / chat_key_changed /
+		// gates → block/hide → fake-review defense → fake-account defense →
+		// web hardening → social engineering). security_engineering_rigor / chat_key_changed /
 		// data_collection were topical-but-unreferenced and are reachable from
 		// their own clusters; kept this list aligned to the answer's links.
 		'private_key_warning',
 		'chat_anti_spam',
 		'chat_inbox_features',
 		'sybil_protection',
+		'sock_puppets',
 		'security_attack_vectors',
 		'scam_patterns'
 	],
@@ -1022,6 +1036,18 @@ const SYNONYMS_EN: Record<string, readonly string[]> = {
 	scam: ['security', 'safe', 'arbitration'],
 	scammer: ['security', 'safe', 'scam', 'protect'],
 	scammers: ['security', 'safe', 'scam', 'protect'],
+	// ADR-0055: the words people use for one person running many accounts
+	// ("sock puppets", "sybil") never appear in the plain-words article.
+	sock: ['fake', 'accounts', 'reputation'],
+	puppet: ['fake', 'accounts', 'reputation'],
+	puppets: ['fake', 'accounts', 'reputation'],
+	sybil: ['fake', 'accounts', 'reputation'],
+	multiple: ['many', 'fake'],
+	alt: ['fake', 'many'],
+	alts: ['fake', 'many', 'accounts'],
+	boost: ['reputation', 'fake'],
+	farm: ['fake', 'reputation'],
+	farming: ['fake', 'reputation'],
 	fraud: ['security', 'scam', 'protect'],
 	phishing: ['security', 'scam', 'protect'],
 	phish: ['security', 'scam', 'protect'],

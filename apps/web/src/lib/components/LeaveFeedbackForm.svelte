@@ -116,6 +116,22 @@
 		resend = null
 	}: Props = $props();
 
+	/** v1.24.10: the heading says what the button will do. It used to read
+	 *  "Mark this trade complete" for everyone, though only the order's owner
+	 *  can complete an order — the other side (often the one who just paid)
+	 *  was asked to complete a trade it could not, and said no. With a known
+	 *  trade partner: "Complete & rate @peer" for the owner, "Rate @peer"
+	 *  for the other side. Without one (the free-type form) the old heading. */
+	const headingText = $derived(
+		lockSubject && prefillSubject
+			? completeOwnedOrder
+				? ($_('feedback.form.heading_complete_rate', {
+						values: { peer: prefillSubject }
+					}) as string)
+				: ($_('feedback.form.heading_rate', { values: { peer: prefillSubject } }) as string)
+			: ($_('feedback.form.heading') as string)
+	);
+
 	// localStorage key — once set, we skip the Post A broadcast for
 	// subsequent feedback. The flag is keyed by account so switching
 	// between accounts on the same device works correctly.
@@ -560,123 +576,122 @@
 				</span>
 				<button
 					type="button"
-					class="flex-none text-xs font-semibold text-ink-700 underline decoration-dotted underline-offset-2 hover:no-underline hover:text-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:text-ink-200"
+					class="flex-none text-xs font-semibold text-ink-700 underline decoration-dotted underline-offset-2 hover:text-red-600 hover:no-underline focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:text-ink-200"
 					onclick={discardDraft}
 				>
 					{$_('post_order.draft.discard')}
 				</button>
 			</p>
 		{/if}
-	<p class="mb-2 font-semibold">{$_('feedback.form.heading')}</p>
-	<p class="mb-3 text-xs text-ink-600 dark:text-ink-300">
-		{$_('feedback.form.subheading')}
-	</p>
+		<p class="mb-2 font-semibold" data-testid="feedback-form-heading">{headingText}</p>
+		<p class="mb-3 text-xs text-ink-600 dark:text-ink-300">
+			{$_('feedback.form.subheading')}
+		</p>
 
-	<!-- Subject: counterparty account name -->
-	{#if lockSubject}
-		<!-- provably-derived trade partner — read-only, prominent,
+		<!-- Subject: counterparty account name -->
+		{#if lockSubject}
+			<!-- provably-derived trade partner — read-only, prominent,
 		     no way to redirect the review to another account. -->
-		<div class="mb-3">
-			<span class="mb-1 block text-sm font-semibold">
-				{$_('feedback.form.subject_locked_label')}
-			</span>
-			<div
-				class="w-full rounded-xl border border-ink-200 bg-ink-50 px-3 py-2 text-sm font-semibold text-ink-900 dark:border-ink-700 dark:bg-ink-800/40 dark:text-ink-50"
-			>
-				<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-					<IdentityLabel
-						pending={!subjectProfileResolved}
-						account={subject}
-						displayName={subjectLabelProps.displayName}
-						avatarSvg={subjectLabelProps.avatarSvg}
-						avatarDataUri={subjectLabelProps.avatarDataUri}
-						publicKeyString={subjectPostingKey ?? undefined}
-					/>
-					{#if subjectIsNewTrader}
-						<NewTraderChip />
-					{/if}
+			<div class="mb-3">
+				<span class="mb-1 block text-sm font-semibold">
+					{$_('feedback.form.subject_locked_label')}
+				</span>
+				<div
+					class="w-full rounded-xl border border-ink-200 bg-ink-50 px-3 py-2 text-sm font-semibold text-ink-900 dark:border-ink-700 dark:bg-ink-800/40 dark:text-ink-50"
+				>
+					<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+						<IdentityLabel
+							pending={!subjectProfileResolved}
+							account={subject}
+							displayName={subjectLabelProps.displayName}
+							avatarSvg={subjectLabelProps.avatarSvg}
+							avatarDataUri={subjectLabelProps.avatarDataUri}
+							publicKeyString={subjectPostingKey ?? undefined}
+						/>
+						{#if subjectIsNewTrader}
+							<NewTraderChip />
+						{/if}
+					</div>
 				</div>
 			</div>
-		</div>
-	{:else}
+		{:else}
+			<label class="mb-3 block">
+				<span class="mb-1 block text-sm font-semibold">
+					{$_('feedback.form.subject_label')}
+				</span>
+				<input
+					type="text"
+					inputmode="text"
+					autocomplete="off"
+					autocorrect="off"
+					autocapitalize="off"
+					spellcheck="false"
+					bind:value={subject}
+					maxlength="16"
+					onblur={() => (subjectTouched = true)}
+					placeholder={$_('feedback.form.subject_placeholder') as string}
+					class="w-full rounded-xl border border-ink-200 bg-white px-3 py-2 font-mono text-sm focus:outline-none dark:border-ink-700 dark:bg-ink-900"
+					disabled={submitting}
+				/>
+			</label>
+			{#if subjectError}
+				<StatusLine kind="warn">{subjectError}</StatusLine>
+			{/if}
+		{/if}
+
+		<!-- Rating: 5-star buttons -->
+		<fieldset class="mb-3">
+			<legend class="mb-1 block text-sm font-semibold">
+				{$_('feedback.form.rating_label')}
+			</legend>
+			<div class="flex gap-2">
+				{#each [1, 2, 3, 4, 5] as n}
+					{@const active = (hoverRating || rating || 0) >= n}
+					<button
+						type="button"
+						aria-label={$_('feedback.form.rating_n_stars', { values: { n } }) as string}
+						aria-pressed={rating === n}
+						onclick={() => (rating = n as 1 | 2 | 3 | 4 | 5)}
+						onmouseenter={() => (hoverRating = n)}
+						onmouseleave={() => (hoverRating = 0)}
+						onfocus={() => (hoverRating = n)}
+						onblur={() => (hoverRating = 0)}
+						disabled={submitting}
+						class="h-10 w-10 rounded-xl border-2 bg-transparent text-lg transition active:scale-[0.95] {active
+							? 'border-morphit-emerald text-morphit-emerald'
+							: 'border-ink-200 text-ink-400 hover:border-morphit-emerald hover:text-morphit-emerald dark:border-ink-700 dark:text-ink-500'}"
+					>
+						{active ? '★' : '☆'}
+					</button>
+				{/each}
+			</div>
+		</fieldset>
+
+		<!-- Comment: optional textarea with in-corner counter -->
 		<label class="mb-3 block">
-			<span class="mb-1 block text-sm font-semibold">
-				{$_('feedback.form.subject_label')}
-			</span>
-			<input
-				type="text"
-				inputmode="text"
-				autocomplete="off"
-				autocorrect="off"
-				autocapitalize="off"
-				spellcheck="false"
-				bind:value={subject}
-				maxlength="16"
-				onblur={() => (subjectTouched = true)}
-				placeholder={$_('feedback.form.subject_placeholder') as string}
-				class="w-full rounded-xl border border-ink-200 bg-white px-3 py-2 font-mono text-sm focus:outline-none dark:border-ink-700 dark:bg-ink-900"
+			<span class="mb-1 block text-sm font-semibold">{$_('feedback.form.comment_label')}</span>
+			<ProtectedTextarea
+				bind:value={comment}
+				name="feedback-comment"
+				onDetect={handleKeyDetect}
+				rows={3}
+				maxlength={1024}
+				showCounter
+				counterMode="codepoint"
+				counterLimit={256}
+				placeholder={$_('feedback.form.comment_placeholder') as string}
 				disabled={submitting}
 			/>
 		</label>
-		{#if subjectError}
-			<StatusLine kind="warn">{subjectError}</StatusLine>
+		{#if commentError}
+			<StatusLine kind="warn">{commentError}</StatusLine>
 		{/if}
-	{/if}
 
-	<!-- Rating: 5-star buttons -->
-	<fieldset class="mb-3">
-		<legend class="mb-1 block text-sm font-semibold">
-			{$_('feedback.form.rating_label')}
-		</legend>
-		<div class="flex gap-2">
-			{#each [1, 2, 3, 4, 5] as n}
-				{@const active = (hoverRating || rating || 0) >= n}
-				<button
-					type="button"
-					aria-label={$_('feedback.form.rating_n_stars', { values: { n } }) as string}
-					aria-pressed={rating === n}
-					onclick={() => (rating = n as 1 | 2 | 3 | 4 | 5)}
-					onmouseenter={() => (hoverRating = n)}
-					onmouseleave={() => (hoverRating = 0)}
-					onfocus={() => (hoverRating = n)}
-					onblur={() => (hoverRating = 0)}
-					disabled={submitting}
-					class="h-10 w-10 rounded-xl border-2 bg-transparent text-lg transition active:scale-[0.95] {active
-						? 'border-morphit-emerald text-morphit-emerald'
-						: 'border-ink-200 text-ink-400 hover:border-morphit-emerald hover:text-morphit-emerald dark:border-ink-700 dark:text-ink-500'}"
-				>
-					{active ? '★' : '☆'}
-				</button>
-			{/each}
-		</div>
-	</fieldset>
+		{#if errorMessage}
+			<StatusLine kind="warn">{errorMessage}</StatusLine>
+		{/if}
 
-	<!-- Comment: optional textarea with in-corner counter -->
-	<label class="mb-3 block">
-		<span class="mb-1 block text-sm font-semibold">{$_('feedback.form.comment_label')}</span>
-		<ProtectedTextarea
-			bind:value={comment}
-			name="feedback-comment"
-			onDetect={handleKeyDetect}
-			rows={3}
-			maxlength={1024}
-			showCounter
-			counterMode="codepoint"
-			counterLimit={256}
-			placeholder={$_('feedback.form.comment_placeholder') as string}
-			disabled={submitting}
-		/>
-	</label>
-	{#if commentError}
-		<StatusLine kind="warn">{commentError}</StatusLine>
-	{/if}
-
-	{#if errorMessage}
-		<StatusLine kind="warn">{errorMessage}</StatusLine>
-	{/if}
-
-
-	<!-- t155: "let's put the 'Submit feedback' and 'Cancel' buttons side by
+		<!-- t155: "let's put the 'Submit feedback' and 'Cancel' buttons side by
 	     side with the cancel button on the left if possible, or underneath if on
 	     mobile and there isn't enough room for side by side."
 	
@@ -691,20 +706,20 @@
 	     which IS "green border with green text" plus a hover — Requirement: the 'Submit
 	     feedback' button uses a green border with green text, and both buttons get a hover
 	     effect. No new variant needed; both already exist. -->
-	<div class="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-		<BusyButton variant="ghost" disabled={submitting} onclick={onCancel}>
-			{$_('common.cancel')}
-		</BusyButton>
-		<BusyButton
-			variant="secondary"
-			busy={submitting}
-			busyLabel={$_('feedback.form.submitting') as string}
-			disabled={!canSubmit}
-			onclick={submit}
-		>
-			{$_('feedback.form.submit')}
-		</BusyButton>
-	</div>
+		<div class="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+			<BusyButton variant="ghost" disabled={submitting} onclick={onCancel}>
+				{$_('common.cancel')}
+			</BusyButton>
+			<BusyButton
+				variant="secondary"
+				busy={submitting}
+				busyLabel={$_('feedback.form.submitting') as string}
+				disabled={!canSubmit}
+				onclick={submit}
+			>
+				{$_('feedback.form.submit')}
+			</BusyButton>
+		</div>
 	{/if}
 </div>
 

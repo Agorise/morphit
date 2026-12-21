@@ -23,6 +23,7 @@
 
 import { computeReputationScore } from '$indexer/reputation/score';
 import { REPUTATION_DECAY_HALF_LIFE_DAYS } from '$indexer/reputation/decay';
+import { SCORE_RISE_WINDOW_DAYS, trustFactorSql } from '$indexer/reputation/reviewTrust';
 
 /**
  * A feedback row's time-decay weight, 0.5^(age / half-life), in DOUBLE
@@ -122,9 +123,19 @@ export function latestReviewOfPairSql(alias: string): string {
  * v1.23.5: 1 when it is the reviewer's latest, else 0. The pair signals are applied
  * separately ({@link feedbackPairCountsSql}).
  */
-export function reviewWeightSql(alias: string): string {
+export function baseReviewWeightSql(alias: string): string {
 	return `COALESCE(${alias}.review_weight,
 	                 CASE WHEN ${latestReviewOfPairSql(alias)} THEN 1 ELSE 0 END)::float8`;
+}
+
+/**
+ * v1.24.10: {@link baseReviewWeightSql} times the review's trust factors
+ * (ADR-0055 M1 ring factor and M2 maturity factor,
+ * $indexer/reputation/reviewTrust; NULL → 1). Never 0 where the base weight is
+ * not, so "does this review count" is unchanged; only how much it counts.
+ */
+export function reviewWeightSql(alias: string): string {
+	return `(${baseReviewWeightSql(alias)} * ${trustFactorSql(alias)})`;
 }
 
 /**
@@ -140,13 +151,13 @@ export function reviewWeightSql(alias: string): string {
 export function countedFeedbackFrom(scope = ''): string {
 	const and = scope ? `\n\t       AND ${scope}` : '';
 	return `(SELECT f0.id, f0.reviewer, f0.subject, f0.rating, f0.created_at, f0.order_permlink,
-	           f0.review_weight::float8 AS k
+	           f0.review_weight::float8 * ${trustFactorSql('f0')} AS k
 	      FROM feedback f0
 	     WHERE f0.order_permlink IS NOT NULL
 	       AND f0.review_weight > 0${and}
 	    UNION ALL
 	    SELECT f0.id, f0.reviewer, f0.subject, f0.rating, f0.created_at, f0.order_permlink,
-	           1::float8 AS k
+	           ${trustFactorSql('f0')} AS k
 	      FROM feedback f0
 	     WHERE f0.order_permlink IS NOT NULL
 	       AND f0.review_weight IS NULL
@@ -281,6 +292,22 @@ export function tradeCountSql(scopeAccountsSql?: string): string {
  *  orderbook needs it for every listed account. */
 export const TRADE_COUNT_SQL = tradeCountSql();
 
+/** v1.24.10 (ADR-0055 M2): the reviews written SCORE_RISE_WINDOW_DAYS ago or
+ *  earlier, as an aggregate FILTER condition over `fb`. */
+export const PREVIOUS_WINDOW_FILTER_SQL = `fb.created_at <= NOW() - INTERVAL '${SCORE_RISE_WINDOW_DAYS} days'`;
+
+/** The SELECT columns carrying the rise-cap inputs from the `f` join to a
+ *  row ({@link ReputationRow}'s *_prev fields). */
+export const PREVIOUS_SELECT_COLUMNS_SQL = `COALESCE(f.cw_prev, 0)::float8 AS feedback_weight_prev,
+	       CASE WHEN f.r_prev IS NOT NULL THEN f.r_prev::text ELSE NULL END AS weighted_rating_prev,
+	       f.last_prev AS last_feedback_at_prev`;
+
+/** The aggregate columns the rise cap reads (cw_prev, r_prev, last_prev),
+ *  over {@link countedFeedbackFrom} with {@link FEEDBACK_EXCLUSIONS_SQL}. */
+export const PREVIOUS_AGGREGATE_COLUMNS_SQL = `COALESCE(SUM(fb.k) FILTER (WHERE ${PREVIOUS_WINDOW_FILTER_SQL}), 0)::float8 AS cw_prev,
+	          MAX(fb.created_at) FILTER (WHERE ${PREVIOUS_WINDOW_FILTER_SQL}) AS last_prev,
+	          ${weightedRatingSql('fb.rating', 'fb.created_at', PREVIOUS_WINDOW_FILTER_SQL, 'fb.k')} AS r_prev`;
+
 /**
  * The LEFT JOIN that attaches the sock-puppet-filtered, time-decayed feedback
  * aggregate to an orders row, exposing:
@@ -322,7 +349,10 @@ export function feedbackAggregateJoin(orderAlias = 'o', scopeSubjectsSql?: strin
 	          MAX(fb.created_at) AS last_feedback_at,
 	          -- Time-decay weighted rating, 365-day half-life
 	          -- (indexer/reputation/decay.ts).
-	          ${weightedRatingSql('fb.rating', 'fb.created_at', '', 'fb.k')} AS r
+	          ${weightedRatingSql('fb.rating', 'fb.created_at', '', 'fb.k')} AS r,
+	          -- v1.24.10 (ADR-0055 M2): the same, over the reviews written
+	          -- SCORE_RISE_WINDOW_DAYS ago or earlier, for the rise cap.
+	          ${PREVIOUS_AGGREGATE_COLUMNS_SQL}
 	     FROM ${countedFeedbackFrom(scope)}
 ${FEEDBACK_EXCLUSIONS_SQL}
 	    GROUP BY fb.subject
@@ -385,6 +415,7 @@ export function reputationSelectColumns(
 	       COALESCE(f.cw, 0)::float8 AS feedback_weight,
 	       CASE WHEN f.r IS NOT NULL THEN f.r::text ELSE NULL END AS weighted_rating,
 	       f.last_feedback_at,
+	       ${PREVIOUS_SELECT_COLUMNS_SQL},
 	       COALESCE(${tradeAlias}.c, 0)::int AS trade_count,
 	       (COALESCE(${tradeAlias}.c, 0) < 4) AS is_new_trader,
 	       ${accountsAlias}.first_trade_complete_at,
@@ -493,9 +524,49 @@ export interface ReputationRow {
 	trade_count: number;
 	weighted_rating: string | null;
 	last_feedback_at: Date | null;
+	/** v1.24.10: the same as they stood SCORE_RISE_WINDOW_DAYS ago (the rise
+	 *  cap's inputs). Optional for callers built before. */
+	feedback_weight_prev?: number;
+	weighted_rating_prev?: string | null;
+	last_feedback_at_prev?: Date | null;
 	is_new_trader: boolean;
 	first_trade_complete_at: Date | null;
 	posting_pubkey: string | null;
+}
+
+/**
+ * v1.24.10 — the composite score of a row carrying {@link
+ * reputationSelectColumns} (or the same fields), with the ADR-0055 M2 rise cap.
+ * Every order-card surface computes its score here, so they cannot disagree.
+ */
+export function reputationScoreOfRow(r: {
+	feedback_weight: number;
+	weighted_rating: string | null;
+	last_feedback_at: Date | null;
+	feedback_weight_prev?: number;
+	weighted_rating_prev?: string | null;
+	last_feedback_at_prev?: Date | null;
+}): number | null {
+	const weightedAvg = r.weighted_rating === null ? null : Number(r.weighted_rating);
+	const prevAvg =
+		r.weighted_rating_prev === undefined || r.weighted_rating_prev === null
+			? null
+			: Number(r.weighted_rating_prev);
+	return computeReputationScore(
+		{
+			count: Number(r.feedback_weight),
+			weightedAvg,
+			lastFeedbackAtMs: r.last_feedback_at === null ? null : r.last_feedback_at.getTime()
+		},
+		{
+			count: Number(r.feedback_weight_prev ?? 0),
+			weightedAvg: prevAvg,
+			lastFeedbackAtMs:
+				r.last_feedback_at_prev === undefined || r.last_feedback_at_prev === null
+					? null
+					: r.last_feedback_at_prev.getTime()
+		}
+	);
 }
 
 /**
@@ -517,11 +588,7 @@ export function reputationFieldsFromRow(r: ReputationRow): {
 		feedback_count: r.feedback_count,
 		trade_count: r.trade_count,
 		weighted_rating: weightedAvg,
-		reputation_score: computeReputationScore({
-			count: Number(r.feedback_weight),
-			weightedAvg,
-			lastFeedbackAtMs: r.last_feedback_at === null ? null : r.last_feedback_at.getTime()
-		}),
+		reputation_score: reputationScoreOfRow(r),
 		is_new_trader: r.is_new_trader,
 		first_trade_at:
 			r.first_trade_complete_at === null ? null : r.first_trade_complete_at.toISOString(),

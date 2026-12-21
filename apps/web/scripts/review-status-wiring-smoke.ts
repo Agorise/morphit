@@ -57,7 +57,11 @@ check(
 	'the chat asks only when none was sent, or one may be sent again',
 	/reviewVerdict\.kind === 'resend' \|\| \(reviewVerdict\.kind === 'pending' && mySentReview === null\)/.test(
 		chat
-	) && /!justSubmittedFeedback &&\s*reviewWanted &&/.test(chat)
+	) &&
+		// v1.24.10: or the member opened it from the menu ("Trade complete").
+		/!justSubmittedFeedback &&\s*(?:reviewWanted|\(reviewWanted \|\| manualRateOpen\)) &&/.test(
+			chat
+		)
 );
 check(
 	'the chat says when a review did not count',

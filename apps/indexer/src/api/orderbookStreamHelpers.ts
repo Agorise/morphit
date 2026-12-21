@@ -17,7 +17,7 @@
 
 import { cryptoFacingSideWhere, escapeLike } from '$api/shared';
 import { locallyShownSql } from '$api/localHiding';
-import { computeReputationScore } from '$indexer/reputation/score';
+import { reputationScoreOfRow } from '$api/reputationJoin';
 import type { AssetTicker } from '@morphit/asset-registry';
 import { isOrderLang } from '@morphit/operator-config';
 import { sanitizeStoredProfileMetadata } from '$indexer/handlers/profile';
@@ -100,6 +100,10 @@ export interface OrderbookStreamRow {
 	/** MAX(created_at) of included feedback — recency factor for the
 	 *  composite reputation score. NULL when no included feedback. */
 	last_feedback_at: Date | null;
+	/** v1.24.10: the rise cap's inputs (reputationScoreOfRow). */
+	feedback_weight_prev?: number;
+	weighted_rating_prev?: string | null;
+	last_feedback_at_prev?: Date | null;
 	is_new_trader: boolean;
 	engagement_24h: number;
 	/** accounts.first_trade_complete_at — earliest completed trade (from
@@ -157,11 +161,7 @@ export function rowToWire(r: OrderbookStreamRow): Record<string, unknown> {
 		feedback_count: r.feedback_count,
 		trade_count: r.trade_count,
 		weighted_rating: r.weighted_rating === null ? null : Number(r.weighted_rating),
-		reputation_score: computeReputationScore({
-			count: Number(r.feedback_weight),
-			weightedAvg: r.weighted_rating === null ? null : Number(r.weighted_rating),
-			lastFeedbackAtMs: r.last_feedback_at === null ? null : r.last_feedback_at.getTime()
-		}),
+		reputation_score: reputationScoreOfRow(r),
 		is_new_trader: r.is_new_trader,
 		engagement_24h: r.engagement_24h,
 		first_trade_at:

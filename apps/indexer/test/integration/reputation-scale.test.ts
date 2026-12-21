@@ -16,6 +16,7 @@ import { INTEGRATION_ENABLED, setupWithMigrations, type IntegrationFixture } fro
 import { orderbookRoute } from '../../src/api/orderbook';
 import { reputationReceiptRoute } from '../../src/api/reputationReceipt';
 import { rewalkAllPairs } from '../../src/indexer/reputation/repeatTrades';
+import { recomputeReviewTrust } from '../../src/indexer/reputation/reviewTrust';
 import type { Poller } from '../../src/indexer/poller';
 
 const poller = { getStatus: () => ({ indexedBlock: 1 }) } as unknown as Poller;
@@ -115,4 +116,41 @@ describe.skipIf(!INTEGRATION_ENABLED)('reputation at 50,000 reviews', () => {
 			);
 		}
 	}, 120_000);
+
+	// v1.24.10 (ADR-0055 M1 + M2): the trust pass over the same 50,000 reviews
+	// and 20,000 trades, then the same page speed and the same agreement —
+	// now on the composite score too (the rise cap included).
+	it('the review-trust pass, then the same page and the same score agreement', async () => {
+		const t0 = performance.now();
+		const r = await recomputeReviewTrust(fx.db);
+		const pass = performance.now() - t0;
+		console.log(`trust pass ${pass.toFixed(0)} ms, ${r.reviews} reviews, ${r.traders} traders`);
+		expect(r.reviews).toBeGreaterThan(0);
+		expect(pass).toBeLessThan(60_000);
+		await fx.db.query('ANALYZE feedback');
+		await page();
+		const times: number[] = [];
+		for (let i = 0; i < 3; i++) times.push((await page()).ms);
+		times.sort((a, b) => a - b);
+		expect(times[1], `median ${times[1]!.toFixed(0)} ms`).toBeLessThan(600);
+		const res0 = await orderbookRoute(fx.db, poller, 'morphit').request('/?sort=rating');
+		const body = (await res0.json()) as {
+			items: { account: string; weighted_rating: string | null; reputation_score: number | null }[];
+		};
+		const cards = body.items.filter((i) => i.weighted_rating !== null).slice(0, 5);
+		expect(cards.length).toBeGreaterThan(0);
+		for (const card of cards) {
+			const res = await reputationReceiptRoute(fx.db).request(
+				`/${card.account}/reputation-receipt`
+			);
+			const receipt = (await res.json()) as {
+				summary: { weighted_rating: number | null; reputation_score: number | null };
+			};
+			expect(Number(card.weighted_rating), card.account).toBeCloseTo(
+				receipt.summary.weighted_rating!,
+				2
+			);
+			expect(card.reputation_score, card.account).toBeCloseTo(receipt.summary.reputation_score!, 2);
+		}
+	}, 180_000);
 });

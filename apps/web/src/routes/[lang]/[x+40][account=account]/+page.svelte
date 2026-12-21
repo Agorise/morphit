@@ -159,6 +159,9 @@
 	 *  same trader. The headline now shows THIS, so the number a viewer sees on
 	 *  the profile matches the one they saw before clicking through. */
 	let reputationScore = $state<number | null>(null);
+	/** v1.24.10 (ADR-0055 M1): independent trading partners — "Traded with N
+	 *  different people" (null: unknown or an older indexer). */
+	let independentPartners = $state<number | null>(null);
 	/** The number shown large at the top of the reputation card. Prefers the
 	 *  composite score (what order cards and chat show) and falls back to the raw
 	 *  weighted average when no score is available — so the card never renders
@@ -468,6 +471,7 @@
 		if (forAccount !== account) return;
 		if (r.ok) {
 			reputationScore = r.data.summary.reputation_score ?? null;
+			independentPartners = r.data.summary.independent_partners ?? null;
 		} else {
 			// Non-fatal: the hero falls back to the raw weighted average.
 			console.warn('[profile] reputation receipt load failed:', r.message);
@@ -501,6 +505,7 @@
 			profile = null;
 			feedback = null;
 			reputationScore = null;
+			independentPartners = null;
 			feedbackItems = [];
 			feedbackNextCursor = null;
 			feedbackError = '';
@@ -954,6 +959,14 @@
 							values: { n: feedback.summary.count }
 						})}
 					</span>
+					{#if independentPartners !== null && independentPartners > 0}
+						<span
+							class="mt-1 text-xs font-semibold text-ink-700 dark:text-ink-200"
+							data-testid="profile-partners"
+						>
+							{$_('reputation.partners_line', { values: { n: independentPartners } })}
+						</span>
+					{/if}
 					{#if reputationScore !== null}
 						<span class="mt-1 text-xs text-ink-500">
 							{$_('profile.average_rating_detail', {

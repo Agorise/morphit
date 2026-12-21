@@ -3,12 +3,14 @@
  *
  * Periodic job that detects active Morphit users whose on-chain
  * BLURT balance has dropped below the configured threshold, and
- * queues 1 BLURT dust transfers via relay_pending_transfers. The
- * relay's existing drainer broadcasts these asynchronously.
+ * queues a top-up (refillAmountBlurt, 2 BLURT by default) via
+ * relay_pending_transfers. The relay's existing drainer broadcasts
+ * these asynchronously.
  *
- * "Active" here means the account has had a Morphit op (order,
- * feedback, chat) in the last activityWindowDays. Users who
- * haven't touched Morphit in a while don't need our dust.
+ * "Active" here means, within activityWindowDays: the account posted a
+ * fee-paid order on this instance, or (v1.24.10) this instance's relay
+ * created it and it sent a chat message. Users who haven't touched
+ * Morphit in a while don't need our dust.
  *
  * Cooldown: we won't queue a second refill for the same account
  * within refillCooldownDays. Cooldown is tracked by looking at
@@ -194,6 +196,18 @@ export class LowBalanceScanner {
 	 *  would otherwise collect a dust refill from this instance per
 	 *  cooldown for nothing.
 	 *
+	 *  v1.24.10: OR the account was created by THIS instance's relay (the
+	 *  site already paid ~104 BLURT to make it) and sent a chat message in
+	 *  the activity window. A new member who only answers other people's
+	 *  orders posts no order of their own, so before this they spent their
+	 *  signup BLURT on chat and were never topped up. Only this relay's own
+	 *  signups qualify this way, so the federation-cost rule above still
+	 *  holds: each site tops up only people it signed up or who pay it fees.
+	 *
+	 *  Candidates are sampled at random: an active account with a healthy
+	 *  balance never enters the cooldown, so a fixed order let the same
+	 *  `maxBatch` accounts fill every scan and starved everyone after them.
+	 *
 	 *  When `instanceOperatorTag === undefined`, the JOIN's WHERE
 	 *  clause matches no rows and the scanner refills nothing.
 	 *  Conservative default — an unregistered operator pays
@@ -218,12 +232,22 @@ export class LowBalanceScanner {
 			`SELECT a.name
 			   FROM accounts a
 			  WHERE a.name <> $1
-			    AND EXISTS (
-			          SELECT 1 FROM orders ord
-			           WHERE ord.account = a.name
-			             AND ord.created_at >= $2
-			             AND ord.operator_tag = $5
-			             AND ord.fee_status IN ('verified', 'verified_by_attestation')
+			    AND (
+			          EXISTS (
+			            SELECT 1 FROM orders ord
+			             WHERE ord.account = a.name
+			               AND ord.created_at >= $2
+			               AND ord.operator_tag = $5
+			               AND ord.fee_status IN ('verified', 'verified_by_attestation')
+			          )
+			       OR (
+			            a.creator = $1
+			            AND EXISTS (
+			              SELECT 1 FROM chat_messages cm
+			               WHERE cm.sender = a.name
+			                 AND cm.created_at >= $2
+			            )
+			          )
 			        )
 			    AND NOT EXISTS (
 			          SELECT 1 FROM relay_pending_transfers r
@@ -231,6 +255,7 @@ export class LowBalanceScanner {
 			             AND r.reason = 'dust_refill'
 			             AND r.created_at >= $3
 			        )
+			  ORDER BY random()
 			  LIMIT $4`,
 			[
 				this.relayAccount,
@@ -277,4 +302,79 @@ export class LowBalanceScanner {
 	private intervalAgo(ms: number): Date {
 		return new Date(Date.now() - ms);
 	}
+}
+
+/** What a member's top-up chances look like (GET /v1/account/:account/topup).
+ *
+ *  The same rule as the scanner's candidate query, for one account, without
+ *  the balance read: the chat shows "a free top-up is on its way" only when
+ *  this is true, so the promise is never made to someone the scanner would
+ *  skip (another site's signup who never posted a fee-paid order here, an
+ *  account in its cooldown, or an instance with no operator tag). */
+export interface TopUpEligibility {
+	/** The scanner would refill this account once its balance is below the
+	 *  threshold. */
+	readonly eligible: boolean;
+	/** When the cooldown after the last refill ends (ISO), or null. */
+	readonly cooldown_until: string | null;
+}
+
+export async function topUpEligibility(
+	db: Pick<Database, 'query'>,
+	opts: {
+		readonly relayAccount: string;
+		readonly instanceOperatorTag: string | undefined;
+		readonly activityWindowDays: number;
+		readonly refillCooldownDays: number;
+		readonly nowMs?: number;
+	},
+	account: string
+): Promise<TopUpEligibility> {
+	const now = opts.nowMs ?? Date.now();
+	const day = 24 * 60 * 60 * 1000;
+	const cooldownMs = opts.refillCooldownDays * day;
+	const last = await db.query<{ at: Date }>(
+		`SELECT MAX(created_at) AS at FROM relay_pending_transfers
+		  WHERE recipient = $1 AND reason = 'dust_refill'`,
+		[account]
+	);
+	const lastAt = last.rows[0]?.at ?? null;
+	const cooldownUntil =
+		lastAt !== null && new Date(lastAt).getTime() + cooldownMs > now
+			? new Date(new Date(lastAt).getTime() + cooldownMs).toISOString()
+			: null;
+	if (opts.instanceOperatorTag === undefined || account === opts.relayAccount) {
+		return { eligible: false, cooldown_until: cooldownUntil };
+	}
+	const active = await db.query<{ ok: boolean }>(
+		`SELECT (
+		          EXISTS (
+		            SELECT 1 FROM orders ord
+		             WHERE ord.account = $1
+		               AND ord.created_at >= $2
+		               AND ord.operator_tag = $3
+		               AND ord.fee_status IN ('verified', 'verified_by_attestation')
+		          )
+		       OR EXISTS (
+		            SELECT 1 FROM accounts a
+		             WHERE a.name = $1
+		               AND a.creator = $4
+		               AND EXISTS (
+		                 SELECT 1 FROM chat_messages cm
+		                  WHERE cm.sender = a.name
+		                    AND cm.created_at >= $2
+		               )
+		          )
+		        ) AS ok`,
+		[
+			account,
+			new Date(now - opts.activityWindowDays * day),
+			opts.instanceOperatorTag,
+			opts.relayAccount
+		]
+	);
+	return {
+		eligible: active.rows[0]?.ok === true && cooldownUntil === null,
+		cooldown_until: cooldownUntil
+	};
 }

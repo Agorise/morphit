@@ -753,7 +753,8 @@
 			"aria_open": "Options de conversation",
 			"verify_peer": "Vérifier le contact",
 			"star_aria": "Ajouter cette conversation aux favoris",
-			"unstar_aria": "Retirer des favoris"
+			"unstar_aria": "Retirer des favoris",
+			"trade_complete": "Échange terminé"
 		},
 		"verify_peer": {
 			"title": "Vérifier le numéro de sécurité",
@@ -877,6 +878,27 @@
 			"confirmed": "{amount} {coin} reçus · {n, plural, one {# confirmation} other {# confirmations}}",
 			"checked_ago": "dernière vérification il y a {minutes, plural, one {# minute} other {# minutes}}",
 			"old": "Ce paiement en {coin} a été fait avant que l'adresse ne soit partagée dans ce chat : ce n'est pas un paiement pour cette transaction."
+		},
+		"trade_done": {
+			"title": "Échange terminé",
+			"peer_completed_and_rated": "@{peer} a marqué cet échange comme terminé et t'a noté",
+			"peer_completed": "@{peer} a marqué cet échange comme terminé.",
+			"peer_rated": "@{peer} t'a noté",
+			"your_turn": "À toi : comment ça s'est passé avec @{peer} ?",
+			"rate_cta": "Noter @{peer}",
+			"owner_says_done": "@{peer} dit que cet échange est terminé et t'a noté",
+			"owner_agree": "Tu es d'accord ?",
+			"yes_complete": "Oui, terminer et noter",
+			"not_yet": "Pas encore",
+			"not_yet_prefill": "Je pense que cet échange n'est pas encore fini : ",
+			"already_rated": "Tu as déjà noté @{peer} pour cet échange.",
+			"stars_aria": "{n} étoiles sur 5"
+		},
+		"low_blurt": {
+			"left": "{n, plural, one {Il te reste du BLURT pour environ # message.} other {Il te reste du BLURT pour environ # messages.}}",
+			"none_left": "Il ne te reste plus assez de BLURT pour envoyer un message.",
+			"topup_coming": "Une recharge gratuite de {amount} BLURT arrive.",
+			"get_more": "Obtenir plus de BLURT"
 		}
 	},
 	"cheat_sheet": {
@@ -1285,7 +1307,7 @@
 			},
 			"vs_bisq_haveno": {
 				"q": "En quoi {brand} diffère-t-il de Bisq ou Haveno/Retoswap ?",
-				"a": "Bisq et Haveno (et RetoSwap, le fork de Haveno) sont les projets les plus proches du nôtre dans l'esprit : sans garde, pair-à-pair, sans KYC. Haveno est un fork de Bisq, donc ils fonctionnent à peu près de la même façon.\n\nLes principales différences :\n• **Application de bureau ou navigateur.** Bisq et Haveno sont des applications de bureau. {brand} tourne dans n'importe quel navigateur, téléphones compris, sans rien à installer.\n• **Séquestre ou réputation.** Sur Bisq et Haveno, les deux traders bloquent leurs cryptos plus un dépôt de garantie dans un séquestre multisig (2-sur-3 sur Haveno), et des arbitres tranchent les litiges. {brand} n'a ni séquestre, ni dépôt, ni arbitre — vous vous fiez à la réputation de l'autre trader, signée sur la chaîne.\n• **Plus à échanger.** Chaque échange Haveno implique du Monero. {brand} échange de nombreuses cryptos, plus les espèces et le troc.\n• **Plus de façons d'y accéder.** Les instances {brand} sont accessibles par le clearnet/web normal, Tor, I2P, ENS et Lokinet.\n\nUn filet de sécurité fait de séquestre et d'arbitres est aussi une cible. Le protocole d'échange de Haveno a été exploité le 20 mai 2026 (environ 2,7 millions de dollars, avec un faux message d'arbitre) puis de nouveau le 16 juin 2026 via son processus de litige (environ 1 500 XMR, selon les premières estimations). RetoSwap a suspendu les échanges les deux fois. Bisq a aussi été piraté par le passé, avec vol de fonds d'utilisateurs.\n\n{brand} n'a ni arbitre, ni séquestre, ni versement de litige que de telles attaques pourraient viser. Le prix à payer : vous seul décidez à qui faire confiance. La réputation, c'est tout."
+				"a": "Bisq et Haveno (et RetoSwap, le fork de Haveno) sont les projets les plus proches du nôtre dans l'esprit : sans garde, pair-à-pair, sans KYC. Haveno est un fork de Bisq, donc ils fonctionnent à peu près de la même façon.\n\nLes principales différences :\n• **Application de bureau ou navigateur.** Bisq et Haveno sont des applications de bureau. {brand} tourne dans n'importe quel navigateur, téléphones compris, sans rien à installer.\n• **Séquestre ou réputation.** Sur Bisq et Haveno, les deux traders bloquent leurs cryptos plus un dépôt de garantie dans un séquestre multisig (2-sur-3 sur Haveno), et des arbitres tranchent les litiges. {brand} n'a ni séquestre, ni dépôt, ni arbitre — vous vous fiez à la réputation de l'autre trader, signée sur la chaîne.\n• **Plus à échanger.** Chaque échange Haveno implique du Monero. {brand} échange de nombreuses cryptos, plus les espèces et le troc.\n• **Plus de façons d'y accéder.** Les instances {brand} sont accessibles par le clearnet/web normal, Tor, I2P, ENS et Lokinet.\n\nUn filet de sécurité fait de séquestre et d'arbitres est aussi une cible. Le protocole d'échange de Haveno a été exploité le 20 mai 2026 (environ 2,7 millions de dollars, avec un faux message d'arbitre) puis de nouveau le 16 juin 2026 via son processus de litige (environ 1 500 XMR, selon les premières estimations). RetoSwap a suspendu les échanges les deux fois. Le 18 décembre 2026, il a arrêté les échanges une troisième fois après qu'un trader a perdu 1 XMR : selon des témoignages dans son chat communautaire, une offre piégée a amené son appli à signer ce que l'arbitre a pris pour sa confirmation « paiement reçu ». Bisq a aussi été piraté par le passé, avec vol de fonds d'utilisateurs.\n\n{brand} n'a ni arbitre, ni séquestre, ni versement de litige que de telles attaques pourraient viser. Le prix à payer : vous seul décidez à qui faire confiance. La réputation, c'est tout."
 			},
 			"vs_openmonero": {
 				"q": "En quoi {brand} diffère-t-il d'OpenMonero ?",
@@ -1366,6 +1388,10 @@
 			"sybil_protection": {
 				"q": "Comment {brand} empêche-t-il les faux avis ?",
 				"a": "De trois façons :\n\n• **Un avis exige une vraie conversation.** Vous ne pouvez laisser un avis qu'à quelqu'un avec qui vous avez vraiment discuté : au moins 2 messages dans chaque sens, sur au moins 15 minutes. Personne ne peut s'évaluer soi-même.\n• **Les ordres coûtent de l'argent.** Chaque ordre a de petits frais d'annonce. Payés en BLURT, ces frais grimpent vite à partir de votre 4e ordre ouvert ou publié au cours des dernières 24 heures. Les faux ordres coûtent cher.\n• **Les schémas suspects ne comptent pas.** L'indexeur repère les comptes qui semblent appartenir à la même personne, comme deux comptes qui s'échangent des avis 5 étoiles ou un groupe de nouveaux comptes qui s'acharnent sur quelqu'un. Leurs avis sont marqués « Non compté dans la note », et une paire déjà prise à s'échanger des avis ne peut plus en publier de nouveaux."
+			},
+			"sock_puppets": {
+				"q": "Quelqu'un peut-il utiliser de faux comptes pour se donner une bonne réputation ?",
+				"a": "Il peut essayer, mais c'est lent, ça coûte de l'argent et ça finit souvent par se voir. Voici ce qui lui barre la route.\n\n**Un avis exige une vraie conversation.** Un avis ne compte que si les deux comptes ont vraiment discuté (au moins 2 messages dans chaque sens, sur au moins 15 minutes) et s'il cite un ordre dont l'un d'eux a payé les frais d'annonce. Personne ne peut s'évaluer soi-même.\n\n**Un seul fan ne suffit pas.** Seul le dernier avis d'une personne sur vous compte en entier ; un plus ancien compte au plus à moitié. Les scores partent d'un 3,0 neutre sur 5, donc un avis parfait ne fait monter un nouveau trader qu'à environ 3,4. Approcher 5 demande de bons avis venant de beaucoup de personnes différentes.\n\n**Les cercles fermés comptent peu.** Un avis ne compte en entier que si son auteur échange aussi avec d'autres personnes, en dehors du cercle du trader. Un groupe de comptes qui n'échangent qu'entre eux ne gagne presque rien avec ses avis, et chaque profil indique avec combien de personnes différentes un trader a vraiment échangé.\n\n**Lent exprès.** L'avis d'un compte tout neuf compte à moitié jusqu'à ce que le compte ait un mois, et un score peut monter d'au plus 1 point en 30 jours. Se fabriquer une bonne réputation prend des mois, pas un week-end.\n\n**Les nouveaux comptes sont rationnés.** Chaque nouveau compte coûte environ 104 BLURT à un site {brand}, donc les inscriptions sont limitées : 2 par adresse internet et par jour, à au moins une heure d'intervalle, plus un plafond quotidien pour tout le site. Créer des comptes sur Blurt soi-même coûte les mêmes frais, de sa propre poche. Et après le premier ordre gratuit de chaque compte, chaque annonce coûte des frais.\n\n**Les schémas de triche sont repérés.** {brand} cherche en permanence des comptes qui se comportent comme une seule personne : deux comptes qui ne s'échangent que des avis 5 étoiles, un compte qui dirige la plupart de ses avis ou de ses échanges vers un même trader, ou un groupe de nouveaux comptes qui s'acharne sur quelqu'un. Ces avis sont grisés et marqués « Non compté dans la note », et un avertissement peut s'afficher sur le profil.\n\n**Les nouveaux venus sont bien signalés.** Tant qu'un compte n'a pas 4 échanges terminés, une pousse 🌱 s'affiche à côté de son nom. Ce n'est pas un signal d'alarme, juste un rappel de commencer petit.\n\n**Tout le monde peut vérifier le calcul.** Chaque site {brand} publie un reçu de réputation pour chaque trader : chaque avis le concernant, s'il a compté, et pourquoi sinon. D'autres applis et places de marché peuvent lire les mêmes données gratuitement via l'API publique. Voir « Puis-je construire un explorateur de blocs ou un agrégateur sur les données Morphit ? ».\n\n**La part d'honnêteté.** Aucun système ouvert ne peut rendre la triche impossible sans demander une pièce d'identité, et {brand} ne le fera jamais. Ce qu'il peut faire, c'est rendre la triche lente, coûteuse et facile à repérer, pour qu'être un vrai trader honnête soit toujours le chemin le plus simple. Avec quelqu'un de nouveau : repérez le 🌱, lisez ses avis et commencez petit.\n\nPour les détails, voir « Comment {brand} empêche-t-il les faux avis ? »."
 			},
 			"no_js": {
 				"q": "Puis-je utiliser {brand} sans JavaScript ?",
@@ -1453,7 +1479,7 @@
 			},
 			"how_operators_earn": {
 				"q": "Comment les opérateurs gagnent-ils ?",
-				"a": "La plupart des ordres paient de petits frais d'annonce : environ 0,125 $ en BLURT (moitié prix, exprès) ou environ 0,25 $ en BTC ou XMR. Les ordres publiés via votre site portent votre tag d'opérateur.\n\n**Frais en BLURT : 90 % pour vous, 10 % pour la trésorerie de Morphit.** La transaction même de l'utilisateur paie les deux parts d'un coup : 90 % directement sur votre compte de frais, 10 % à la trésorerie, qui finance le projet. Personne ne détient votre part, et personne ne peut la retenir.\n\n**Frais en BTC et XMR : 100 % pour la trésorerie de Morphit.** La chaîne Blurt ne peut pas les répartir, et les répartir à la main voudrait dire que quelqu'un détienne votre argent.\n\n**À vous aussi :** 90 % des enchères pour les emplacements en vedette sur votre site (vous fixez le prix horaire ; 50 BLURT/heure par défaut) et des frais que paient les inconnus pour envoyer un premier message (à partir de 5 BLURT).\n\n**Ce que vous payez :** environ 104 BLURT pour chaque nouveau compte que crée votre relais (les frais de 100 BLURT de la chaîne plus 4 BLURT de fonds de départ) ; 10 BLURT plus 10 BLURT convertis en Blurt Power quand un utilisateur termine un premier échange sur une annonce qu'il a payée sur votre site ; et des recharges de 1 BLURT pour les utilisateurs actifs à court de fonds. Les récompenses en Blurt Power (une participation de bienvenue de 1 BP, des récompenses de fidélité jusqu'à 1 260 BP par utilisateur) sont prêtées, donc ces BLURT restent à vous. Plus votre serveur.\n\nAvec un BLURT à 0,002 $, votre part d'une annonce est d'environ 56 BLURT, donc environ deux annonces payées couvrent un nouveau compte."
+				"a": "La plupart des ordres paient de petits frais d'annonce : environ 0,125 $ en BLURT (moitié prix, exprès) ou environ 0,25 $ en BTC ou XMR. Les ordres publiés via votre site portent votre tag d'opérateur.\n\n**Frais en BLURT : 90 % pour vous, 10 % pour la trésorerie de Morphit.** La transaction même de l'utilisateur paie les deux parts d'un coup : 90 % directement sur votre compte de frais, 10 % à la trésorerie, qui finance le projet. Personne ne détient votre part, et personne ne peut la retenir.\n\n**Frais en BTC et XMR : 100 % pour la trésorerie de Morphit.** La chaîne Blurt ne peut pas les répartir, et les répartir à la main voudrait dire que quelqu'un détienne votre argent.\n\n**À vous aussi :** 90 % des enchères pour les emplacements en vedette sur votre site (vous fixez le prix horaire ; 50 BLURT/heure par défaut) et des frais que paient les inconnus pour envoyer un premier message (à partir de 5 BLURT).\n\n**Ce que vous payez :** environ 104 BLURT pour chaque nouveau compte que crée votre relais (les frais de 100 BLURT de la chaîne plus 4 BLURT de fonds de départ) ; 10 BLURT plus 10 BLURT convertis en Blurt Power quand un utilisateur termine un premier échange sur une annonce qu'il a payée sur votre site ; et des recharges de 2 BLURT pour les utilisateurs actifs à court de fonds. Les récompenses en Blurt Power (une participation de bienvenue de 1 BP, des récompenses de fidélité jusqu'à 1 260 BP par utilisateur) sont prêtées, donc ces BLURT restent à vous. Plus votre serveur.\n\nAvec un BLURT à 0,002 $, votre part d'une annonce est d'environ 56 BLURT, donc environ deux annonces payées couvrent un nouveau compte."
 			},
 			"how_to_find_good_operator": {
 				"q": "Comment trouver un bon opérateur à utiliser ?",
@@ -1601,7 +1627,7 @@
 			},
 			"what_is_reputation": {
 				"q": "Comment fonctionne le système de réputation sur {brand} ?",
-				"a": "Après un échange, chaque partie peut noter l'autre de 1 à 5 étoiles et ajouter un court commentaire — une fois par ordre. Les avis sont enregistrés sur la blockchain Blurt, ils sont donc publics et permanents. Personne, pas même le site, ne peut les modifier ou les supprimer.\n\nLe profil de chaque trader montre ses avis, la répartition des étoiles et un **score de réputation de 0 à 5** (par exemple 4,06). Le même score figure sur ses ordres, à côté du nombre d'échanges qu'il a terminés.\n\nComment le score fonctionne, en mots simples :\n\n• Les avis récents comptent plus. Un avis perd la moitié de son poids chaque année.\n• Un trader avec seulement quelques avis reste proche d'un 3,0 neutre : un seul avis élogieux ne peut donc pas faire passer un inconnu pour un habitué.\n• Un historique long, récent et bon rapporte un petit bonus. Beaucoup d'échanges ne peuvent jamais racheter de mauvaises notes.\n• Seuls les avis d'un vrai partenaire d'échange comptent. Les schémas qui semblent truqués sont écartés.\n\n**Votre réputation est tout.** {brand} n'a ni séquestre ni arbitre. Votre historique est ce qui permet à un inconnu de vous faire confiance : traitez chaque échange comme s'il comptait — c'est le cas."
+				"a": "Après un échange, chaque partie peut noter l'autre de 1 à 5 étoiles et ajouter un court commentaire — une fois par ordre. Les avis sont enregistrés sur la blockchain Blurt, ils sont donc publics et permanents. Personne, pas même le site, ne peut les modifier ou les supprimer.\n\nLe profil de chaque trader montre ses avis, la répartition des étoiles et un **score de réputation de 0 à 5** (par exemple 4,06). Le même score figure sur ses ordres, à côté du nombre d'échanges qu'il a terminés.\n\nComment le score fonctionne, en mots simples :\n\n• Les avis récents comptent plus. Un avis perd la moitié de son poids chaque année.\n• Un trader avec seulement quelques avis reste proche d'un 3,0 neutre : un seul avis élogieux ne peut donc pas faire passer un inconnu pour un habitué.\n• Un historique long, récent et bon rapporte un petit bonus. Beaucoup d'échanges ne peuvent jamais racheter de mauvaises notes.\n• Seuls les avis d'un vrai partenaire d'échange comptent. Les schémas qui semblent truqués sont écartés.\n• Un avis ne compte en entier que si son auteur échange aussi avec d'autres personnes. Un groupe fermé de comptes qui n'échangent qu'entre eux ne gagne presque rien avec ses avis.\n• L'avis d'un compte tout neuf compte à moitié jusqu'à ce que le compte ait un mois.\n• Un score peut monter d'au plus 1 point en 30 jours : personne n'arrive au sommet du jour au lendemain.\n\n**Votre réputation est tout.** {brand} n'a ni séquestre ni arbitre. Votre historique est ce qui permet à un inconnu de vous faire confiance : traitez chaque échange comme s'il comptait — c'est le cas."
 			},
 			"how_to_build_high_reputation": {
 				"q": "Comment construire une haute réputation sur {brand} ?",
@@ -1653,7 +1679,7 @@
 			},
 			"how_morphit_protects_me": {
 				"q": "Comment {brand} me protège-t-il des arnaqueurs et les empêche-t-il d'obtenir mes clés privées ou mes informations personnelles ?",
-				"a": "Surtout en ayant peu de choses à voler, plus quelques filets de sécurité.\n\n**Peu à voler.** {brand} ne détient jamais vos cryptos, et vos clés privées sont créées sur votre appareil et jamais envoyées au site. On ne vous demande ni e-mail, ni numéro de téléphone, ni pièce d'identité, et les adresses IP ne sont gardées qu'en mémoire, pour limiter les abus. Un serveur piraté ne contient aucune de vos clés ni aucune identité — mais il pourrait servir un code de page altéré, alors utilisez des sites de confiance.\n\n**Garde-clés.** Collez quelque chose qui ressemble à une clé privée ou à une phrase seed dans un chat, un ordre ou un avis et vous recevez un avertissement rouge ; si vous envoyez quand même, seuls ses 6 premiers et 4 derniers caractères partent. Voir « Pourquoi {brand} m'a-t-il averti d'une clé privée dans mon message ? ».\n\n**Barrières anti-spam.** Un inconnu qui ne répond pas à l'un de vos ordres doit payer de petits frais en BLURT pour vous écrire en premier, sauf si vous lui avez écrit d'abord. Les comptes bloqués ne peuvent pas vous joindre. Voir « Comment {brand} empêche-t-il le spam et les messages non sollicités d'inconnus ? ».\n\n**Des avis difficiles à truquer.** Un avis ne compte que si son auteur a vraiment discuté avec vous et cite un ordre dont l'un de vous a payé les frais d'annonce — et seul son dernier avis sur vous compte en entier (un plus ancien compte à moitié, et seulement pour un échange que vous avez tous deux évalué et qui a été marqué comme terminé). Voir « Comment {brand} empêche-t-il les faux avis ? ».\n\n**Un site verrouillé.** Ce que vous envoyez est vérifié, et les pages n'exécutent que le propre code du site. Voir « {brand} est-il vulnérable au piratage, au vol de données ou aux blocages ? ».\n\nAucun logiciel ne peut empêcher un arnaqueur de vous pousser à faire une mauvaise affaire — voir « Quelles arnaques surveiller sur {brand} ? »."
+				"a": "Surtout en ne gardant rien qui vaille la peine d'être volé, et en rendant la triche lente, coûteuse et facile à repérer.\n\n**Vos cryptos restent chez vous.** {brand} ne détient jamais vos cryptos. Vous vous payez directement l'un l'autre, il n'y a donc aucun magot à voler.\n\n**Vos clés restent chez vous.** Vos clés privées sont créées sur votre propre appareil et ne sont jamais envoyées au site. Collez quelque chose qui ressemble à une clé privée ou à vos 12 mots dans un chat, un ordre ou un avis et vous recevez d'abord un avertissement rouge. Si vous envoyez quand même, seuls les 6 premiers et les 4 derniers caractères partent. Voir « Pourquoi {brand} m'a-t-il averti d'une clé privée dans mon message ? ».\n\n**Rien sur vous à voler.** {brand} ne vous demande jamais d'e-mail, de numéro de téléphone ni de pièce d'identité. Un serveur piraté ne contient aucune de vos clés ni aucune identité. (Il pourrait quand même vous montrer des pages altérées, alors restez sur des sites de confiance.)\n\n**Les inconnus ne peuvent pas vous submerger.** Quelqu'un qui ne répond pas à l'un de vos ordres doit payer de petits frais pour vous écrire en premier, sauf si vous lui avez écrit d'abord. Une personne que vous bloquez ne peut plus vous joindre. Voir « Comment {brand} empêche-t-il le spam et les messages non sollicités d'inconnus ? ».\n\n**Des avis difficiles à truquer.** Un avis ne compte que si son auteur a vraiment discuté avec vous et cite un ordre dont l'un de vous a payé les frais d'annonce. Les schémas de triche courants sont repérés, et ces avis cessent de compter. Voir « Comment {brand} empêche-t-il les faux avis ? » et « Quelqu'un peut-il utiliser de faux comptes pour se donner une bonne réputation ? ».\n\n**Un site verrouillé.** Ce que vous envoyez est vérifié, et les pages n'exécutent que le propre code du site. Voir « {brand} est-il vulnérable au piratage, au vol de données ou aux blocages ? ».\n\n**Ce que vous seul pouvez faire.** Aucun site ne peut empêcher quelqu'un de vous convaincre de faire une mauvaise affaire. Lisez les avis du trader, commencez petit avec quelqu'un de nouveau, gardez la discussion dans le chat de {brand} et ne donnez jamais vos 12 mots ni vos clés à personne. Voir « Quelles arnaques surveiller sur {brand} ? »."
 			},
 			"chat_anti_spam": {
 				"q": "Comment {brand} empêche-t-il le spam et les messages non sollicités d'inconnus ?",
@@ -1938,7 +1964,9 @@
 			"comment_placeholder": "Tout ce que tu veux sur le déroulement de l'échange.",
 			"submit": "Envoyer l'avis",
 			"submitting": "Envoi en cours…",
-			"subject_locked_label": "Vous évaluez"
+			"subject_locked_label": "Vous évaluez",
+			"heading_rate": "Noter @{peer}",
+			"heading_complete_rate": "Terminer et noter @{peer}"
 		},
 		"error": {
 			"subject_invalid": "Ça ne ressemble pas à un nom de compte valide.",
@@ -1958,7 +1986,7 @@
 		"heading": "{count, plural, one {Tu as un avis à laisser} other {Tu as # avis à laisser}}",
 		"subheading": "Tes contreparties ont déjà laissé un avis sur ces transactions. Réciproquer construit ta réputation et la leur.",
 		"row_intro": "",
-		"row_after_name": "t'a laissé un avis il y a {hours} heures",
+		"row_after_name": "{hours, plural, =0 {t'a laissé un avis il y a moins d'une heure} one {t'a laissé un avis il y a # heure} other {t'a laissé un avis il y a # heures}}",
 		"row_order_label": "Annonce",
 		"cta_inline": "Laisser un avis",
 		"cta_navigate": "Aller à l'annonce",
@@ -4057,7 +4085,7 @@
 			"pay_account": "Démarrage : 104 BLURT pour chaque **nouveau** compte créé par votre site (les frais de la chaîne plus 4 BLURT pour démarrer).",
 			"pay_bonus": "10 BLURT + 10 Blurt Power (BP) au premier échange (payé) terminé de votre utilisateur.",
 			"pay_lent": "Récompenses en BP prêtées : participation de bienvenue de 1 BP et récompenses du programme de fidélité jusqu'à 1260 BP par utilisateur. Vous pouvez les retirer.",
-			"pay_top_up": "Des recharges de 1 BLURT pour vos utilisateurs actifs à court de fonds (au plus tous les 3 jours pour chacun).",
+			"pay_top_up": "Des recharges de 2 BLURT pour vos utilisateurs actifs à court de fonds (au plus tous les 3 jours pour chacun).",
 			"fund": "Avant de vous lancer, mettez du BLURT sur votre compte relais pour les nouveaux comptes et des BP pour les récompenses. Les squatteurs de noms sont dissuadés et plafonnés automatiquement.",
 			"rule": "Règle empirique : avec un BLURT à $0.002, des frais d'annonce valent environ 63 BLURT et votre part environ 56 BLURT ; 2 annonces payées couvrent donc largement un **nouveau** compte."
 		}
@@ -5226,7 +5254,7 @@
 	},
 	"rewards": {
 		"heading": "Ce que vous obtenez sur {brand}",
-		"intro": "Chaque récompense est versée sur la chaîne Blurt par le relais de ce site, généralement environ une minute après que la chaîne a enregistré ce qui l'a déclenchée (les recharges sont vérifiées à quelques heures d'intervalle).",
+		"intro": "Chaque récompense est versée sur la chaîne Blurt par le relais de ce site, généralement environ une minute après que la chaîne a enregistré ce qui l'a déclenchée (les recharges sont vérifiées toutes les heures).",
 		"free_account_title": "Un compte gratuit",
 		"free_account_body": "Nous payons les frais de création de compte de la chaîne (environ 100 BLURT) et mettons 4 BLURT dans votre portefeuille pour démarrer : de quoi configurer tout votre profil, publier votre premier ordre et envoyer vos premiers messages.",
 		"free_buy_title": "Votre premier achat est gratuit",
@@ -5238,7 +5266,7 @@
 		"loyalty_title": "Récompenses de fidélité, jusqu'à 1 260 BP",
 		"loyalty_body": "À mesure que vos frais de publication en BLURT atteignent 100, 500, 2 000 et 10 000 BLURT, on vous prête 10, 50, 200 et 1 000 Blurt Power de plus. Les récompenses inférieures au minimum de la chaîne (environ 33 BP) sont prêtées une fois que votre total l'atteint, généralement au palier de 500 BLURT (61 BP).",
 		"top_up_title": "Des recharges quand vous êtes à court",
-		"top_up_body": "Si vous avez publié un ordre ici au cours de la dernière semaine et que votre solde passe sous 0,5 BLURT, vous recevez 1 BLURT (au plus tous les 3 jours).",
+		"top_up_body": "Si vous avez publié un ordre ici au cours de la dernière semaine, ou si vous vous êtes inscrit sur ce site et avez envoyé un message de chat au cours de la dernière semaine, et que votre solde passe sous 1,5 BLURT, vous recevez 2 BLURT (au plus tous les 3 jours).",
 		"lent_note": "Le Blurt Power prêté augmente votre poids de vote sur Blurt et reste la propriété du relais.",
 		"learn_more": "Comment fonctionnent les récompenses"
 	},
@@ -5295,5 +5323,8 @@
 		"sort_reverse": "Inverser l’ordre",
 		"table_caption": "Témoins Blurt",
 		"missed_short": "{count, plural, one {# manqué} other {# manqués}}"
+	},
+	"reputation": {
+		"partners_line": "{n, plural, one {A échangé avec # personne} other {A échangé avec # personnes différentes}}"
 	}
 }

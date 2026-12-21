@@ -753,7 +753,8 @@
 			"aria_open": "Opcje konwersacji",
 			"verify_peer": "Zweryfikuj rozmówcę",
 			"star_aria": "Oznacz tę rozmowę gwiazdką",
-			"unstar_aria": "Usuń gwiazdkę"
+			"unstar_aria": "Usuń gwiazdkę",
+			"trade_complete": "Transakcja zakończona"
 		},
 		"verify_peer": {
 			"title": "Zweryfikuj numer bezpieczeństwa",
@@ -877,6 +878,27 @@
 			"confirmed": "Otrzymano {amount} {coin} · {n, plural, one {# potwierdzenie} few {# potwierdzenia} many {# potwierdzeń} other {# potwierdzenia}}",
 			"checked_ago": "ostatnio sprawdzono {minutes, plural, one {# minutę} few {# minuty} many {# minut} other {# minuty}} temu",
 			"old": "Ta płatność {coin} została wykonana, zanim adres udostępniono na tym czacie: to nie jest płatność za tę transakcję."
+		},
+		"trade_done": {
+			"title": "Transakcja zakończona",
+			"peer_completed_and_rated": "@{peer} oznaczył tę transakcję jako zakończoną i ocenił cię",
+			"peer_completed": "@{peer} oznaczył tę transakcję jako zakończoną.",
+			"peer_rated": "@{peer} ocenił cię",
+			"your_turn": "Twoja kolej: jak poszło z @{peer}?",
+			"rate_cta": "Oceń @{peer}",
+			"owner_says_done": "@{peer} mówi, że ta transakcja jest zakończona, i ocenił cię",
+			"owner_agree": "Zgadzasz się?",
+			"yes_complete": "Tak, zakończ i oceń",
+			"not_yet": "Jeszcze nie",
+			"not_yet_prefill": "Myślę, że ta transakcja jeszcze się nie skończyła: ",
+			"already_rated": "Już oceniłeś @{peer} za tę transakcję.",
+			"stars_aria": "{n} na 5 gwiazdek"
+		},
+		"low_blurt": {
+			"left": "{n, plural, one {BLURT wystarczy jeszcze na około # wiadomość.} few {BLURT wystarczy jeszcze na około # wiadomości.} many {BLURT wystarczy jeszcze na około # wiadomości.} other {BLURT wystarczy jeszcze na około # wiadomości.}}",
+			"none_left": "Nie masz już dość BLURT, żeby wysłać wiadomość.",
+			"topup_coming": "Darmowe doładowanie {amount} BLURT jest w drodze.",
+			"get_more": "Zdobądź więcej BLURT"
 		}
 	},
 	"cheat_sheet": {
@@ -1285,7 +1307,7 @@
 			},
 			"vs_bisq_haveno": {
 				"q": "Czym {brand} różni się od Bisq czy Haveno/Retoswap?",
-				"a": "Bisq i Haveno (oraz fork Haveno, RetoSwap) to projekty najbliższe duchem naszemu projektowi: bez przechowywania środków, peer-to-peer, bez KYC. Haveno jest forkiem Bisq, więc działają bardzo podobnie.\n\nGłówne różnice:\n• **Aplikacja desktopowa kontra przeglądarka.** Bisq i Haveno to aplikacje desktopowe. {brand} działa w każdej przeglądarce, także na telefonach, bez instalowania czegokolwiek.\n• **Escrow kontra reputacja.** W Bisq i Haveno obaj traderzy blokują monety plus kaucję zabezpieczającą w depozycie multisig (2-z-3 w Haveno), a spory rozstrzygają arbitrzy. {brand} nie ma escrow, kaucji ani arbitra — polegasz na podpisanej reputacji on-chain drugiego tradera.\n• **Więcej do handlu.** Każda transakcja w Haveno dotyczy Monero. {brand} obsługuje wiele monet, a także gotówkę i barter.\n• **Więcej dróg dostępu.** Instancje {brand|Morphita} są dostępne przez clearnet/zwykły internet, Tor, I2P, ENS i Lokinet.\n\nSiatka bezpieczeństwa z escrow i arbitrem to też cel ataku. Protokół wymiany Haveno został wykorzystany 20 maja 2026 r. (około 2,7 miliona dolarów, za pomocą sfałszowanej wiadomości arbitra) i ponownie 16 czerwca 2026 r. przez proces sporów (według wstępnych szacunków około 1 500 XMR). RetoSwap za każdym razem wstrzymywał handel. Bisq również był w przeszłości zhakowany, a środki użytkowników skradzione.\n\n{brand} nie ma arbitra, escrow ani wypłat ze sporów, w które takie ataki mogłyby uderzyć. Ceną jest to, że tylko ty decydujesz, komu ufać. Reputacja to wszystko."
+				"a": "Bisq i Haveno (oraz fork Haveno, RetoSwap) to projekty najbliższe duchem naszemu projektowi: bez przechowywania środków, peer-to-peer, bez KYC. Haveno jest forkiem Bisq, więc działają bardzo podobnie.\n\nGłówne różnice:\n• **Aplikacja desktopowa kontra przeglądarka.** Bisq i Haveno to aplikacje desktopowe. {brand} działa w każdej przeglądarce, także na telefonach, bez instalowania czegokolwiek.\n• **Escrow kontra reputacja.** W Bisq i Haveno obaj traderzy blokują monety plus kaucję zabezpieczającą w depozycie multisig (2-z-3 w Haveno), a spory rozstrzygają arbitrzy. {brand} nie ma escrow, kaucji ani arbitra — polegasz na podpisanej reputacji on-chain drugiego tradera.\n• **Więcej do handlu.** Każda transakcja w Haveno dotyczy Monero. {brand} obsługuje wiele monet, a także gotówkę i barter.\n• **Więcej dróg dostępu.** Instancje {brand|Morphita} są dostępne przez clearnet/zwykły internet, Tor, I2P, ENS i Lokinet.\n\nSiatka bezpieczeństwa z escrow i arbitrem to też cel ataku. Protokół wymiany Haveno został wykorzystany 20 maja 2026 r. (około 2,7 miliona dolarów, za pomocą sfałszowanej wiadomości arbitra) i ponownie 16 czerwca 2026 r. przez proces sporów (według wstępnych szacunków około 1 500 XMR). RetoSwap za każdym razem wstrzymywał handel. 18 grudnia 2026 r. wstrzymał handel po raz trzeci, gdy handlowiec stracił 1 XMR: według relacji na jego czacie społeczności spreparowana oferta skłoniła jego aplikację do podpisania czegoś, co arbiter uznał za jego potwierdzenie „płatność otrzymana”. Bisq również był w przeszłości zhakowany, a środki użytkowników skradzione.\n\n{brand} nie ma arbitra, escrow ani wypłat ze sporów, w które takie ataki mogłyby uderzyć. Ceną jest to, że tylko ty decydujesz, komu ufać. Reputacja to wszystko."
 			},
 			"vs_openmonero": {
 				"q": "Czym {brand} różni się od OpenMonero?",
@@ -1366,6 +1388,10 @@
 			"sybil_protection": {
 				"q": "Jak {brand} blokuje fałszywe opinie?",
 				"a": "Na trzy sposoby:\n\n• **Opinia wymaga prawdziwej rozmowy.** Możesz ocenić tylko kogoś, z kim naprawdę rozmawiałeś na czacie: co najmniej 2 wiadomości w każdą stronę, w ciągu co najmniej 15 minut. Nikt nie może ocenić sam siebie.\n• **Zlecenia kosztują.** Każde zlecenie ma niewielką opłatę za ogłoszenie. Przy płatności w BLURT opłata szybko rośnie od twojego 4. zlecenia otwartego lub opublikowanego w ciągu ostatnich 24 godzin. Fałszywe zlecenia robią się drogie.\n• **Podejrzane wzorce się nie liczą.** Indekser szuka kont, które wyglądają na tę samą osobę, np. dwóch kont wymieniających się ocenami 5 gwiazdek albo grupy nowych kont, które wspólnie atakują kogoś. Ich opinie są oznaczone „Nie liczy się do oceny”, a para już przyłapana na wymienianiu się opiniami nie może dodawać nowych."
+			},
+			"sock_puppets": {
+				"q": "Czy ktoś może użyć fałszywych kont, żeby dać sobie dobrą reputację?",
+				"a": "Może próbować, ale to powolne, kosztuje pieniądze i zwykle wychodzi na jaw. Oto co stoi mu na drodze.\n\n**Opinia wymaga prawdziwej rozmowy.** Opinia liczy się tylko wtedy, gdy oba konta naprawdę rozmawiały na czacie (co najmniej 2 wiadomości w każdą stronę, w ciągu co najmniej 15 minut) i wskazuje zlecenie, za które jedno z nich zapłaciło opłatę za ogłoszenie. Nikt nie może ocenić sam siebie.\n\n**Jeden fan nie wystarczy.** W pełni liczy się tylko najnowsza opinia danej osoby o tobie; wcześniejsza liczy się najwyżej w połowie. Wyniki startują od neutralnego 3,0 na 5, więc jedna idealna opinia podnosi nowego handlowca tylko do około 3,4. Żeby zbliżyć się do 5, potrzeba dobrych opinii od wielu różnych osób.\n\n**Zamknięte kręgi liczą się niewiele.** Opinia liczy się w pełni tylko wtedy, gdy oceniający handluje też z innymi ludźmi, spoza kręgu danego handlowca. Grupa kont, które handlują tylko między sobą, prawie nic nie zyskuje na swoich opiniach, a każdy profil pokazuje, z iloma różnymi osobami handlowiec naprawdę handlował.\n\n**Celowo powoli.** Opinia od zupełnie nowego konta liczy się w połowie, dopóki konto nie skończy miesiąca, a wynik może wzrosnąć najwyżej o 1 punkt w ciągu 30 dni. Podrobienie dobrego imienia zajmuje miesiące, a nie weekend.\n\n**Nowe konta są racjonowane.** Każde nowe konto kosztuje stronę {brand} około 104 BLURT, więc rejestracje są ograniczone: 2 na adres internetowy dziennie, w odstępie co najmniej godziny, plus dzienny limit dla całej strony. Samodzielne zakładanie kont na Blurt kosztuje tę samą opłatę z własnej kieszeni. A po darmowym pierwszym zleceniu każdego konta każde ogłoszenie kosztuje opłatę.\n\n**Sposoby oszukiwania są wykrywane.** {brand} stale szuka kont, które zachowują się jak jedna osoba: dwóch kont wymieniających się tylko ocenami 5 gwiazdek, konta kierującego większość swoich opinii lub transakcji do jednego handlowca albo grupy nowych kont, które wspólnie atakują kogoś. Takie opinie są wyszarzone i oznaczone „Nie liczy się do oceny”, a na profilu może pojawić się ostrzeżenie.\n\n**Nowicjusze są wyraźnie oznaczeni.** Dopóki konto nie ma 4 zakończonych transakcji, obok jego nazwy widać kiełek 🌱. To nie sygnał ostrzegawczy, tylko przypomnienie, żeby zacząć od małych kwot.\n\n**Każdy może sprawdzić rachunki.** Każda strona {brand} publikuje paragon reputacji każdego handlowca: każdą opinię o nim, czy została policzona, a jeśli nie — dlaczego. Inne aplikacje i rynki mogą za darmo czytać te same dane przez publiczne API. Zobacz „Czy mogę zbudować eksplorator bloków lub agregator na danych Morphit?”.\n\n**Uczciwie mówiąc.** Żaden otwarty system nie uczyni oszustwa niemożliwym bez żądania dowodu tożsamości, a {brand} nigdy tego nie zrobi. Może za to sprawić, że oszukiwanie będzie powolne, drogie i łatwe do wykrycia, tak żeby bycie prawdziwym, uczciwym handlowcem zawsze było łatwiejszą drogą. Z kimś nowym: sprawdź 🌱, przeczytaj opinie i zacznij od małych kwot.\n\nSzczegóły: zobacz „Jak {brand} blokuje fałszywe opinie?”."
 			},
 			"no_js": {
 				"q": "Czy mogę używać {brand|Morphita} bez JavaScriptu?",
@@ -1453,7 +1479,7 @@
 			},
 			"how_operators_earn": {
 				"q": "Jak zarabiają operatorzy?",
-				"a": "Większość zleceń płaci niewielką opłatę za ogłoszenie: około 0,125 $ w BLURT (celowo za pół ceny) albo około 0,25 $ w BTC lub XMR. Zlecenia opublikowane przez twoją stronę niosą twój tag operatora.\n\n**Opłaty w BLURT: 90% dla ciebie, 10% do skarbca Morphit.** Transakcja samego użytkownika płaci obie części naraz: 90% prosto na twoje konto opłat, 10% do skarbca, który finansuje projekt. Nikt nie przechowuje twojej części i nikt nie może jej zatrzymać.\n\n**Opłaty w BTC i XMR: 100% do skarbca Morphit.** Łańcuch Blurt nie potrafi ich podzielić, a dzielenie ręczne oznaczałoby, że ktoś przechowuje twoje pieniądze.\n\n**Także twoje:** 90% ofert za wyróżnione miejsca na twojej stronie (sam ustalasz cenę za godzinę; domyślnie 50 BLURT/godz.) oraz opłat, które obcy płacą za wysłanie pierwszej wiadomości (od 5 BLURT).\n\n**Za co płacisz:** około 104 BLURT za każde nowe konto utworzone przez twój relay (opłata łańcucha 100 BLURT plus 4 BLURT środków startowych); 10 BLURT plus 10 BLURT zamienionych na Blurt Power, gdy użytkownik zakończy pierwszą transakcję na ogłoszeniu, za które zapłacił na twojej stronie; oraz doładowania po 1 BLURT dla aktywnych użytkowników, którym kończą się środki. Nagrody w Blurt Power (powitalny stake 1 BP, nagrody lojalnościowe do 1 260 BP na użytkownika) są pożyczane, więc te BLURT pozostają twoje. Do tego twój serwer.\n\nPrzy cenie BLURT 0,002 $ twoja część jednego ogłoszenia to około 56 BLURT, więc mniej więcej dwa płatne ogłoszenia pokrywają jedno nowe konto."
+				"a": "Większość zleceń płaci niewielką opłatę za ogłoszenie: około 0,125 $ w BLURT (celowo za pół ceny) albo około 0,25 $ w BTC lub XMR. Zlecenia opublikowane przez twoją stronę niosą twój tag operatora.\n\n**Opłaty w BLURT: 90% dla ciebie, 10% do skarbca Morphit.** Transakcja samego użytkownika płaci obie części naraz: 90% prosto na twoje konto opłat, 10% do skarbca, który finansuje projekt. Nikt nie przechowuje twojej części i nikt nie może jej zatrzymać.\n\n**Opłaty w BTC i XMR: 100% do skarbca Morphit.** Łańcuch Blurt nie potrafi ich podzielić, a dzielenie ręczne oznaczałoby, że ktoś przechowuje twoje pieniądze.\n\n**Także twoje:** 90% ofert za wyróżnione miejsca na twojej stronie (sam ustalasz cenę za godzinę; domyślnie 50 BLURT/godz.) oraz opłat, które obcy płacą za wysłanie pierwszej wiadomości (od 5 BLURT).\n\n**Za co płacisz:** około 104 BLURT za każde nowe konto utworzone przez twój relay (opłata łańcucha 100 BLURT plus 4 BLURT środków startowych); 10 BLURT plus 10 BLURT zamienionych na Blurt Power, gdy użytkownik zakończy pierwszą transakcję na ogłoszeniu, za które zapłacił na twojej stronie; oraz doładowania po 2 BLURT dla aktywnych użytkowników, którym kończą się środki. Nagrody w Blurt Power (powitalny stake 1 BP, nagrody lojalnościowe do 1 260 BP na użytkownika) są pożyczane, więc te BLURT pozostają twoje. Do tego twój serwer.\n\nPrzy cenie BLURT 0,002 $ twoja część jednego ogłoszenia to około 56 BLURT, więc mniej więcej dwa płatne ogłoszenia pokrywają jedno nowe konto."
 			},
 			"how_to_find_good_operator": {
 				"q": "Jak znaleźć dobrego operatora?",
@@ -1601,7 +1627,7 @@
 			},
 			"what_is_reputation": {
 				"q": "Jak działa system reputacji {brand}?",
-				"a": "Po transakcji każda strona może ocenić drugą w skali od 1 do 5 gwiazdek i dodać krótki komentarz — raz na zlecenie. Opinie są zapisywane w blockchainie Blurt, więc są publiczne i trwałe. Nikt, nawet ta strona, nie może ich edytować ani usunąć.\n\nProfil każdego handlowca pokazuje jego opinie, rozkład gwiazdek i **wynik reputacji od 0 do 5** (na przykład 4,06). Ten sam wynik widnieje na jego zleceniach, obok liczby zakończonych transakcji.\n\nJak działa wynik, prostymi słowami:\n\n• Nowsze opinie liczą się bardziej. Opinia traci połowę swojej wagi co rok.\n• Handlowiec z zaledwie kilkoma opiniami pozostaje blisko neutralnego 3,0, więc jedna entuzjastyczna opinia nie zrobi z nieznajomego weterana.\n• Długa, świeża i dobra historia daje mały bonus. Sama duża liczba transakcji nigdy nie uratuje złych ocen.\n• Liczą się tylko opinie od prawdziwego kontrahenta. Wzorce wyglądające na fałszywe są pomijane.\n\n**Twoja reputacja jest wszystkim.** {brand} nie ma escrow ani arbitra. To twoja historia sprawia, że obcy może ci zaufać, więc traktuj każdą transakcję tak, jakby miała znaczenie — bo ma."
+				"a": "Po transakcji każda strona może ocenić drugą w skali od 1 do 5 gwiazdek i dodać krótki komentarz — raz na zlecenie. Opinie są zapisywane w blockchainie Blurt, więc są publiczne i trwałe. Nikt, nawet ta strona, nie może ich edytować ani usunąć.\n\nProfil każdego handlowca pokazuje jego opinie, rozkład gwiazdek i **wynik reputacji od 0 do 5** (na przykład 4,06). Ten sam wynik widnieje na jego zleceniach, obok liczby zakończonych transakcji.\n\nJak działa wynik, prostymi słowami:\n\n• Nowsze opinie liczą się bardziej. Opinia traci połowę swojej wagi co rok.\n• Handlowiec z zaledwie kilkoma opiniami pozostaje blisko neutralnego 3,0, więc jedna entuzjastyczna opinia nie zrobi z nieznajomego weterana.\n• Długa, świeża i dobra historia daje mały bonus. Sama duża liczba transakcji nigdy nie uratuje złych ocen.\n• Liczą się tylko opinie od prawdziwego kontrahenta. Wzorce wyglądające na fałszywe są pomijane.\n• Opinia liczy się w pełni tylko wtedy, gdy oceniający handluje też z innymi ludźmi. Zamknięta grupa kont, które handlują tylko między sobą, prawie nic nie zyskuje na swoich opiniach.\n• Opinia od zupełnie nowego konta liczy się w połowie, dopóki konto nie skończy miesiąca.\n• Wynik może wzrosnąć najwyżej o 1 punkt w ciągu 30 dni, więc nikt nie trafia na szczyt z dnia na dzień.\n\n**Twoja reputacja jest wszystkim.** {brand} nie ma escrow ani arbitra. To twoja historia sprawia, że obcy może ci zaufać, więc traktuj każdą transakcję tak, jakby miała znaczenie — bo ma."
 			},
 			"how_to_build_high_reputation": {
 				"q": "Jak zbudować wysoką reputację na {brand}?",
@@ -1653,7 +1679,7 @@
 			},
 			"how_morphit_protects_me": {
 				"q": "Jak {brand} chroni mnie przed oszustami i blokuje im dostęp do moich kluczy prywatnych lub danych osobowych?",
-				"a": "Głównie tym, że nie ma tu wiele do ukradzenia, plus kilka siatek bezpieczeństwa.\n\n**Mało do ukradzenia.** {brand} nigdy nie przechowuje twoich monet, a twoje klucze prywatne powstają na twoim urządzeniu i nigdy nie są wysyłane na stronę. Nikt nie prosi o e-mail, numer telefonu ani dowód tożsamości, a adresy IP są trzymane tylko w pamięci, żeby ograniczać nadużycia. Zhakowany serwer nie ma żadnego z twoich kluczy ani żadnych tożsamości — choć mógłby podsunąć zmieniony kod strony, więc korzystaj ze stron, którym ufasz.\n\n**Strażnik kluczy.** Wklej w czat, zlecenie lub opinię coś, co wygląda na klucz prywatny albo frazę seed, a dostaniesz czerwone ostrzeżenie; jeśli mimo to wyślesz, wyjdą tylko pierwsze 6 i ostatnie 4 znaki. Zobacz „Dlaczego {brand} ostrzegł mnie o kluczu prywatnym w mojej wiadomości?”.\n\n**Bramki antyspamowe.** Obcy, który nie odpowiada na jedno z twoich zleceń, musi zapłacić małą opłatę w BLURT, żeby napisać do ciebie pierwszy, chyba że to ty napisałeś do niego pierwszy. Zablokowane konta nie mogą się z tobą skontaktować. Zobacz „Jak {brand} blokuje spam i niechciane wiadomości od obcych?”.\n\n**Trudne do podrobienia opinie.** Opinia liczy się tylko wtedy, gdy oceniający naprawdę z tobą rozmawiał i wskazuje zlecenie, za które jedno z was zapłaciło opłatę za ogłoszenie — i w pełni liczy się tylko jego najnowsza opinia o tobie (wcześniejsza liczy się w połowie i tylko za transakcję, którą oboje oceniliście i oznaczono jako zakończoną). Zobacz „Jak {brand} blokuje fałszywe opinie?”.\n\n**Zabezpieczona strona.** To, co wysyłasz, jest sprawdzane, a strony uruchamiają tylko własny kod serwisu. Zobacz „Czy {brand} jest podatny na włamania, kradzież danych lub blokady?”.\n\nŻadne oprogramowanie nie powstrzyma oszusta przed namówieniem cię na złą transakcję — zobacz „Na jakie oszustwa uważać na {brand}?”."
+				"a": "Głównie tym, że nie trzyma niczego, co warto ukraść, i tym, że oszukiwanie jest powolne, drogie i łatwe do wykrycia.\n\n**Twoje monety zostają u ciebie.** {brand} nigdy nie przechowuje twoich monet. Płacicie sobie nawzajem bezpośrednio, więc nie ma żadnej kupki pieniędzy, którą złodziej mógłby zgarnąć.\n\n**Twoje klucze zostają u ciebie.** Twoje klucze prywatne powstają na twoim własnym urządzeniu i nigdy nie są wysyłane na stronę. Wklej w czat, zlecenie lub opinię coś, co wygląda na klucz prywatny albo twoje 12 słów, a najpierw dostaniesz czerwone ostrzeżenie. Jeśli mimo to wyślesz, wyjdą tylko pierwsze 6 i ostatnie 4 znaki. Zobacz „Dlaczego {brand} ostrzegł mnie o kluczu prywatnym w mojej wiadomości?”.\n\n**Nic o tobie do ukradzenia.** {brand} nigdy nie prosi o e-mail, numer telefonu ani dowód tożsamości. Zhakowany serwer nie ma żadnego z twoich kluczy ani żadnych tożsamości. (Mógłby jednak pokazać ci zmienione strony, więc korzystaj ze stron, którym ufasz.)\n\n**Obcy nie mogą cię zasypać wiadomościami.** Ktoś, kto nie odpowiada na jedno z twoich zleceń, musi zapłacić małą opłatę, żeby napisać do ciebie pierwszy, chyba że to ty napisałeś do niego pierwszy. Nikt, kogo zablokujesz, nie może się z tobą skontaktować. Zobacz „Jak {brand} blokuje spam i niechciane wiadomości od obcych?”.\n\n**Opinie trudno podrobić.** Opinia liczy się tylko wtedy, gdy oceniający naprawdę z tobą rozmawiał i wskazuje zlecenie, za które jedno z was zapłaciło opłatę za ogłoszenie. Typowe sposoby oszukiwania są wykrywane, a takie opinie przestają się liczyć. Zobacz „Jak {brand} blokuje fałszywe opinie?” i „Czy ktoś może użyć fałszywych kont, żeby dać sobie dobrą reputację?”.\n\n**Zabezpieczona strona.** To, co wysyłasz, jest sprawdzane, a strony uruchamiają tylko własny kod serwisu. Zobacz „Czy {brand} jest podatny na włamania, kradzież danych lub blokady?”.\n\n**Co możesz zrobić tylko ty.** Żadna strona nie powstrzyma kogoś przed namówieniem cię na złą transakcję. Czytaj opinie handlowca, z kimś nowym zaczynaj od małych kwot, prowadź rozmowę na czacie {brand} i nigdy nikomu nie podawaj swoich 12 słów ani kluczy. Zobacz „Na jakie oszustwa uważać na {brand}?”."
 			},
 			"chat_anti_spam": {
 				"q": "Jak {brand} blokuje spam i niechciane wiadomości od obcych?",
@@ -1938,7 +1964,9 @@
 			"comment_placeholder": "Cokolwiek o przebiegu transakcji.",
 			"submit": "Wyślij opinię",
 			"submitting": "Wysyłanie…",
-			"subject_locked_label": "Oceniasz"
+			"subject_locked_label": "Oceniasz",
+			"heading_rate": "Oceń @{peer}",
+			"heading_complete_rate": "Zakończ i oceń @{peer}"
 		},
 		"error": {
 			"subject_invalid": "To nie wygląda na prawidłową nazwę konta.",
@@ -1958,7 +1986,7 @@
 		"heading": "{count, plural, one {Masz jedną oczekującą opinię do zostawienia} few {Masz # oczekujące opinie do zostawienia} many {Masz # oczekujących opinii do zostawienia} other {Masz # oczekujących opinii do zostawienia}}",
 		"subheading": "Twoi kontrahenci już zostawili opinie o tych transakcjach. Odwzajemnianie buduje twoją reputację i ich.",
 		"row_intro": "",
-		"row_after_name": "wystawił ci opinię {hours} godzin temu",
+		"row_after_name": "{hours, plural, =0 {wystawił ci opinię niecałą godzinę temu} one {wystawił ci opinię # godzinę temu} few {wystawił ci opinię # godziny temu} many {wystawił ci opinię # godzin temu} other {wystawił ci opinię # godziny temu}}",
 		"row_order_label": "Zlecenie",
 		"cta_inline": "Wystaw opinię",
 		"cta_navigate": "Przejdź do zlecenia",
@@ -4057,7 +4085,7 @@
 			"pay_account": "Start: 104 BLURT za każde **nowe** konto utworzone przez twoją stronę (opłata łańcucha plus 4 BLURT na start).",
 			"pay_bonus": "10 BLURT + 10 Blurt Power (BP) po pierwszej zakończonej (opłaconej) transakcji twojego użytkownika.",
 			"pay_lent": "Pożyczone nagrody w BP: powitalna stawka 1 BP i nagrody z programu lojalnościowego do 1260 BP na użytkownika. Możesz je wycofać.",
-			"pay_top_up": "Doładowania po 1 BLURT dla twoich aktywnych użytkowników, którym kończą się środki (każdemu najwyżej raz na 3 dni).",
+			"pay_top_up": "Doładowania po 2 BLURT dla twoich aktywnych użytkowników, którym kończą się środki (każdemu najwyżej raz na 3 dni).",
 			"fund": "Zanim wystartujesz, wpłać na konto relay BLURT na nowe konta i BP na nagrody. Osoby zajmujące nazwy na zapas są automatycznie zniechęcane i ograniczane.",
 			"rule": "Praktyczna zasada: przy cenie BLURT $0.002 opłata za ogłoszenie to około 63 BLURT, a twoja część około 56 BLURT, więc 2 płatne ogłoszenia z nawiązką pokrywają jedno **nowe** konto."
 		}
@@ -5226,7 +5254,7 @@
 	},
 	"rewards": {
 		"heading": "Co dostajesz na {brand}",
-		"intro": "Każdą nagrodę wypłaca w łańcuchu Blurt relay tej strony, zwykle mniej więcej minutę po tym, jak łańcuch zapisze to, za co ją dostajesz (doładowania są sprawdzane co kilka godzin).",
+		"intro": "Każdą nagrodę wypłaca w łańcuchu Blurt relay tej strony, zwykle mniej więcej minutę po tym, jak łańcuch zapisze to, za co ją dostajesz (doładowania są sprawdzane co godzinę).",
 		"free_account_title": "Darmowe konto",
 		"free_account_body": "Płacimy opłatę łańcucha za konto (około 100 BLURT) i wpłacamy 4 BLURT do twojego portfela na start: wystarczy, by skonfigurować cały profil, opublikować pierwsze zlecenie i wysłać pierwsze wiadomości.",
 		"free_buy_title": "Pierwszy zakup za darmo",
@@ -5238,7 +5266,7 @@
 		"loyalty_title": "Nagrody lojalnościowe, do 1 260 BP",
 		"loyalty_body": "Gdy twoje opłaty za ogłoszenia w BLURT osiągną łącznie 100, 500, 2 000 i 10 000 BLURT, dostajesz w pożyczce dodatkowo 10, 50, 200 i 1 000 Blurt Power. Nagrody poniżej minimum łańcucha (około 33 BP) dostajesz w pożyczce, gdy twoja suma je osiągnie, zwykle przy progu 500 BLURT (61 BP).",
 		"top_up_title": "Doładowania, gdy kończą się środki",
-		"top_up_body": "Jeśli opublikowałeś tu zlecenie w ostatnim tygodniu, a twoje saldo spadnie poniżej 0.5 BLURT, otrzymujesz 1 BLURT (najwyżej raz na 3 dni).",
+		"top_up_body": "Jeśli opublikowałeś tu zlecenie w ostatnim tygodniu albo zarejestrowałeś się na tej stronie i wysłałeś wiadomość na czacie w ostatnim tygodniu, a twoje saldo spadnie poniżej 1.5 BLURT, otrzymujesz 2 BLURT (najwyżej raz na 3 dni).",
 		"lent_note": "Pożyczony Blurt Power zwiększa twoją wagę głosu w Blurt i pozostaje własnością relaya.",
 		"learn_more": "Jak działają nagrody"
 	},
@@ -5295,5 +5323,8 @@
 		"sort_reverse": "Odwróć kolejność",
 		"table_caption": "Witnessi Blurt",
 		"missed_short": "{count, plural, one {# pominięty} few {# pominięte} many {# pominiętych} other {# pominiętego}}"
+	},
+	"reputation": {
+		"partners_line": "{n, plural, one {Handlował z # osobą} few {Handlował z # różnymi osobami} many {Handlował z # różnymi osobami} other {Handlował z # różnymi osobami}}"
 	}
 }

@@ -117,7 +117,11 @@ const MIGRATIONS_TS = join(REPO_ROOT, 'apps', 'indexer', 'src', 'db', 'migration
 // v1.24.6: 74 → 75. v75 = relay_pending_transfers.claim_token +
 // claim_lease_until (a payment-queue claim's own token and lease), in BOTH
 // schema.sql (banner at the end) and MIGRATIONS[] — checked.
-const SCHEMA_HEAD_VERSION = 75;
+// v1.24.10: 75 → 76. v76 = feedback.outside_partners / ring_factor /
+// maturity_factor / trust_computed_at + trader_partners (ADR-0055 M1 + M2,
+// display only), in BOTH schema.sql (banner at the end) and MIGRATIONS[] —
+// checked.
+const SCHEMA_HEAD_VERSION = 76;
 /** Highest version covered by MIGRATIONS[] (max of `version` or any
  *  `subsumesVersions[]` entry).  Bump only when a new MIGRATIONS
  *  entry lands.  bumped 27 → 35 when
@@ -141,7 +145,8 @@ const SCHEMA_HEAD_VERSION = 75;
 // v1.23.5: 72 → 73, in lockstep with SCHEMA_HEAD_VERSION above.
 // v1.24.1: 73 → 74, in lockstep with SCHEMA_HEAD_VERSION above.
 // v1.24.6: 74 → 75, in lockstep with SCHEMA_HEAD_VERSION above.
-const MIGRATIONS_COVERAGE_HIGH = 75;
+// v1.24.10: 75 → 76, in lockstep with SCHEMA_HEAD_VERSION above.
+const MIGRATIONS_COVERAGE_HIGH = 76;
 
 interface ScenarioResult {
 	readonly name: string;

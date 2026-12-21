@@ -865,6 +865,15 @@ export interface ReputationReceiptResponse {
 		 *  matching every order-card surface. Optional/absent from older
 		 *  indexers; treat absent as 0. */
 		readonly trade_count?: number;
+		/** v1.24.10 (ADR-0055 M1): trading partners, and how many of them are
+		 *  independent (they also trade outside this account's circle) — the
+		 *  "Traded with N different people" line. Absent from older indexers. */
+		readonly partners?: number;
+		readonly independent_partners?: number;
+		/** v1.24.10 (ADR-0055 M2): the score 30 days ago, and whether the rise
+		 *  cap held today's down. */
+		readonly reputation_previous_score?: number | null;
+		readonly reputation_rise_capped?: boolean;
 		readonly weight_sum: number;
 		readonly weighted_rating: number | null;
 		// Composite reputation score + factor breakdown — the
@@ -1737,14 +1746,14 @@ export const CHAT_LINK_URLS_ARE_THE_NATIVE_COINS: SameTickerSet<
 
 /** Status of a federation peer at last probe. */
 export type InstanceProbeStatus =
-	| 'good'         // healthy, recent activity (or new-grace)
-	| 'quiet'        // healthy but no orderbook activity in 7d
-	| 'syncing'      // reachable + health 'ok' but chain-lag over threshold (catching up)
-	| 'stale'        // /v1/health degraded or malformed (a real problem)
+	| 'good' // healthy, recent activity (or new-grace)
+	| 'quiet' // healthy but no orderbook activity in 7d
+	| 'syncing' // reachable + health 'ok' but chain-lag over threshold (catching up)
+	| 'stale' // /v1/health degraded or malformed (a real problem)
 	| 'clearnet_blocked' // clearnet unreachable but the operator is alive on-chain — censored, not down
-	| 'unreachable'  // HTTP fetch failed
-	| 'mismatch'     // origin reachable but relay_account mismatched
-	| 'never';       // queued but probe scheduler hasn't run yet
+	| 'unreachable' // HTTP fetch failed
+	| 'mismatch' // origin reachable but relay_account mismatched
+	| 'never'; // queued but probe scheduler hasn't run yet
 
 /** One entry in /v1/instances response. */
 export interface InstanceDirectoryEntry {

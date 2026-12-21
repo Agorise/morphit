@@ -46,10 +46,17 @@ const read = (p: string) => strip(readFileSync(p, 'utf8'));
 	/let feedbackDismissed\s*=\s*\$state\(false\)/.test(v)
 		? ok('ConversationView has feedbackDismissed state')
 		: bad('ConversationView has feedbackDismissed state');
-	/onCancel=\{\(\)\s*=>\s*\(feedbackDismissed\s*=\s*true\)\}/.test(v)
+	// v1.24.10: the handler also closes the menu's "Trade complete" card.
+	/onCancel=\{\(\)\s*=>\s*(?:\(feedbackDismissed\s*=\s*true\)|\{\s*feedbackDismissed\s*=\s*true;\s*manualRateOpen\s*=\s*false;?\s*\})\}/.test(
+		v
+	)
 		? ok('passes onCancel that dismisses the card')
 		: bad('passes onCancel that dismisses the card');
-	/canLeaveFeedback\s*&&\s*!feedbackDismissed/.test(v)
+	// v1.24.10: a dismissed card stays hidden unless the menu's "Trade
+	// complete" reopens it.
+	/canLeaveFeedback\s*&&\s*!(?:feedbackDismissed|\(feedbackDismissed\s*&&\s*!manualRateOpen\))/.test(
+		v
+	)
 		? ok('card gated on !feedbackDismissed')
 		: bad('card gated on !feedbackDismissed');
 }

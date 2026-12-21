@@ -93,8 +93,20 @@
 		getChatAdmission,
 		getOrder,
 		getReputationReceipt,
-		getFeedbackGiven
+		getFeedbackGiven,
+		getFeedback,
+		getAccountTopup,
+		type AccountTopupResponse
 	} from '$lib/indexer/client';
+	import { watchLiquidBlurt } from '$lib/balance/liquidBlurt';
+	import { chainFee, initChainFee } from '$lib/stores/chainFee';
+	import {
+		chainReadAckAffordable,
+		lowBlurtLine,
+		shortMessageCost,
+		LOW_BLURT_WARN_AT
+	} from '$lib/balance/lowBlurt';
+	import { peerRatingOf, starGlyphs, tradeDoneView, type Stars } from '$lib/trades/tradeDone';
 	import {
 		sentReviewFor,
 		sentReviewsTick,
@@ -337,6 +349,8 @@
 		/** RATINGS that back the star average — a different number on purpose. */
 		ratings: number;
 		isNewTrader: boolean;
+		/** v1.24.10 (ADR-0055 M1): independent trading partners. */
+		partners: number;
 	} | null>(null);
 
 	/** the local user's OWN canonical posting key, for the
@@ -428,7 +442,10 @@
 	});
 	let reviewVerdict = $state<SentReviewVerdict>({ kind: 'checking' });
 	$effect(() => {
-		if (orderPermlink === undefined || !me || !tradeSettled || !feedbackChecked) return;
+		if (orderPermlink === undefined || !me || !feedbackChecked) return;
+		// v1.24.10: also when the peer finished or the card was opened by hand
+		// (before, only after a receipt this device remembered).
+		if (!tradeSettled && !manualRateOpen && peerRatingOfMe === null) return;
 		if (myFeedbackForPeer !== null) return;
 		const ref = reviewRefOf(me, peer, orderPermlink, mySentReview);
 		return watchSentReview(ref).subscribe((v) => (reviewVerdict = v));
@@ -454,18 +471,169 @@
 		const sent = reviewVerdict.sent ?? mySentReview;
 		return sent ? { rating: sent.rating, comment: sent.comment } : null;
 	});
+	// ─── v1.24.10: finishing a trade from either side ───────────────
+	//  See lib/trades/tradeDone.ts. The peer's review of us for this order
+	//  and the order's status are read again while the chat is open (on
+	//  open, when the peer writes, when the tab comes back, and every minute
+	//  while it is visible), so "@peer marked this trade complete and rated
+	//  you" shows up without a reload.
+	let peerRatingOfMe = $state<Stars | null>(null);
+	/** Opened from the menu ("Trade complete"), "Rate @peer" or "Yes". */
+	let manualRateOpen = $state(false);
+	/** "Not yet" was answered on the owner prompt (this visit). */
+	let notYetSaid = $state(false);
+	let composerPrefill = $state<{ text: string; nonce: number } | null>(null);
+	const TRADE_DONE_REFRESH_MS = 60_000;
+	let tradeDoneReading = false;
+	async function refreshTradeDone(): Promise<void> {
+		if (orderPermlink === undefined || !me || !peer || tradeDoneReading || viewDestroyed) return;
+		if (typeof document !== 'undefined' && document.hidden) return;
+		tradeDoneReading = true;
+		try {
+			const permlink = orderPermlink;
+			const [fb, order] = await Promise.all([
+				Promise.resolve()
+					.then(() => getFeedback(me, { limit: 100 }))
+					.catch(() => null),
+				// Only once the first read (loadOrderContext, with its own back-off)
+				// has found the order: this re-read just picks up a completion.
+				orderRecord === null
+					? Promise.resolve(null)
+					: Promise.resolve()
+							.then(() => readOrderOf(permlink))
+							.catch(() => null)
+			]);
+			if (viewDestroyed) return;
+			if (fb && fb.ok) {
+				peerRatingOfMe = peerRatingOf(fb.data.items, peer, me, permlink);
+			}
+			if (order) {
+				orderRecord = order.item;
+				orderOwner = order.owner;
+			}
+		} catch {
+			/* best-effort: the menu's "Trade complete" works without it */
+		} finally {
+			tradeDoneReading = false;
+		}
+	}
+	const peerMessageCount = $derived(messages.filter((m) => m.sender !== me).length);
+	$effect(() => {
+		void peerMessageCount;
+		untrack(() => void refreshTradeDone());
+	});
+	onMount(() => {
+		const t = setInterval(() => void refreshTradeDone(), TRADE_DONE_REFRESH_MS);
+		const onVis = (): void => {
+			if (!document.hidden) void refreshTradeDone();
+		};
+		document.addEventListener('visibilitychange', onVis);
+		return () => {
+			clearInterval(t);
+			document.removeEventListener('visibilitychange', onVis);
+		};
+	});
+	const myTrade = $derived(tradeStateWith($tradeStates, orderOwner, orderPermlink, peer));
+	/** We rated the peer for this order (seen by the instance, just sent, or
+	 *  kept by this device). */
+	const iRatedPeer = $derived(
+		myFeedbackForPeer !== null || justSubmittedFeedback || mySentReview !== null
+	);
+	const tradeDone = $derived(
+		tradeDoneView({
+			hasOrder: orderPermlink !== undefined,
+			orderIsMine,
+			orderStatus: orderRecord?.status ?? null,
+			completedCounterparty: orderRecord?.completed_counterparty ?? null,
+			me,
+			peer,
+			peerRating: peerRatingOfMe,
+			iRated: iRatedPeer,
+			receiptFromPeer: myTrade?.receiptFromPeer === true,
+			receiptFromMe: myTrade?.receiptFromMe === true
+		})
+	);
+	/** The line / prompt above the composer (not while the card is open). */
+	const showTradeDoneLine = $derived(
+		!manualRateOpen &&
+			feedbackChecked &&
+			$isUnlocked &&
+			!$isPairedReadOnly &&
+			(tradeDone.kind === 'peer_finished' || (tradeDone.kind === 'owner_confirm' && !notYetSaid))
+	);
+	function openRateCard(): void {
+		closeOverflowMenu();
+		if (iRatedPeer && reviewVerdict.kind !== 'resend') {
+			showToast($_('chat.trade_done.already_rated', { values: { peer } }) as string, 'info');
+			return;
+		}
+		feedbackDismissed = false;
+		manualRateOpen = true;
+		void tick().then(() => scrollToBottom(true));
+	}
+	let prefillNonce = 0;
+	function answerNotYet(): void {
+		notYetSaid = true;
+		composerPrefill = {
+			text: $_('chat.trade_done.not_yet_prefill') as string,
+			nonce: ++prefillNonce
+		};
+	}
+	// ─── v1.24.10: running low on BLURT ──────────────────────────────
+	//  Every message is paid in BLURT (about 0.2 for a short one). Say, calmly
+	//  and before it runs out, about how many are left — and whether this
+	//  site's free top-up is on its way (lib/balance/lowBlurt.ts).
+	const myLiquid = watchLiquidBlurt(
+		untrack(() => me),
+		{ intervalMs: 20_000 }
+	);
+	const liquidNow = $derived($myLiquid.kind === 'ok' ? $myLiquid.liquidBlurt : null);
+	let topUp = $state<AccountTopupResponse | null>(null);
+	let topUpReadAt = 0;
+	const TOPUP_REREAD_MS = 5 * 60_000;
+	$effect(() => {
+		const low = liquidNow !== null && liquidNow <= LOW_BLURT_WARN_AT;
+		if (!low || !me) return;
+		untrack(() => {
+			if (Date.now() - topUpReadAt < TOPUP_REREAD_MS) return;
+			topUpReadAt = Date.now();
+			void Promise.resolve()
+				.then(() => getAccountTopup(me))
+				.then((r) => {
+					if (r && r.ok) topUp = r.data;
+				})
+				.catch(() => undefined);
+		});
+	});
+	onMount(() => {
+		void initChainFee();
+	});
+	const lowBlurt = $derived(
+		lowBlurtLine({
+			liquidBlurt: liquidNow,
+			messageCost: shortMessageCost({
+				flatFeeBlurt: $chainFee.operationFlatFeeBlurt,
+				kbFeeBlurt: $chainFee.bandwidthKbytesFeeBlurt
+			}),
+			topUp
+		})
+	);
+
 	const canLeaveFeedback = $derived(
 		orderPermlink !== undefined &&
-			tradeSettled &&
 			feedbackChecked &&
 			myFeedbackForPeer === null &&
 			!justSubmittedFeedback &&
-			reviewWanted &&
+			(reviewWanted || manualRateOpen) &&
 			$isUnlocked &&
-			!$isPairedReadOnly
+			!$isPairedReadOnly &&
+			(manualRateOpen ||
+				reviewVerdict.kind === 'resend' ||
+				(tradeDone.kind === 'auto_card' && !feedbackDismissed))
 	);
 	function onChatFeedbackSuccess(): void {
 		justSubmittedFeedback = true;
+		manualRateOpen = false;
 		// t155: "that 'Feedback left:' card (or row, whatever it is) does
 		// not look good. after a feedback is left, then just show a nice toast or
 		// snackbar for a few seconds that says 'Feedback sent'."
@@ -1421,7 +1589,8 @@
 				score: r.data.summary.reputation_score ?? null,
 				trades,
 				ratings,
-				isNewTrader: trades < 4
+				isNewTrader: trades < 4,
+				partners: r.data.summary.independent_partners ?? 0
 			};
 		} catch {
 			peerReputation = null;
@@ -1709,6 +1878,10 @@
 			chainAckTimer = null;
 		}
 		if (seenAtMs === null || (chainAckedAtMs !== null && seenAtMs <= chainAckedAtMs)) return;
+		// v1.24.10: a read receipt on the chain is optional and costs BLURT;
+		// below 1 BLURT what is left is kept for messages (the read state on
+		// this device is still kept).
+		if (!chainReadAckAffordable(untrack(() => liquidNow))) return;
 		const live = get(liveIdentity);
 		if (live === null || get(isPairedReadOnly)) return;
 		const previous = chainAckedAtMs;
@@ -2806,6 +2979,16 @@
 								</span>
 							{/if}
 						</div>
+						{#if peerReputation && peerReputation.partners > 0}
+							<!-- v1.24.10 (ADR-0055 M1): one plain trust line — how many
+							     different, independent people this trader has traded with. -->
+							<div
+								class="mt-0.5 text-xs text-ink-500 dark:text-ink-400"
+								data-testid="chat-peer-partners"
+							>
+								{$_('reputation.partners_line', { values: { n: peerReputation.partners } })}
+							</div>
+						{/if}
 					</div>
 
 					<!-- Kebab: last item of the identity row, so its top is level with
@@ -2926,6 +3109,22 @@
 										>
 											{$_('chat.menu.verify_peer')}
 										</button>
+
+										<!-- v1.24.10: "Trade complete" — always here in a chat about an
+								     order, on both sides, whatever this device remembers. Opens the
+								     rating card: "Complete & rate" for the order's owner, "Rate"
+								     for the other side. -->
+										{#if orderPermlink}
+											<button
+												type="button"
+												role="menuitem"
+												class="block w-full px-4 py-2 text-left text-sm font-semibold hover:bg-ink-100 dark:hover:bg-ink-800"
+												data-testid="chat-menu-trade-complete"
+												onclick={openRateCard}
+											>
+												✓ {$_('chat.menu.trade_complete')}
+											</button>
+										{/if}
 
 										<!-- Block/Unblock moved here from a standalone header
 								     button. Reuses the confirm modal's named block/unblock label
@@ -3146,8 +3345,82 @@
 	<!-- v1.5.0 — bidirectional feedback: once a trade has settled (a Payment
 	     Receipt landed), either party can review the other right from the
 	     chat. Sits directly below the last message, above the composer. -->
+	{#if orderPermlink && showTradeDoneLine}
+		<!-- v1.24.10: the other side finished first. -->
+		<section
+			class="mx-2 mb-2 flex flex-col gap-2 rounded-xl border border-morphit-emerald bg-white p-3 dark:bg-ink-900"
+			aria-label={$_('chat.trade_done.title') as string}
+			data-testid="chat-trade-done"
+		>
+			{#if tradeDone.kind === 'peer_finished'}
+				<p class="flex items-center gap-1.5 text-sm font-bold text-morphit-emerald">
+					<span aria-hidden="true">✓</span>{$_('chat.trade_done.title')}
+				</p>
+				<p class="text-sm text-ink-800 dark:text-ink-100">
+					{#if tradeDone.completed && tradeDone.rating !== null}
+						{$_('chat.trade_done.peer_completed_and_rated', { values: { peer } })}
+					{:else if tradeDone.completed}
+						{$_('chat.trade_done.peer_completed', { values: { peer } })}
+					{:else}
+						{$_('chat.trade_done.peer_rated', { values: { peer } })}
+					{/if}
+					{#if tradeDone.rating !== null}
+						<span
+							role="img"
+							class="tracking-wider text-morphit-emerald"
+							aria-label={$_('chat.trade_done.stars_aria', {
+								values: { n: tradeDone.rating }
+							}) as string}>{starGlyphs(tradeDone.rating)}</span
+						>
+					{/if}
+				</p>
+				<p class="text-xs text-ink-600 dark:text-ink-300">
+					{$_('chat.trade_done.your_turn', { values: { peer } })}
+				</p>
+				<button
+					type="button"
+					class="min-h-11 rounded-lg bg-[var(--morphit-btn-face)] px-4 py-2 text-sm font-bold text-morphit-btn-text hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald"
+					data-testid="chat-trade-done-rate"
+					onclick={openRateCard}
+				>
+					{$_('chat.trade_done.rate_cta', { values: { peer } })}
+				</button>
+			{:else if tradeDone.kind === 'owner_confirm'}
+				<p class="text-sm text-ink-800 dark:text-ink-100">
+					{$_('chat.trade_done.owner_says_done', { values: { peer } })}
+					<span
+						role="img"
+						class="tracking-wider text-morphit-emerald"
+						aria-label={$_('chat.trade_done.stars_aria', {
+							values: { n: tradeDone.rating }
+						}) as string}>{starGlyphs(tradeDone.rating)}</span
+					>
+				</p>
+				<p class="text-xs text-ink-600 dark:text-ink-300">{$_('chat.trade_done.owner_agree')}</p>
+				<div class="flex gap-2">
+					<button
+						type="button"
+						class="min-h-11 flex-[1.4] rounded-lg bg-[var(--morphit-btn-face)] px-3 py-2 text-sm font-bold text-morphit-btn-text hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald"
+						data-testid="chat-trade-done-yes"
+						onclick={openRateCard}
+					>
+						{$_('chat.trade_done.yes_complete')}
+					</button>
+					<button
+						type="button"
+						class="min-h-11 flex-1 rounded-lg border border-ink-300 px-3 py-2 text-sm font-bold text-ink-800 hover:bg-ink-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:border-ink-600 dark:text-ink-100 dark:hover:bg-ink-800"
+						data-testid="chat-trade-done-not-yet"
+						onclick={answerNotYet}
+					>
+						{$_('chat.trade_done.not_yet')}
+					</button>
+				</div>
+			{/if}
+		</section>
+	{/if}
+
 	{#if orderPermlink}
-		{#if canLeaveFeedback && !feedbackDismissed}
+		{#if canLeaveFeedback && !(feedbackDismissed && !manualRateOpen)}
 			<!-- no green border/tint on the "Mark this trade
 			     complete" card; the LeaveFeedbackForm inside carries its own subtle
 			     card styling, so this is just spacing now. -->
@@ -3178,7 +3451,10 @@
 						!(orderRecord?.status === 'completed' && orderRecord.completed_counterparty != null)}
 					resend={reviewResend}
 					onSuccess={onChatFeedbackSuccess}
-					onCancel={() => (feedbackDismissed = true)}
+					onCancel={() => {
+						feedbackDismissed = true;
+						manualRateOpen = false;
+					}}
 				/>
 			</div>
 		{:else if reviewNotCounted}
@@ -3205,6 +3481,31 @@
 				{/if}
 			</p>
 		{/if}
+	{/if}
+
+	{#if lowBlurt.kind === 'low' && !locked}
+		<!-- v1.24.10: running low on BLURT — calm, before it runs out. -->
+		<p
+			class="mx-2 mb-2 flex items-start gap-2 rounded-lg border border-ink-200 bg-ink-50 px-3 py-2 text-xs text-ink-700 dark:border-ink-700 dark:bg-ink-800 dark:text-ink-200"
+			role="status"
+			data-testid="chat-low-blurt"
+		>
+			<span aria-hidden="true" class="text-morphit-emerald">ⓘ</span>
+			<span>
+				{#if lowBlurt.messagesLeft === 0}
+					{$_('chat.low_blurt.none_left')}
+				{:else}
+					{$_('chat.low_blurt.left', { values: { n: lowBlurt.messagesLeft } })}
+				{/if}
+				{#if lowBlurt.topUpBlurt !== null}
+					{$_('chat.low_blurt.topup_coming', { values: { amount: lowBlurt.topUpBlurt } })}
+				{:else}
+					<a class="underline" href={lp('/faq?q=where_to_buy_blurt')}
+						>{$_('chat.low_blurt.get_more')}</a
+					>
+				{/if}
+			</span>
+		</p>
 	{/if}
 
 	<!-- Pinned composer. Admission state (Finding H layer 2)
@@ -3493,6 +3794,7 @@
 				onSend={handleSend}
 				isLocked={locked}
 				persistDraft={!lockOnLeave}
+				prefill={composerPrefill}
 			/>
 		{/if}
 	{:else}

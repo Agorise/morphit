@@ -57,7 +57,8 @@ import {
 	profileJoin,
 	engagementJoin,
 	feedbackAggregateJoin,
-	tradeCountJoin
+	tradeCountJoin,
+	PREVIOUS_SELECT_COLUMNS_SQL
 } from '$api/reputationJoin';
 import {
 	buildWhereClauses,
@@ -187,6 +188,7 @@ const ROW_SELECT = `
 	       COALESCE(f.cw, 0)::float8 AS feedback_weight,
 	       CASE WHEN f.r IS NOT NULL THEN f.r::text ELSE NULL END AS weighted_rating,
 	       f.last_feedback_at,
+	       ${PREVIOUS_SELECT_COLUMNS_SQL},
 	       -- cp473 — REAL completed trades, matching /v1/orderbook.
 	       -- This stream's snapshot REPLACES the REST rows on the orderbook
 	       -- page (see the page's onSnapshot: "Snapshot is authoritative"), so
@@ -211,7 +213,11 @@ const ROW_SELECT = `
 /** Fetch the snapshot — the "first page" matching the filter, in the
  *  page's sort (it replaces the REST rows, so it must be the same page),
  *  limit=SNAPSHOT_LIMIT. */
-async function fetchSnapshot(db: Database, q: OrderbookStreamQuery, operatorAccount: string): Promise<OrderbookStreamRow[]> {
+async function fetchSnapshot(
+	db: Database,
+	q: OrderbookStreamQuery,
+	operatorAccount: string
+): Promise<OrderbookStreamRow[]> {
 	const { where, params } = buildWhereClauses(q, 0, operatorAccount);
 	const sql = `${ROW_SELECT}
 		 FROM orders o
@@ -330,8 +336,6 @@ export function orderbookStreamRoute(db: Database, poller: Poller, operatorAccou
 		// Per-connection state.
 		const tracked = new Set<string>(); // orderIds we've sent as upserts
 		const insertOrder: string[] = []; // FIFO for MAX_TRACKED_ORDERS bound
-
-
 
 		// F-5/F-6 audit fixes — concurrency control:
 		//

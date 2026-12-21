@@ -48,7 +48,7 @@ For the long version, every claim is enumerated and source-anchored in [`docs/MO
 | `apps/matrix-bot/` | Optional Matrix incident-pager bot for operators who want push-to-phone alerting |
 | `apps/mcp-server/` | Read-only MCP server exposing the orderbook to AI agents |
 | `packages/` | Shared TypeScript packages: `asset-registry`, `hidden-transport`, `indexer-client`, `net-defense`, `node-health`, `operator-config`, `relay-client`, `release-schema`, `rpc-pool` |
-| `docs/` | Guides and operator runbooks, ADRs (`docs/adr/0001-…` through `0054-…`), audit logs, the claims list (`docs/MORPHIT-BRAG-LIST.md`) |
+| `docs/` | Guides and operator runbooks, ADRs (`docs/adr/0001-…` through `0055-…`), audit logs, the claims list (`docs/MORPHIT-BRAG-LIST.md`) |
 | `docs/release-notes/` | One `RELEASE-NOTES-v*.md` per release |
 | `ops/` | Ansible role, systemd units, env templates, nginx + BunkerWeb configs, postgres init |
 | `scripts/` | Build, smoke, mediakit, sitemap, llms.txt, and ceremony helpers |
@@ -74,7 +74,7 @@ A static, no-tracking QR kit for a storefront window, a receipt or a website (a 
 
 - Architecture overview: `docs/ARCHITECTURE.md`
 - API reference: `docs/API.md`
-- ADR index: `docs/adr/0001-…` through `docs/adr/0054-…`
+- ADR index: `docs/adr/0001-…` through `docs/adr/0055-…`
 - Threat model: `docs/audit/2026-10-stride-matrix.md` (with `2026-10-attack-tree.md` and `2026-10-red-team-narrative.md`)
 - Latest security and privacy review: `docs/SECURITY-REVIEW-2026-10.md`
 - Per-language translation guide: `docs/CONTRIBUTING-TRANSLATIONS.md`

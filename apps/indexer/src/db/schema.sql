@@ -3742,3 +3742,47 @@ COMMENT ON COLUMN relay_pending_transfers.claim_token IS
     'Random token of the drainer claim that last took the row (v75); every write after a claim is tied to it.';
 COMMENT ON COLUMN relay_pending_transfers.claim_lease_until IS
     'Until when that claim keeps every other drainer off the row (v75); NULL once the claim''s work on the row ended.';
+
+-- ─── v76: review trust weights + trading partners (v1.24.10) ───
+-- (ADR-0055 M1 and M2, indexer/reputation/reviewTrust.ts.) Two factors a
+-- review's weight is multiplied by, worked out again every few minutes from
+-- the chain-derived rows (feedback, orders, accounts) and the clock. Display
+-- only, like review_weight: no consensus rule reads them.
+--
+--   ring_factor     (M1) how much of the reviewer's trading happens outside
+--                   the subject's own circle: outside_partners is the number
+--                   of the reviewer's trading partners who are neither the
+--                   subject nor one of the subject's partners. A closed group
+--                   of accounts that only trade with each other has none, and
+--                   their reviews of each other count for a tenth (0.1, then
+--                   0.4, 0.7 and 1 at three outside partners).
+--   maturity_factor (M2) how old the reviewer's account is: half for a new
+--                   account, rising to full at 30 days.
+--
+-- NULL (not worked out yet) weighs as 1, as before v76.
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS outside_partners INTEGER;
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS ring_factor DOUBLE PRECISION;
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS maturity_factor DOUBLE PRECISION;
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS trust_computed_at TIMESTAMPTZ;
+COMMENT ON COLUMN feedback.outside_partners IS
+    'The reviewer''s trading partners who are neither the subject nor one of the subject''s partners (v76, ADR-0055 M1).';
+COMMENT ON COLUMN feedback.ring_factor IS
+    'M1: min(1, 0.1 + 0.3 * outside_partners) (v76); NULL until worked out (weighs 1). Display only.';
+COMMENT ON COLUMN feedback.maturity_factor IS
+    'M2: 0.5 + 0.5 * min(1, reviewer account age / 30 days) (v76); NULL until worked out (weighs 1). Display only.';
+COMMENT ON COLUMN feedback.trust_computed_at IS
+    'When ring_factor and maturity_factor were last worked out (v76).';
+
+-- Each trader's partners: everyone they completed a fee-paid trade with or
+-- exchanged an order-bound review with (pairs flagged by Signals A or B left
+-- out), and how many of those are INDEPENDENT — they also trade with someone
+-- outside this trader's own circle. The profile and the chat say "Traded with
+-- N different people" from independent_partners.
+CREATE TABLE IF NOT EXISTS trader_partners (
+    account              TEXT PRIMARY KEY,
+    partners             INTEGER NOT NULL,
+    independent_partners INTEGER NOT NULL,
+    computed_at          TIMESTAMPTZ NOT NULL
+);
+COMMENT ON TABLE trader_partners IS
+    'Distinct and independent trading partners per account (v76, ADR-0055 M1); worked out again every few minutes.';

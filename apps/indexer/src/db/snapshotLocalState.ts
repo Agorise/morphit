@@ -127,6 +127,10 @@ export const CHAIN_DERIVED_TABLES: readonly string[] = [
 	'stranger_fees',
 	'suspicious_reciprocity',
 	'trade_concentration',
+	// v76 (ADR-0055 M1): each trader's partner counts, worked out from
+	// feedback and orders every 10 minutes. Rebuilt by the first pass after a
+	// restore either way; carried so the line shows straight away.
+	'trader_partners',
 	'user_settings',
 	// v70: the BLURT legs that prove a first-buy waiver trade (a review may
 	// cite one from the consensus activation time). Chain-derived like the

@@ -92,7 +92,7 @@ The main differences:
 • **More to trade.** Every Haveno trade involves Monero. Morphit trades many coins, plus cash and barter.
 • **More ways in.** Morphit instances can be reached over the clearnet/normal web, Tor, I2P, ENS and Lokinet.
 
-An escrow-and-arbitrator safety net is also something to attack. Haveno's trade protocol was exploited on 20 May 2026 (about $2.7 million, using a forged arbitrator message) and again on 16 June 2026 through its dispute process (about 1,500 XMR, by early estimates). RetoSwap paused trading both times. Bisq has also been hacked in the past, with user funds stolen.
+An escrow-and-arbitrator safety net is also something to attack. Haveno's trade protocol was exploited on 20 May 2026 (about $2.7 million, using a forged arbitrator message) and again on 16 June 2026 through its dispute process (about 1,500 XMR, by early estimates). RetoSwap paused trading both times. On 18 December 2026 it halted trading a third time after a trader lost 1 XMR: according to accounts in its community chat, a crafted offer tricked his app into signing what the arbitrator accepted as his "payment received" confirmation. Bisq has also been hacked in the past, with user funds stolen.
 
 Morphit has no arbitrator, escrow or dispute payout for attacks like these to target. The price is that you alone decide who to trust. Reputation is everything.
 
@@ -392,6 +392,34 @@ In three ways:
 • **A review needs a real conversation.** You can only review someone you have actually chatted with: at least 2 messages each way, over at least 15 minutes. Nobody can review themselves.
 • **Orders cost money.** Each order has a small listing fee. Paid in BLURT, the fee climbs fast from your 4th order that is open or posted in the last 24 hours. Fake orders get expensive.
 • **Suspicious patterns don't count.** The indexer looks for accounts that seem to be the same person, such as two accounts swapping 5-star reviews or a group of new accounts ganging up on someone. Their reviews are marked 'Not counted toward the rating', and a pair already caught swapping reviews can't post new ones.
+
+---
+
+## Can someone use fake accounts to give themselves a good reputation?
+
+**FAQ key:** `sock_puppets`
+
+They can try, but it's slow, it costs money, and it tends to show. Here's what stands in the way.
+
+**A review needs a real conversation.** A review only counts if the two accounts really chatted (at least 2 messages each way, over at least 15 minutes) and it names an order one of them paid a listing fee for. Nobody can review themselves.
+
+**One fan isn't enough.** Only a person's latest review of you counts in full; an earlier one counts half at most. Scores start from a neutral 3.0 out of 5, so one perfect review only lifts a new trader to about 3.4. Getting close to 5 takes good reviews from many different people.
+
+**Closed circles count for little.** A review counts in full only when the reviewer also trades with other people, outside the trader's own circle. A group of accounts that only trade with each other gets almost nothing from its reviews, and every profile says how many different people a trader has really traded with.
+
+**Slow on purpose.** A review from a brand-new account counts half until that account is a month old, and a score can rise at most 1 point in 30 days. Faking a good name takes months, not a weekend.
+
+**New accounts are rationed.** Each new account costs a Morphit site about 104 BLURT to create, so signups are limited: 2 per internet address per day, at least an hour apart, plus a daily cap for the whole site. Making accounts on Blurt yourself costs the same fee out of your own pocket. And after an account's free first order, every listing costs a fee.
+
+**Cheating patterns get spotted.** Morphit keeps looking for accounts that act like one person: two accounts that only swap 5-star reviews with each other, an account that aims most of its reviews or trades at one trader, or a crowd of new accounts ganging up on someone. Those reviews are greyed out and marked 'Not counted toward the rating', and a warning can show on the profile.
+
+**Newcomers are clearly marked.** Until an account has 4 completed trades, a 🌱 sprout shows next to its name. That isn't a red flag, just a reminder to start small.
+
+**Anyone can check the math.** Every Morphit site publishes a reputation receipt for each trader: every review about them, whether it counted, and why not if it didn't. Other apps and marketplaces can read the same data for free through the public API. See 'Can I build a block explorer or aggregator on top of Morphit's data?'.
+
+**The honest part.** No open system can make faking impossible without asking for ID, and Morphit never will. What it can do is make faking slow, costly and easy to spot, so being a real, honest trader is always the easier path. With someone new: check for the 🌱, read their reviews, and start small.
+
+For the details, see 'How does Morphit stop fake reviews?'.
 
 ---
 
@@ -747,7 +775,7 @@ Most orders pay a small listing fee: about $0.125 in BLURT (half price, on purpo
 
 **Also yours:** 90% of the featured-slot bids on your site (you set the hourly price; 50 BLURT/hour by default) and of the fees strangers pay to send a first message (from 5 BLURT).
 
-**What you pay:** about 104 BLURT for every new account your relay creates (the chain's 100 BLURT fee plus 4 BLURT of starter funds); 10 BLURT plus 10 BLURT powered up when a user completes a first trade on a listing they paid for on your site; and 1 BLURT top-ups for active users who run low. Blurt Power rewards (a 1 BP welcome stake, loyalty rewards up to 1,260 BP per user) are lent, so that BLURT stays yours. Plus your server.
+**What you pay:** about 104 BLURT for every new account your relay creates (the chain's 100 BLURT fee plus 4 BLURT of starter funds); 10 BLURT plus 10 BLURT powered up when a user completes a first trade on a listing they paid for on your site; and 2 BLURT top-ups for active users who run low. Blurt Power rewards (a 1 BP welcome stake, loyalty rewards up to 1,260 BP per user) are lent, so that BLURT stays yours. Plus your server.
 
 At a BLURT price of $0.002, your share of one listing is about 56 BLURT, so about two paid listings cover one new account.
 
@@ -1303,6 +1331,9 @@ How the score works, in plain words:
 • A trader with only a few reviews stays close to a neutral 3.0, so one glowing review can't make a stranger look like a veteran.
 • A long, recent, good record earns a small bonus. Lots of trading can never rescue bad ratings.
 • Only reviews from a real trade partner count. Fake-looking patterns are left out.
+• A review counts in full only when the reviewer also trades with other people. A closed group of accounts that only trade with each other gets almost nothing from its reviews.
+• A review from a brand-new account counts half until the account is a month old.
+• A score can rise at most 1 point in 30 days, so nobody jumps to the top overnight.
 
 **Your reputation is everything.** Morphit has no escrow and no referee. Your track record is what lets a stranger trust you, so treat every trade as if it matters — it does.
 
@@ -1496,19 +1527,21 @@ Why? Chat stays private so payment details don't leak. Reviews stay public so an
 
 **FAQ key:** `how_morphit_protects_me`
 
-Mostly by having little worth stealing, plus a few safety nets.
+Mostly by keeping nothing worth stealing, and by making cheating slow, costly and easy to spot.
 
-**Little to steal.** Morphit never holds your coins, and your private keys are made on your device and never sent to the site. No email, phone number or ID is asked for, and IP addresses are kept only in memory, to limit abuse. A hacked server holds none of your keys and no identities — though it could serve tampered page code, so use sites you trust.
+**Your coins stay with you.** Morphit never holds your coins. You pay each other directly, so there's no pile of money for a thief to grab.
 
-**Key guard.** Paste something that looks like a private key or seed phrase into a chat, order or review and you get a red warning; send anyway and only its first 6 and last 4 characters go out. See 'Why did Morphit warn me about a private key in my message?'.
+**Your keys stay with you.** Your private keys are made on your own device and are never sent to the site. Paste something that looks like a private key or your 12 words into a chat, order or review and you get a red warning first. Send it anyway and only the first 6 and last 4 characters go out. See 'Why did Morphit warn me about a private key in my message?'.
 
-**Spam gates.** A stranger who isn't answering one of your orders must pay a small BLURT fee to message you first, unless you wrote to them first. Blocked accounts can't reach you. See 'How does Morphit stop spam and unsolicited messages from strangers?'.
+**Nothing about you to steal.** Morphit never asks for your email, phone number or ID. A hacked server holds none of your keys and no identities. (It could still show you tampered pages, so stick to sites you trust.)
 
-**Hard-to-fake reviews.** A review counts only if the reviewer really chatted with you and names an order one of you paid a listing fee for — and only their latest review of you counts in full (an earlier one counts half, and only for a trade you both reviewed and that was marked completed). See 'How does Morphit stop fake reviews?'.
+**Strangers can't flood you.** Someone who isn't answering one of your orders has to pay a small fee to message you first, unless you wrote to them first. Anyone you block can't reach you. See 'How does Morphit stop spam and unsolicited messages from strangers?'.
 
-**A locked-down site.** What you send is checked, and pages run only the site's own code. See 'Is Morphit vulnerable to hacking, data theft, or takedowns?'.
+**Reviews are hard to fake.** A review only counts if the reviewer really chatted with you and names an order one of you paid a listing fee for. Common cheating patterns get spotted, and those reviews stop counting. See 'How does Morphit stop fake reviews?' and 'Can someone use fake accounts to give themselves a good reputation?'.
 
-No software can stop a scammer talking you into a bad deal — see 'What scams should I watch out for on Morphit?'.
+**The site is locked down.** What you send is checked, and pages run only the site's own code. See 'Is Morphit vulnerable to hacking, data theft, or takedowns?'.
+
+**What only you can do.** No website can stop someone from talking you into a bad deal. Read a trader's reviews, start small with someone new, keep the talk in Morphit's chat, and never give anyone your 12 words or keys. See 'What scams should I watch out for on Morphit?'.
 
 ---
 
@@ -2415,7 +2448,7 @@ Anyone with the ID can look the payment up on a public block explorer. On open c
 
 ## Metadata
 
-Total FAQ entries: 151
+Total FAQ entries: 152
 Canonical URL: https://morphit.io/faq
 License: AGPL-3.0 (content may be quoted/redistributed)
 Source of truth: https://git.agorise.net/agorise/morphit

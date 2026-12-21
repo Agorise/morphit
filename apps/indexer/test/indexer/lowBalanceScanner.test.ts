@@ -243,6 +243,11 @@ describe('LowBalanceScanner.scanOnce', () => {
 		expect(q.text).toContain('relay_pending_transfers');
 		expect(q.params[0]).toBe('morphit-relay');
 		expect(q.params[4]).toBe('morphit'); // instanceOperatorTag
+		// v1.24.10: this relay's own signups qualify by chatting, and
+		// candidates are sampled at random so no fixed set starves the rest.
+		expect(q.text).toContain('a.creator = $1');
+		expect(q.text).toContain('FROM chat_messages');
+		expect(q.text).toContain('ORDER BY random()');
 	});
 });
 

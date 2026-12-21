@@ -32,7 +32,10 @@ const FLAG_TABLES = [
 	'suspicious_reciprocity',
 	'one_way_pile_on',
 	'review_concentration',
-	'trade_concentration'
+	'trade_concentration',
+	// v1.24.10 (ADR-0055 M1): partner counts leave out pairs the detectors
+	// above flagged, and are worked out on this node's timer — display only.
+	'trader_partners'
 ];
 const NODE_VIEW_TABLES = [...FLAG_TABLES, ...LOCAL_ONLY_TABLES, 'operator_blocks'];
 

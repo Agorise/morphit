@@ -2449,6 +2449,13 @@ export function createConversationController(deps: ChatControllerDeps): ChatCont
 					...(isBackfill(rec) ? { backfilled: true as const } : {})
 				});
 				added = true;
+				// v1.24.10: our own address / payment receipt read back from the
+				// chain (a reload, another device) counts again, in this thread's
+				// order only. A page read by scrolling back does not (see mergeNow:
+				// an old claim must not overwrite a newer one).
+				if (mode === 'live' && ownText !== ENCRYPTED_PLACEHOLDER) {
+					recordOwnTradePayload(ownText, deps.orderPermlink ?? null);
+				}
 			} else {
 				// Incoming from the peer.
 				// id 0 marks a PROVISIONAL head-block copy
@@ -2717,26 +2724,30 @@ export function createConversationController(deps: ChatControllerDeps): ChatCont
 		}, FALLBACK_POLL_INTERVAL_MS + jitter);
 	}
 
-	async function sendMessage(text: string): Promise<SendOutcome> {
-		const trimmed = text.trim();
-		if (trimmed.length === 0) return { ok: false, error: 'empty' };
-
-		// Phase F.5 — populate the trade-status store from outgoing
-		// structured payloads.  Started before the broadcast attempt
-		// so the /my/orders badge updates even if the network is
-		// slow.  If the broadcast eventually fails, the trade entry
-		// still reflects the user's intent — they'll see the failed
-		// message in their chat and can retry.
-		// C-L3: under the order's owner (the peer's or ours), once known —
-		// asked again while it cannot be told (OUTGOING_OWNER_RETRY_MS); neither
-		// party's order, or a lock or sign-out meanwhile (even after this view
-		// closed): nothing is recorded.
+	/**
+	 * Record one of OUR address / payment-receipt payloads in the trade store
+	 * (direction 'outgoing'), under the order's owner once it is known.
+	 *
+	 * C-L3: under the order's owner (the peer's or ours), once known — asked
+	 * again while it cannot be told (OUTGOING_OWNER_RETRY_MS); neither party's
+	 * order, or a lock or sign-out meanwhile (even after this view closed):
+	 * nothing is recorded.
+	 *
+	 * v1.24.10: also run for our own messages read back from the chain (a
+	 * reload, another device). Before, only the send path recorded them, so
+	 * after a reload the payer's own Payment Receipt was forgotten: the trade
+	 * looked unpaid on their side and the chat never offered to rate the
+	 * trade again. `threadOrder` (when not undefined) keeps a message to the
+	 * order of the thread it was read in, as for the peer's payloads (W-H1).
+	 */
+	function recordOwnTradePayload(trimmed: string, threadOrder: string | null | undefined): void {
 		try {
 			const decoded = decodePayload(trimmed);
 			const order =
 				decoded.kind === 'address' || decoded.kind === 'funds_sent'
 					? decoded.payload.orderPermlink
 					: undefined;
+			if (threadOrder !== undefined && (!order || order !== threadOrder)) return;
 			const generation = sessionGeneration;
 			const ownerOf = (o: string): Promise<string | false | null> =>
 				deps.orderOwnerOf === undefined
@@ -2778,10 +2789,22 @@ export function createConversationController(deps: ChatControllerDeps): ChatCont
 			};
 			attempt(0);
 		} catch {
-			// Decoding never throws — but if it did, sending the
-			// message is more important than the store update.
-			// Swallow.
+			// Decoding never throws — but if it did, the message matters more
+			// than the store update. Swallow.
 		}
+	}
+
+	async function sendMessage(text: string): Promise<SendOutcome> {
+		const trimmed = text.trim();
+		if (trimmed.length === 0) return { ok: false, error: 'empty' };
+
+		// Phase F.5 — populate the trade-status store from outgoing
+		// structured payloads.  Started before the broadcast attempt
+		// so the /my/orders badge updates even if the network is
+		// slow.  If the broadcast eventually fails, the trade entry
+		// still reflects the user's intent — they'll see the failed
+		// message in their chat and can retry.
+		recordOwnTradePayload(trimmed, undefined);
 
 		const live = deps.getLiveIdentity();
 		if (!live) {

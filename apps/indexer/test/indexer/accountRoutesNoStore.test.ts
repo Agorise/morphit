@@ -25,6 +25,7 @@ import { profilesRoute } from '$api/profiles';
 import { accountBalanceRoute } from '$api/accountBalance';
 import { accountHistoryRoute } from '$api/accountHistory';
 import { accountKeysRoute } from '$api/accountKeys';
+import { accountTopupRoute } from '$api/accountTopup';
 import { feedbackByAccountRoute } from '$api/feedback';
 import { reputationReceiptRoute } from '$api/reputationReceipt';
 import { chatRoute } from '$api/chat';
@@ -70,6 +71,20 @@ const MOUNTED: [string, string, Hono][] = [
 	['accountBalance.ts', '/v1/account', accountBalanceRoute(blurt)],
 	['accountHistory.ts', '/v1/account', accountHistoryRoute(blurt)],
 	['accountKeys.ts', '/v1/account', accountKeysRoute(blurt)],
+	// (v1.24.10) whether the relay will top this account up.
+	[
+		'accountTopup.ts',
+		'/v1/account',
+		accountTopupRoute(db, {
+			relayAccount: 'relay',
+			instanceOperatorTag: 'op',
+			thresholdBlurt: 1.5,
+			amountBlurt: 2,
+			activityWindowDays: 30,
+			refillCooldownDays: 7,
+			intervalMs: 3_600_000
+		})
+	],
 	['feedback.ts', '/v1/accounts', feedbackByAccountRoute(db)],
 	['reputationReceipt.ts', '/v1/accounts', reputationReceiptRoute(db)],
 	['chat.ts', '/v1/chat', chatRoute(db)],

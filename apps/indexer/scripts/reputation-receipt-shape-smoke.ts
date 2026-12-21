@@ -129,21 +129,18 @@ console.log('\n── reputation-receipt-shape invariants smoke (cp124 H4) ─�
 // R-5 — formula description completeness  (we read the actual receipt
 // handler source file to check the formula string)
 {
-	
-	
-	const src = readFileSync(
-		resolve(__dirname, '..', 'src', 'api', 'reputationReceipt.ts'),
-		'utf-8'
-	);
+	const src = readFileSync(resolve(__dirname, '..', 'src', 'api', 'reputationReceipt.ts'), 'utf-8');
 	const formulaMatch = src.match(/formula:\s*\n\s*'([^']+)'/);
 	const formula =
 		formulaMatch && formulaMatch[1]
-			? (formulaMatch[1] + (src.match(/'([^']+)'\.\s*\+/g) || []).join(' '))
+			? formulaMatch[1] + (src.match(/'([^']+)'\.\s*\+/g) || []).join(' ')
 			: src;
-	const mentionsFormula = // v1.23.5: each review also carries its review_weight (a repeat trade's is 0.5).
-		src.includes(
-			'SUM(rating × decay_weight × review_weight) / SUM(decay_weight × review_weight)'
-		);
+	// v1.23.5: each review also carries its review_weight (a repeat trade's is
+	// 0.5). v1.24.10 (ADR-0055): what it weighs is `weight` = review_weight ×
+	// ring_factor × maturity_factor, and the formula must say so.
+	const mentionsFormula =
+		src.includes('SUM(rating × decay_weight × weight) / SUM(decay_weight × weight)') &&
+		src.includes('weight = review_weight × ring_factor × maturity_factor');
 	const mentionsExclusions =
 		src.includes('suspicious_reciprocity') &&
 		src.includes('related_accounts') &&
@@ -163,12 +160,7 @@ console.log('\n── reputation-receipt-shape invariants smoke (cp124 H4) ─�
 
 // R-6 — the 5 exclusion-reason string literals match in source
 {
-	
-	
-	const src = readFileSync(
-		resolve(__dirname, '..', 'src', 'api', 'reputationReceipt.ts'),
-		'utf-8'
-	);
+	const src = readFileSync(resolve(__dirname, '..', 'src', 'api', 'reputationReceipt.ts'), 'utf-8');
 	const expected = [
 		"'no_order_permlink'",
 		"'suspicious_reciprocity'",

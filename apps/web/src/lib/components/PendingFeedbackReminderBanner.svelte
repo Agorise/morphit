@@ -33,6 +33,7 @@
 	import {
 		computePendingFeedbackReminders,
 		elapsedHours,
+		PENDING_FEEDBACK_REMINDER_MS,
 		type PendingFeedbackReminder
 	} from '$lib/feedback/pendingReminders';
 	import { notify } from '$lib/notifications';
@@ -104,10 +105,15 @@
 		if (sessionAccountName() !== acct) return;
 		if (!received.ok || !given.ok) return;
 
+		// v1.24.10: the in-app list shows a trade to rate back as soon as the
+		// other side has rated you (it waited 48 hours, so a member who could
+		// not find how to rate back the same day saw nothing). The phone
+		// notification still waits PENDING_FEEDBACK_REMINDER_MS.
 		const list = computePendingFeedbackReminders({
 			myAccount: acct,
 			feedbackReceived: received.data.items,
-			feedbackGiven: given.data.items
+			feedbackGiven: given.data.items,
+			thresholdMs: 0
 		});
 		reminders = list;
 		loaded = true;
@@ -118,6 +124,7 @@
 		// no need to pre-check here.
 		const fired = readFiredSet();
 		for (const r of list) {
+			if (r.elapsedMs < PENDING_FEEDBACK_REMINDER_MS) continue;
 			if (fired.has(r.counterpartyFeedbackTrxId)) continue;
 			notify({
 				category: 'feedback',

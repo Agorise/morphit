@@ -667,6 +667,23 @@ count; `proven` says whether its trade is proven), and the formula. The
 score's review count is `count_weighted`, the sum of the review weights.
 Optional `?as_of=<ISO timestamp>` (default now).
 
+v1.24.10 (ADR-0055 M1 + M2): each row also carries `outside_partners`
+(the reviewer's trading partners who are neither this account nor one of
+its partners; `null` until the background pass has worked it out),
+`ring_factor` (min(1, 0.1 + 0.3 × outside_partners)), `maturity_factor`
+(0.5 rising to 1 as the reviewer's account reaches 30 days; 1 for an
+account older than this indexer's chain history) and `weight`, what the
+review weighs in the score: `review_weight × ring_factor ×
+maturity_factor`. `count_weighted` is now the sum of `weight`. The summary
+adds `partners` and `independent_partners` (partners who also trade with
+someone outside this account's circle; the "Traded with N different
+people" line), `reputation_previous_score` (the score from the rows
+written 30 days before `as_of` or earlier; `null` when there were none)
+and `reputation_rise_capped` (true when the score was held to
+`reputation_previous_score + 1`, or 3.0 + 1 with no earlier rows). The
+factors are display-only, worked out again every 10 minutes from the
+chain-derived rows, so two indexers agree to within one pass.
+
 ```json
 {
   "account": "alice",
@@ -678,12 +695,15 @@ Optional `?as_of=<ISO timestamp>` (default now).
     "trade_count": 47,
     "weight_sum": 38.2, "weighted_rating": 4.7,
     "reputation_score": 91.3, "reputation_base": 88.0, "reputation_bonus": 3.3,
-    "reputation_experience_frac": 1, "reputation_recency_frac": 0.9
+    "reputation_experience_frac": 1, "reputation_recency_frac": 0.9,
+    "partners": 31, "independent_partners": 29,
+    "reputation_previous_score": 4.6, "reputation_rise_capped": false
   },
   "rows": [
     { "source_trx_id": "…", "reviewer": "bob", "rating": 5,
       "created_at": "2026-09-01T…", "order_permlink": "order-…",
       "age_days": 40, "decay_weight": 0.93, "review_weight": 1, "proven": true,
+      "outside_partners": 7, "ring_factor": 1, "maturity_factor": 1, "weight": 1,
       "included": true, "excluded_reason": null }
   ]
 }
@@ -1386,7 +1406,9 @@ to be useful:
   general relay.
 - **`/v1/account`** and **`/v1/chain`** — the web app's chain reads, relayed by this
   indexer so the browser never contacts an RPC node for them: an account's balance, keys and
-  history (`GET /v1/account/:account/history?from=&limit=`), the block explorer's reads and
+  history (`GET /v1/account/:account/history?from=&limit=`), whether this instance's low-balance
+  top-up would refill it (`GET /v1/account/:account/topup` → `{account, eligible, threshold_blurt,
+  amount_blurt, cooldown_until, scan_every_minutes}`, v1.24.10; database only, no RPC read), the block explorer's reads and
   `POST /v1/chain/condenser` / `POST /v1/chain/key-references`, and the release check's
   `POST /v1/chain/agreed` (body `{method, params}`: only `get_account_history` of `morphit` with
   `[morphit, -1, 100 | 10000]`, answered with `[the newest morphit_release_v1 entry]` or `[]`, and

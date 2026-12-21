@@ -75,6 +75,7 @@ import {
 	rewalkAllPairs
 } from '$indexer/reputation/repeatTrades';
 import { redoReviewSignals } from '$indexer/reviewSignalsRedo';
+import { recomputeReviewTrust, TRUST_PASS_INTERVAL_MS } from '$indexer/reputation/reviewTrust';
 import { blockTimeOf } from '$indexer/blockTime';
 
 const log = logger('poller');
@@ -912,6 +913,7 @@ export class Poller {
 				await this.refreshFeeVerifiersFromTreasury();
 				await this.tick();
 				await this.maybeRunSignals();
+				await this.maybeRunReviewTrust();
 				// Witness fee poll is self-throttling (hourly). Safe
 				// to call every tick; it no-ops between intervals.
 				// Errors are captured by the poller itself and
@@ -1317,6 +1319,28 @@ export class Poller {
 	 *  advisory and must never halt block processing. */
 	/** Starts the hourly Signal A pass in the BACKGROUND: the block loop does
 	 *  not wait for it (one pass at a time; the statement is time-capped). */
+	/** v1.24.10 (ADR-0055 M1 + M2): the review trust factors and partner
+	 *  counts (reputation/reviewTrust.ts), worked out again every
+	 *  TRUST_PASS_INTERVAL_MS in the BACKGROUND — display only, so the block
+	 *  loop never waits for it. The first pass runs at the first tick. */
+	private async maybeRunReviewTrust(): Promise<void> {
+		const now = Date.now();
+		if (this.reviewTrustInFlight || now - this.lastReviewTrustAt < TRUST_PASS_INTERVAL_MS) return;
+		this.lastReviewTrustAt = now;
+		this.reviewTrustInFlight = true;
+		void recomputeReviewTrust(this.db)
+			.then((r) => {
+				if (r.reviews > 0)
+					log.info('review_trust_worked_out', { reviews: r.reviews, traders: r.traders });
+			})
+			.catch((err) => log.warn('review_trust_failed', {}, err instanceof Error ? err : undefined))
+			.finally(() => {
+				this.reviewTrustInFlight = false;
+			});
+	}
+	private lastReviewTrustAt = 0;
+	private reviewTrustInFlight = false;
+
 	private async maybeRunSignals(): Promise<void> {
 		const SIGNALS_INTERVAL_MS = 60 * 60 * 1000; // 1h
 		const now = Date.now();

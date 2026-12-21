@@ -799,6 +799,27 @@ export function getBlocks(account: string, signal?: AbortSignal): Promise<Result
 	return request<BlocksResponse>(`/v1/blocks/${encodeURIComponent(account)}`, { signal });
 }
 
+/** GET /v1/account/:account/topup (v1.24.10) — whether this instance's
+ *  low-balance top-up would refill the account once it runs low. The chat
+ *  says "a free top-up is on its way" only when `eligible` is true. */
+export interface AccountTopupResponse {
+	readonly account: string;
+	readonly eligible: boolean;
+	readonly threshold_blurt: number;
+	readonly amount_blurt: number;
+	readonly cooldown_until: string | null;
+	readonly scan_every_minutes: number;
+}
+
+export function getAccountTopup(
+	account: string,
+	signal?: AbortSignal
+): Promise<Result<AccountTopupResponse>> {
+	return request<AccountTopupResponse>(`/v1/account/${encodeURIComponent(account)}/topup`, {
+		signal
+	});
+}
+
 /**
  * GET /v1/chat-admission/:me/:peer — whether messaging :peer
  * from :me would pass the chat handler's Finding H layer-2

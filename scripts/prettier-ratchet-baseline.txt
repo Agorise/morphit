@@ -75,7 +75,6 @@ apps/indexer/scripts/relay-probe-gateway-smoke.ts
 apps/indexer/scripts/release-validator-smoke.ts
 apps/indexer/scripts/reputation-decay-smoke.ts
 apps/indexer/scripts/reputation-decay-sql-constant-parity-smoke.ts
-apps/indexer/scripts/reputation-receipt-shape-smoke.ts
 apps/indexer/scripts/reputation-score-smoke.ts
 apps/indexer/scripts/rpc-directory-live-endpoints-smoke.ts
 apps/indexer/scripts/rpc-directory-op-smoke.ts
@@ -103,16 +102,12 @@ apps/indexer/src/api/feedback.ts
 apps/indexer/src/api/instance.ts
 apps/indexer/src/api/instancesStreamHelpers.ts
 apps/indexer/src/api/operationalHealth.ts
-apps/indexer/src/api/orderbookStream.ts
 apps/indexer/src/api/priceReceipt.ts
-apps/indexer/src/api/reputationReceipt.ts
 apps/indexer/src/api/rpcHealth.ts
 apps/indexer/src/api/stats.ts
 apps/indexer/src/blurt/chainSnapshotOp.ts
 apps/indexer/src/blurt/releaseBroadcastOp.ts
 apps/indexer/src/blurt/rpcDirectoryOp.ts
-apps/indexer/src/config/index.ts
-apps/indexer/src/db/migrations.ts
 apps/indexer/src/db/snapshotManifest.ts
 apps/indexer/src/db/snapshotOplogVerify.ts
 apps/indexer/src/indexer/fee/moneroProofVerifier.ts
@@ -130,10 +125,8 @@ apps/indexer/src/indexer/price/priceFetchUtil.ts
 apps/indexer/src/indexer/price/stablecoinDepegDetector.ts
 apps/indexer/src/indexer/pushLocalize.ts
 apps/indexer/src/indexer/recentOutboundChat.ts
-apps/indexer/src/indexer/reputation/score.ts
 apps/indexer/src/lib/feeAmountCalc.ts
 apps/indexer/src/log/index.ts
-apps/indexer/src/main.ts
 apps/indexer/test/api/accountBalance.test.ts
 apps/indexer/test/api/chainCondenser.test.ts
 apps/indexer/test/api/chatActivityStream.test.ts
@@ -502,7 +495,6 @@ apps/web/src/lib/components/IdentityLabel.svelte
 apps/web/src/lib/components/InstallBanner.svelte
 apps/web/src/lib/components/LanguageFilterSelect.svelte
 apps/web/src/lib/components/LanguageSwitcher.svelte
-apps/web/src/lib/components/LeaveFeedbackForm.svelte
 apps/web/src/lib/components/LoginQrInitiator.svelte
 apps/web/src/lib/components/MyBalanceCard.svelte
 apps/web/src/lib/components/OperatorBlockBanner.svelte
@@ -582,7 +574,6 @@ apps/web/src/routes/[lang]/post/edit/[permlink]/+page.svelte
 apps/web/src/routes/[lang]/security/+page.svelte
 apps/web/src/routes/[lang]/stats/+page.svelte
 packages/hidden-transport/src/index.ts
-packages/indexer-client/src/index.ts
 packages/node-health/src/index.ts
 packages/release-schema/src/index.ts
 packages/release-schema/src/releaseValidate.ts

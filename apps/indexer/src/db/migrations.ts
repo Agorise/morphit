@@ -82,9 +82,8 @@ const MIGRATIONS: readonly Migration[] = [
 		// first separate additive migration will be assigned an
 		// integer version at launch.
 		subsumesVersions: [
-			2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
-			18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
-			32, 33, 34, 35, 36
+			2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
+			27, 28, 29, 30, 31, 32, 33, 34, 35, 36
 		]
 	},
 	// the first separate additive migration after the v1 collapse
@@ -95,7 +94,8 @@ const MIGRATIONS: readonly Migration[] = [
 	// with the same block in schema.sql.
 	{
 		version: 37,
-		description: 'cp425: add orders.accepted_assets (barter accepted-crypto set) + partial GIN index',
+		description:
+			'cp425: add orders.accepted_assets (barter accepted-crypto set) + partial GIN index',
 		sql: `
 ALTER TABLE orders
     ADD COLUMN IF NOT EXISTS accepted_assets TEXT[];
@@ -379,7 +379,7 @@ CREATE INDEX IF NOT EXISTS trade_concentration_peer_idx
 	{
 		version: 49,
 		description:
-			"v1.8.9: operator_blocks.origin — REPAIR. The column was added to the fresh-install CREATE TABLE in schema.sql (distinguishing a federated on-chain block from an instance-local `morphit-ops block`) but NO migration ever added it to databases created before that change. Fresh installs had it; every existing instance did not. The gap surfaced when `morphit-ops` → Moderation crashed with `column \"origin\" does not exist`, because fetchBlockStatuses selects it — so on a long-lived instance the entire moderation screen was unreachable, which is precisely where an operator goes to undo a bad flag. Idempotent: ADD COLUMN IF NOT EXISTS with the same default the baseline declares, so a fresh DB is a no-op and an old one converges on the identical shape. The CHECK is added separately and guarded, since Postgres has no ADD CONSTRAINT IF NOT EXISTS.",
+			'v1.8.9: operator_blocks.origin — REPAIR. The column was added to the fresh-install CREATE TABLE in schema.sql (distinguishing a federated on-chain block from an instance-local `morphit-ops block`) but NO migration ever added it to databases created before that change. Fresh installs had it; every existing instance did not. The gap surfaced when `morphit-ops` → Moderation crashed with `column "origin" does not exist`, because fetchBlockStatuses selects it — so on a long-lived instance the entire moderation screen was unreachable, which is precisely where an operator goes to undo a bad flag. Idempotent: ADD COLUMN IF NOT EXISTS with the same default the baseline declares, so a fresh DB is a no-op and an old one converges on the identical shape. The CHECK is added separately and guarded, since Postgres has no ADD CONSTRAINT IF NOT EXISTS.',
 		sql: `
 ALTER TABLE operator_blocks
     ADD COLUMN IF NOT EXISTS origin varchar(8) NOT NULL DEFAULT 'chain';
@@ -402,7 +402,7 @@ $$;
 	{
 		version: 50,
 		description:
-			"v1.8.9: moderation_flag_clearances — make a self-trade flag REVERSIBLE. Signals A/B are heuristics, and a legitimate operator can trip them (the maintainer flagged his own account testing two handles on one LAN), which hides the reputation card and subdues every review behind a \"reviewers flagged as related\" pill. Until now a flag could only be lived with: `morphit-ops` Moderation offered block/unblock and nothing else, and simply DELETING the rows does not hold because the detector re-inserts them on its next pass. A clearance is therefore a permanent instance-local decision the DETECTOR consults before inserting, so the delete sticks. Deliberately NOT read by the ~10 reputation/review query paths: they keep reading the flag tables exactly as before, and clearing works by removing the row and preventing its return. Instance-local only — never broadcast, no effect on any other instance's view. Two lifetimes, because the two signals differ in kind: Signal A keys on immutable account-CREATION facts, so its clearance is PERMANENT (a re-arming one would re-flag the same pair forever on evidence that can never change); Signal B is behavioural, so its clearance stores a WATERMARK of the mutual-review count at clear time and re-fires once the pair adds another full signal's worth beyond it — forgiving the past without going blind to the future.",
+			'v1.8.9: moderation_flag_clearances — make a self-trade flag REVERSIBLE. Signals A/B are heuristics, and a legitimate operator can trip them (the maintainer flagged his own account testing two handles on one LAN), which hides the reputation card and subdues every review behind a "reviewers flagged as related" pill. Until now a flag could only be lived with: `morphit-ops` Moderation offered block/unblock and nothing else, and simply DELETING the rows does not hold because the detector re-inserts them on its next pass. A clearance is therefore a permanent instance-local decision the DETECTOR consults before inserting, so the delete sticks. Deliberately NOT read by the ~10 reputation/review query paths: they keep reading the flag tables exactly as before, and clearing works by removing the row and preventing its return. Instance-local only — never broadcast, no effect on any other instance\'s view. Two lifetimes, because the two signals differ in kind: Signal A keys on immutable account-CREATION facts, so its clearance is PERMANENT (a re-arming one would re-flag the same pair forever on evidence that can never change); Signal B is behavioural, so its clearance stores a WATERMARK of the mutual-review count at clear time and re-fires once the pair adds another full signal\'s worth beyond it — forgiving the past without going blind to the future.',
 		sql: `
 CREATE TABLE IF NOT EXISTS moderation_flag_clearances (
     -- Which detector's flag this clears.  Scoped per signal so clearing a
@@ -429,7 +429,7 @@ CREATE TABLE IF NOT EXISTS moderation_flag_clearances (
     CHECK (length(note) <= 500)
 );
 `
-	}	,
+	},
 	{
 		version: 51,
 		description:
@@ -442,7 +442,7 @@ ALTER TABLE moderation_flag_clearances
     ADD CONSTRAINT moderation_flag_clearances_signal_check
     CHECK (signal IN ('reciprocity', 'related', 'pile_on', 'concentration'));
 `
-	}	,
+	},
 	{
 		version: 52,
 		description:
@@ -457,11 +457,11 @@ COMMENT ON COLUMN orders.specific_barter_title IS
     'shown inline in place of the generic goods/services text and folded '
     'into the order title + on-chain announcement. NULL for crypto orders.';
 `
-	}	,
+	},
 	{
 		version: 53,
 		description:
-			"v1.9.x: add releases.distribution (JSONB, nullable). The optional decentralized-distribution anchor from morphit_release_v1 (source_sha256, gpg_fingerprint, ipfs_cid, ipns_name, mirrors) was validated on ingest since cp556 but NOT stored (\"downloaders read it from the chain\"). It is now persisted so (a) /v1/release can surface ipfs_cid/ipns_name, and (b) every instance's built-in IPFS release-pinning service can read the current release's ipfs_cid from its OWN indexer and `ipfs pin add` it — decentralizing release availability off any single pinning provider. Additive + backward-compatible: pre-existing rows get NULL (back-filled naturally as new releases are indexed / after a reindex); older indexers ignore the column. No index — read one-row-latest alongside the existing valid/created_at path.",
+			'v1.9.x: add releases.distribution (JSONB, nullable). The optional decentralized-distribution anchor from morphit_release_v1 (source_sha256, gpg_fingerprint, ipfs_cid, ipns_name, mirrors) was validated on ingest since cp556 but NOT stored ("downloaders read it from the chain"). It is now persisted so (a) /v1/release can surface ipfs_cid/ipns_name, and (b) every instance\'s built-in IPFS release-pinning service can read the current release\'s ipfs_cid from its OWN indexer and `ipfs pin add` it — decentralizing release availability off any single pinning provider. Additive + backward-compatible: pre-existing rows get NULL (back-filled naturally as new releases are indexed / after a reindex); older indexers ignore the column. No index — read one-row-latest alongside the existing valid/created_at path.',
 		sql: `
 ALTER TABLE releases
     ADD COLUMN IF NOT EXISTS distribution JSONB;
@@ -506,7 +506,7 @@ COMMENT ON TABLE rpc_directory IS
 	{
 		version: 55,
 		description:
-			'rpc_directory.node_names — persist each directory node\'s OPTIONAL operator handle (url→name), so a misbehaving node can be identified on the /v1/rpc-endpoints JSON. Cosmetic + untrusted; empty {} when no node set a name. Idempotent additive column.',
+			"rpc_directory.node_names — persist each directory node's OPTIONAL operator handle (url→name), so a misbehaving node can be identified on the /v1/rpc-endpoints JSON. Cosmetic + untrusted; empty {} when no node set a name. Idempotent additive column.",
 		sql: `
 ALTER TABLE rpc_directory
     ADD COLUMN IF NOT EXISTS node_names JSONB NOT NULL DEFAULT '{}'::jsonb;
@@ -570,9 +570,8 @@ COMMENT ON COLUMN operators.last_action_block_num IS
     '(clearnet_blocked) from a dead one (unreachable). v1.15.3 SELECTed this '
     'column before it existed, crashing every probe scan; v58 adds it.';
 `
-	}
-
-	,{
+	},
+	{
 		version: 59,
 		description:
 			'known_instances.cached_clearnet_eliminated — the peer\'s clearnet-elimination gate, captured by the federation probe from its /v1/instance so the directory card can show the strong "Zero use of clearnet internet" claim (v1.16.1). Additive/nullable with a false default; the probe overwrites it every cycle, older peers that don\'t report it stay false.',
@@ -586,9 +585,8 @@ COMMENT ON COLUMN known_instances.cached_clearnet_eliminated IS
     '(chain/Tor/I2P/price/frontend/upgrade/matrix). Drives the strong '
     '"Zero use of clearnet internet" directory label. v1.16.1.';
 `
-	}
-
-	,{
+	},
+	{
 		version: 60,
 		description:
 			'push_pending.source_trx_id — correct the column comment. v43 described it as "the on-chain trx id" and said feedback left it NULL. Feedback became two-path and keyed in v1.5.5, and since v1.18.0 its key is namespaced (feedback:<trx id>) so a review and a chat message carried by ONE transaction no longer collide on (account, source_trx_id) and silently drop one notification (F17b). Comment only; no data or index change.',
@@ -606,12 +604,11 @@ COMMENT ON COLUMN push_pending.source_trx_id IS
     'pushes (featureBid outbid); the partial index ignores NULLs. A dedup key only: '
     'nothing reads it back as a trx id.';
 `
-	}
-
-	,{
+	},
+	{
 		version: 61,
 		description:
-			'accounts.posting_key_reconciled — FALSE until this row\'s posting_pubkey has been confirmed against the chain. Rows written before v1.18.0 recorded the key at first observation and never again, so an account that rotated its posting key away from a LEAKED key before upgrading still holds the leaked key here, and the fast path verifies pushed chat against this column. Every existing row starts FALSE; the dispatcher writes TRUE with the keys it records; the boot backfill reconciles the rest against the chain; the fast path asks the chain before trusting a FALSE row. Additive, with a default.',
+			"accounts.posting_key_reconciled — FALSE until this row's posting_pubkey has been confirmed against the chain. Rows written before v1.18.0 recorded the key at first observation and never again, so an account that rotated its posting key away from a LEAKED key before upgrading still holds the leaked key here, and the fast path verifies pushed chat against this column. Every existing row starts FALSE; the dispatcher writes TRUE with the keys it records; the boot backfill reconciles the rest against the chain; the fast path asks the chain before trusting a FALSE row. Additive, with a default.",
 		// A column rather than a one-off sweep: the sweep alone would leave a
 		// window — minutes on a big table — in which the leaked key still
 		// verified, and the flag is what lets the fast path refuse to trust an
@@ -628,12 +625,11 @@ COMMENT ON COLUMN accounts.posting_key_reconciled IS
     'key was recorded once and never updated, and may hold a key the owner has '
     'since rotated away from; the fast path re-reads the chain before trusting one.';
 `
-	}
-
-	,{
+	},
+	{
 		version: 62,
 		description:
-			'accounts: partial index on unconfirmed posting keys, and corrected posting_key_reconciled and operators.last_action_block_num comments. Since v1.20.0 (E1) the dispatcher records every posting key it reads from a block (create or rotation) UNCONFIRMED — a block is one RPC endpoint\'s word and nothing re-checks its signatures — and the reconcile confirms them against two agreeing operators every minute for the life of the process; the index keeps that idle pass cheap. Additive; comment-and-index only.',
+			"accounts: partial index on unconfirmed posting keys, and corrected posting_key_reconciled and operators.last_action_block_num comments. Since v1.20.0 (E1) the dispatcher records every posting key it reads from a block (create or rotation) UNCONFIRMED — a block is one RPC endpoint's word and nothing re-checks its signatures — and the reconcile confirms them against two agreeing operators every minute for the life of the process; the index keeps that idle pass cheap. Additive; comment-and-index only.",
 		sql: `
 -- Every posting key the dispatcher records — from an account create or an
 -- account_update — is now UNCONFIRMED (a block is one RPC endpoint's word;
@@ -690,9 +686,8 @@ CREATE INDEX IF NOT EXISTS idx_orders_fee_recheck
       AND external_tx_id IS NOT NULL
       AND fee_status IN ('pending_external', 'verified_by_attestation', 'missing');
 `
-	}
-
-	,{
+	},
+	{
 		version: 64,
 		description:
 			'operator_fee_recipients (append-only on-chain fee_recipient history per operator, v1.20.0 G1: BLURT fees paid through another instance verify here), fee_reverify_done (local one-shot bookkeeping) and a partial index on underpaid live BLURT orders. Additive; no existing row changes (the boot reconcile back-fills the history from ops).',
@@ -746,12 +741,11 @@ CREATE INDEX IF NOT EXISTS idx_orders_blurt_underpaid
     ON orders (created_at DESC)
     WHERE status = 'live' AND fee_method = 'blurt' AND fee_status = 'underpaid';
 `
-	}
-
-	,{
+	},
+	{
 		version: 65,
 		description:
-			'MK-H2 (v1.20.0): per-order BTC fee addresses. btc_fee_address_log (chain-order numbering of BTC-fee order ops under the pinned treasury xpub, a rebuildable cache of ops + releases), orders.btc_fee_{xpub,index,address,sats,received_sats,unconfirmed_sats}, fee_status \'awaiting_payment\', a unique index so an address belongs to one order, and the re-check index for awaiting rows. M-X1: orders.xmr_tx_key (XMR fees are proven with the tx private key), bound-XMR columns xmr_payment_id / xmr_fee_address, the one-claim-per-txid index narrowed to unbound rows, and fee_status \'proof_unsupported\' set on stored OutProof-only XMR orders (they can never verify).',
+			"MK-H2 (v1.20.0): per-order BTC fee addresses. btc_fee_address_log (chain-order numbering of BTC-fee order ops under the pinned treasury xpub, a rebuildable cache of ops + releases), orders.btc_fee_{xpub,index,address,sats,received_sats,unconfirmed_sats}, fee_status 'awaiting_payment', a unique index so an address belongs to one order, and the re-check index for awaiting rows. M-X1: orders.xmr_tx_key (XMR fees are proven with the tx private key), bound-XMR columns xmr_payment_id / xmr_fee_address, the one-claim-per-txid index narrowed to unbound rows, and fee_status 'proof_unsupported' set on stored OutProof-only XMR orders (they can never verify).",
 		sql: `
 -- v1.20.0 (MK-H2) — per-order BTC fee addresses. Once a release op pins the
 -- treasury's BIP84 account xpub (treasury.btc.xpub), each BTC-fee order op
@@ -882,9 +876,8 @@ UPDATE orders
    AND tx_proof LIKE 'OutProof%'
    AND fee_status IN ('unverified', 'missing', 'pending_external', 'verified_by_attestation');
 `
-	}
-
-	,{
+	},
+	{
 		version: 66,
 		description:
 			'Indexes for chat sender/recipient lookups, Signal A (creator, first_activity_at) and avatar uniqueness; at most one queued dust_refill per recipient (duplicates removed); push_subscriptions keep no User-Agent and only a supported locale code; order_views keeps no view time; operator_attribution_events no longer unique on trx_id; every confirmed posting key re-confirmed by the two-operator quorum; account_loyalty.canonical_blurt_paid for the attestor loyalty gate. Idempotent.',
@@ -997,13 +990,12 @@ COMMENT ON COLUMN account_loyalty.canonical_blurt_paid IS
     'CONSENSUS_V2_ACTIVATION_TIME on; the attestor loyalty gate reads this, not '
     'cumulative_blurt_paid (an owner leg can go to an account the payer controls).';
 `
-	}
-
+	},
 	// Future migrations land here.  The v1 collapsed schema is the
 	// pre-launch baseline; from v37 forward, every new schema change is its
 	// own additive migration with its own version number.  No further
 	// collapse should happen until well after 1.0.0 ships.
-	,{
+	{
 		version: 67,
 		description:
 			'orders.lang — correct the column comment: since v1.21.1 a language filter lists only orders tagged with one of its languages (untagged orders, posted before v1.15.0, show only with no language chosen). Comment only; no data or index change.',
@@ -1016,9 +1008,8 @@ COMMENT ON COLUMN orders.lang IS
     'or unspecified). A language filter lists only orders tagged with one of its '
     'languages (v1.21.1); with no language chosen, untagged orders show too.';
 `
-	}
-
-	,{
+	},
+	{
 		version: 68,
 		description:
 			'fee_payments + fee_payment_legs: every Morphit fee op (listing, first-contact, featured-slot bid), whatever its verdict, with the BLURT transfers that paid it (at most 16 per op), so the Operators page can show what each operator has earned since inception (v1.21.8); operator_stats, the figures recomputed in the background. Additive; filled live by the dispatcher and, for ops indexed before, by a back-fill that re-fetches the original transaction.',
@@ -1085,12 +1076,11 @@ CREATE TABLE IF NOT EXISTS operator_stats (
     computed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 `
-	}
-
-	,{
+	},
+	{
 		version: 69,
 		description:
-			'offline_notify_channels / _code_log / _address_log / _pending / _links / _key / _leave: Settings → Offline Notifications — a user\'s own email, Matrix, XMPP, Telegram or Session address, sealed by the relay (key outside the database), and the queue and links of the short notices sent there when a chat message arrives while she is away. Local only; additive.',
+			"offline_notify_channels / _code_log / _address_log / _pending / _links / _key / _leave: Settings → Offline Notifications — a user's own email, Matrix, XMPP, Telegram or Session address, sealed by the relay (key outside the database), and the queue and links of the short notices sent there when a chat message arrives while she is away. Local only; additive.",
 		sql: `
 -- Settings → Offline Notifications. A user may give THIS instance
 -- one or more of her own addresses (email, Matrix, XMPP, Session, or a
@@ -1239,9 +1229,8 @@ COMMENT ON TABLE offline_notify_key IS
 COMMENT ON TABLE offline_notify_leave IS
     'Offline notices: Matrix rooms (sealed) the bot still has to leave and forget. Local only.';
 `
-	}
-
-	,{
+	},
+	{
 		version: 70,
 		description:
 			'waiver_trade_transfers: per first-buy waiver owner and sender, the earliest transfer of at least 50.000 BLURT from the order\'s block on, stamped at or after the consensus activation time — the proof that lets a review cite a waiver order from then; ops_feedback_status_idx for GET /v1/feedback/status. orders.completed_at (the completion\'s block time) for "Last trade", the trade history and Signal E. Additive.',
@@ -1380,7 +1369,7 @@ COMMENT ON TABLE offline_notify_matrix_rooms IS
 	{
 		version: 72,
 		description:
-			'witness_missed_samples: each producing witness\'s total missed blocks every 10 minutes, kept 26 hours, for the /witnesses page\'s missed-in-24h flag. Local only; additive.',
+			"witness_missed_samples: each producing witness's total missed blocks every 10 minutes, kept 26 hours, for the /witnesses page's missed-in-24h flag. Local only; additive.",
 		sql: `
 -- ─── v72: witness_missed_samples (the /witnesses "missed in 24 h" flag) ───
 -- The chain keeps only each witness's running total of missed blocks. Every
@@ -1500,6 +1489,56 @@ COMMENT ON COLUMN relay_pending_transfers.claim_token IS
     'Random token of the drainer claim that last took the row (v75); every write after a claim is tied to it.';
 COMMENT ON COLUMN relay_pending_transfers.claim_lease_until IS
     'Until when that claim keeps every other drainer off the row (v75); NULL once the claim''s work on the row ended.';
+`
+	},
+	{
+		version: 76,
+		description:
+			'feedback trust factors (ring_factor, maturity_factor, outside_partners) + trader_partners (v1.24.10, ADR-0055 M1/M2): display-only review weights against closed rings and brand-new reviewers. Additive.',
+		sql: `
+-- ─── v76: review trust weights + trading partners (v1.24.10) ───
+-- (ADR-0055 M1 and M2, indexer/reputation/reviewTrust.ts.) Two factors a
+-- review's weight is multiplied by, worked out again every few minutes from
+-- the chain-derived rows (feedback, orders, accounts) and the clock. Display
+-- only, like review_weight: no consensus rule reads them.
+--
+--   ring_factor     (M1) how much of the reviewer's trading happens outside
+--                   the subject's own circle: outside_partners is the number
+--                   of the reviewer's trading partners who are neither the
+--                   subject nor one of the subject's partners. A closed group
+--                   of accounts that only trade with each other has none, and
+--                   their reviews of each other count for a tenth (0.1, then
+--                   0.4, 0.7 and 1 at three outside partners).
+--   maturity_factor (M2) how old the reviewer's account is: half for a new
+--                   account, rising to full at 30 days.
+--
+-- NULL (not worked out yet) weighs as 1, as before v76.
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS outside_partners INTEGER;
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS ring_factor DOUBLE PRECISION;
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS maturity_factor DOUBLE PRECISION;
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS trust_computed_at TIMESTAMPTZ;
+COMMENT ON COLUMN feedback.outside_partners IS
+    'The reviewer''s trading partners who are neither the subject nor one of the subject''s partners (v76, ADR-0055 M1).';
+COMMENT ON COLUMN feedback.ring_factor IS
+    'M1: min(1, 0.1 + 0.3 * outside_partners) (v76); NULL until worked out (weighs 1). Display only.';
+COMMENT ON COLUMN feedback.maturity_factor IS
+    'M2: 0.5 + 0.5 * min(1, reviewer account age / 30 days) (v76); NULL until worked out (weighs 1). Display only.';
+COMMENT ON COLUMN feedback.trust_computed_at IS
+    'When ring_factor and maturity_factor were last worked out (v76).';
+
+-- Each trader's partners: everyone they completed a fee-paid trade with or
+-- exchanged an order-bound review with (pairs flagged by Signals A or B left
+-- out), and how many of those are INDEPENDENT — they also trade with someone
+-- outside this trader's own circle. The profile and the chat say "Traded with
+-- N different people" from independent_partners.
+CREATE TABLE IF NOT EXISTS trader_partners (
+    account              TEXT PRIMARY KEY,
+    partners             INTEGER NOT NULL,
+    independent_partners INTEGER NOT NULL,
+    computed_at          TIMESTAMPTZ NOT NULL
+);
+COMMENT ON TABLE trader_partners IS
+    'Distinct and independent trading partners per account (v76, ADR-0055 M1); worked out again every few minutes.';
 `
 	}
 ];

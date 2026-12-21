@@ -36,8 +36,14 @@ import {
 } from '$indexer/postingKeyBackfill';
 import { keepReloadingRpcDirectory } from '$indexer/rpcDirectoryReload';
 import { seedFederationDirectory } from '$indexer/federationSeed';
-import { installHiddenServiceDispatcher, indexerRouterPolicy } from '$indexer/hiddenServiceDispatcher';
-import { fetchJsonViaHiddenService, hiddenServiceProxyConfigFromEnv } from '$indexer/hiddenServiceFetch';
+import {
+	installHiddenServiceDispatcher,
+	indexerRouterPolicy
+} from '$indexer/hiddenServiceDispatcher';
+import {
+	fetchJsonViaHiddenService,
+	hiddenServiceProxyConfigFromEnv
+} from '$indexer/hiddenServiceFetch';
 import { fetchJson as federationFetchJson } from '$indexer/federationProbe';
 import { fastPeersFromDirectory } from '$indexer/chatFastFederation';
 import { healForeignDatabaseCode } from '$indexer/foreignCodeHeal';
@@ -87,6 +93,7 @@ import { orderViewsRoute } from '$api/orderViews';
 import { orderCounterpartiesRoute } from '$api/orderCounterparties';
 import { profilesRoute } from '$api/profiles';
 import { accountBalanceRoute } from '$api/accountBalance';
+import { accountTopupRoute } from '$api/accountTopup';
 import { witnessesRoute } from '$api/witnesses';
 import { WitnessService } from '$indexer/witnessService';
 import { AccountPictures } from '$indexer/accountPictures';
@@ -324,7 +331,8 @@ async function main(): Promise<void> {
 	// are the signed op's. In the background, retried while the chain is out of
 	// reach, so boot never waits on it.
 	keepReloadingRpcDirectory(db, blurt, config, (o) => {
-		if (o.kind === 'merged' && o.added > 0) bootLog.info('rpc_directory_reloaded', { added: o.added });
+		if (o.kind === 'merged' && o.added > 0)
+			bootLog.info('rpc_directory_reloaded', { added: o.added });
 		else if (o.kind === 'rejected') bootLog.warn('rpc_directory_row_unverified_dropped', {});
 		else if (o.kind === 'unreachable') bootLog.info('rpc_directory_reload_deferred', {});
 		else if (o.kind === 'error') bootLog.warn('rpc_directory_reload_skipped', { err: o.error });
@@ -454,8 +462,7 @@ async function main(): Promise<void> {
 	for (const source of multiAssetSources.values()) {
 		source.start();
 	}
-	const priceSource: BlurtPriceSource | null =
-		multiAssetSources.get('BLURT') ?? null;
+	const priceSource: BlurtPriceSource | null = multiAssetSources.get('BLURT') ?? null;
 	// v1.23.2: the other coins' USD prices, for display beside amounts only
 	// (the onion pricenodes, plus one CoinGecko and one CryptoCompare request
 	// for all of them where clearnet is allowed). Stopped below.
@@ -666,11 +673,7 @@ async function main(): Promise<void> {
 	app.use('*', jsonWrites());
 	app.use(
 		'*',
-		bodyCap(
-			config.maxRequestBodyBytes,
-			config.maxBroadcastBodyBytes,
-			config.maxFederationBodyBytes
-		)
+		bodyCap(config.maxRequestBodyBytes, config.maxBroadcastBodyBytes, config.maxFederationBodyBytes)
 	);
 
 	// Versioned API routes. Each route gets its own rate-limit tier
@@ -678,8 +681,25 @@ async function main(): Promise<void> {
 	// list, feedback list, chat history) at the lower `list` limit;
 	// single-resource endpoints (profile, release) at the higher
 	// `resource` limit.
-	app.route('/v1/health', healthRoute(config, poller, priceSource, disagreementMonitors, peerMonitorResults, fxSource, multiAssetSources, headTailer, chatFastDispatcher, chatFastIntake));
-	app.route('/v1/instance', instanceRoute(config, () => poller.currentTreasuryAddresses(), apiDb));
+	app.route(
+		'/v1/health',
+		healthRoute(
+			config,
+			poller,
+			priceSource,
+			disagreementMonitors,
+			peerMonitorResults,
+			fxSource,
+			multiAssetSources,
+			headTailer,
+			chatFastDispatcher,
+			chatFastIntake
+		)
+	);
+	app.route(
+		'/v1/instance',
+		instanceRoute(config, () => poller.currentTreasuryAddresses(), apiDb)
+	);
 	// v1.20.0 (E4): the directory and every SSE stream connect are rate-limited
 	// on the `list` tier (a connect costs a snapshot query), and open streams are
 	// capped in streamCaps.ts. /v1/instances used to be unlimited: one full
@@ -703,7 +723,16 @@ async function main(): Promise<void> {
 
 	const listingFeeApp = new Hono();
 	listingFeeApp.use('*', rateLimit('resource', config.resourceRatePerMin));
-	listingFeeApp.route('/', listingFeeRoute(config, priceSource, multiAssetSources.get('BTC') ?? null, multiAssetSources.get('XMR') ?? null, coinQuotes));
+	listingFeeApp.route(
+		'/',
+		listingFeeRoute(
+			config,
+			priceSource,
+			multiAssetSources.get('BTC') ?? null,
+			multiAssetSources.get('XMR') ?? null,
+			coinQuotes
+		)
+	);
 	app.route('/v1/listing-fee', listingFeeApp);
 
 	// GET /v1/payment-check — is a trade's BTC / XMR payment on chain, how much
@@ -722,7 +751,10 @@ async function main(): Promise<void> {
 				clearnetAllowed: sourceClearnetAllowed(config)
 			})
 		);
-		paymentCheckApp.route('/', paymentCheckRoute({ check: (q, signal) => checker.check(q, signal) }));
+		paymentCheckApp.route(
+			'/',
+			paymentCheckRoute({ check: (q, signal) => checker.check(q, signal) })
+		);
 	}
 	app.route('/v1/payment-check', paymentCheckApp);
 
@@ -756,7 +788,10 @@ async function main(): Promise<void> {
 	// its own order listings; from the consensus activation time such orders
 	// are stored on every instance alike (api/localHiding.ts).
 	setLocalOrderHiding(config);
-	app.route('/v1/orderbook/stream', orderbookStreamRoute(apiDb, poller, config.operatorAccountName));
+	app.route(
+		'/v1/orderbook/stream',
+		orderbookStreamRoute(apiDb, poller, config.operatorAccountName)
+	);
 
 	const orderbookApp = new Hono();
 	orderbookApp.use('*', rateLimit('list', config.listRatePerMin));
@@ -903,6 +938,20 @@ async function main(): Promise<void> {
 	const accountApp = new Hono();
 	accountApp.use('*', rateLimit('resource', config.resourceRatePerMin));
 	accountApp.route('/', accountBalanceRoute(blurt));
+	// v1.24.10: whether this instance's low-balance top-up would refill an
+	// account (the chat's "a free top-up is on its way" line). DB only.
+	accountApp.route(
+		'/',
+		accountTopupRoute(db, {
+			relayAccount: config.relayAccount,
+			instanceOperatorTag: config.instanceOperatorTag,
+			thresholdBlurt: config.lowBalanceThresholdBlurt,
+			amountBlurt: config.lowBalanceRefillAmountBlurt,
+			activityWindowDays: config.lowBalanceActivityWindowDays,
+			refillCooldownDays: config.lowBalanceRefillCooldownDays,
+			intervalMs: config.lowBalanceRefillIntervalMs
+		})
+	);
 	accountApp.route('/', accountHistoryRoute(blurt));
 	accountApp.route('/', accountKeysRoute(blurt, { onAgreedPostingKey: notePostingKeyFromQuorum }));
 	app.route('/v1/account', accountApp);
@@ -1366,10 +1415,9 @@ async function main(): Promise<void> {
 		const closeIdle = (server as unknown as { closeIdleConnections?: () => void })
 			.closeIdleConnections;
 		if (typeof closeIdle === 'function') closeIdle.call(server);
-		await Promise.race([
-			httpClose,
-			new Promise<void>((r) => setTimeout(r, 5_000))
-		]).catch(() => undefined);
+		await Promise.race([httpClose, new Promise<void>((r) => setTimeout(r, 5_000))]).catch(
+			() => undefined
+		);
 
 		// Then the DB pools.
 		await Promise.all([apiDb.close(), db.close()]);

@@ -128,12 +128,13 @@ The Morphit relay pays for these BLURT-cost activities:
    paid from the relay's running balance.
 
 3. **Low-balance auto-refill (ADR-0010 §3)** — when a
-   user runs critically low on BLURT (default threshold
-   0.5 BLURT) and they've been active recently, your
-   indexer signals the relay to top them up with a small
-   refill (default 1 BLURT).  This keeps active users
-   from getting stuck mid-flow because they ran out of
-   chain gas.
+   user runs low on BLURT (default threshold 1.5 BLURT)
+   and they've been active recently (a fee-paid order on
+   your instance, or signed up by your relay and chatting),
+   your indexer signals the relay to top them up (default
+   2 BLURT, at most every 3 days, checked every hour).
+   This keeps active users from getting stuck mid-trade
+   because they ran out of chain gas.
 
 4. **Routine relay ops** — chat-identity registrations,
    feedback ops, etc.  These are small (sub-BLURT) but

@@ -165,6 +165,13 @@ in the last N days; exact threshold operator-configured). This
 keeps grandma from getting stuck mid-session without BLURT to
 pay bandwidth.
 
+*Update (v1.24.10, ADR-0055):* the defaults are now a 2 BLURT top-up
+below 1.5 BLURT (about seven short chat messages), scanned every hour,
+and a member the relay signed up who has sent a chat message recently
+counts as active, as does one who posted a fee-paid order on the
+instance. A buyer who only answered other people's orders had never
+qualified, and ran out mid-trade.
+
 Grifter exploitation: a bot signing up many accounts to farm
 the 1 BLURT dust still needs real counterparty trades (or
 Morphit ops) to trigger the refill. Dust value is $0.002 per
