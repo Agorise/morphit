@@ -167,6 +167,17 @@ shows:
   `upgradeStopSignal` already did. Reproduced by keeping the child busy for 300 ms after it starts
   its slow step: the old tests fail, the new ones pass. The upgrade itself is unchanged (it starts
   the installed child with `node dist/main.js`).
+- The next commit's integration job failed one speed check: the orderbook page at 50,000 reviews
+  took a median of 643 ms against a fixed 600 ms. Nothing it measures changed in this release;
+  the CI runner has slowed (this test file went from 1.6 s in November to 3.1 s now, about 2.3x a
+  quiet machine). The page is now timed against a yardstick measured on the same machine in the
+  same run, alternating with the page: the work every page did before v1.23.5 (NUMERIC POWER twice
+  per review over the whole table). A quiet machine runs the page in a fifth to a third of it, and
+  a slow machine slows both alike. What a timing check cannot see reliably, a page whose decay
+  falls back to NUMERIC (about 2x slower, inside a busy runner's noise), is now checked exactly:
+  `reputation-decay-sql-constant-parity-smoke` requires the decay to be computed in double
+  precision, and fails on either cast removed. The other timing limits in the tests and smokes were
+  checked against measured times and have room.
 
 ### Dependencies
 

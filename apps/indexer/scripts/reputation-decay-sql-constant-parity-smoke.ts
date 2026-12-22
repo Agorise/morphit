@@ -102,6 +102,17 @@ if (generated.includes(`${REPUTATION_DECAY_HALF_LIFE_DAYS * 86400}.0`)) {
 } else {
 	bad('decayWeightSql', `does not use the canonical half-life: ${generated}`);
 }
+// v1.24.11: the decay is computed in DOUBLE PRECISION, base and exponent both.
+// In NUMERIC, POWER costs about 20 µs a call and doubles the orderbook page's
+// time at 50,000 reviews; the page-time test cannot tell that apart from a
+// busy machine, so the type is checked here, exactly.
+if (
+	/^POWER\(0\.5::float8, EXTRACT\(EPOCH FROM \(NOW\(\) - created_at\)\)::float8 \/ /.test(generated)
+) {
+	ok('decayWeightSql computes in DOUBLE PRECISION (base and exponent cast to float8)');
+} else {
+	bad('decayWeightSql', `is not computed in DOUBLE PRECISION (NUMERIC POWER is ~20 µs a call): ${generated}`);
+}
 
 console.log('\n' + '─'.repeat(56));
 if (fail === 0) {
