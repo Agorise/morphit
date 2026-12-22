@@ -904,7 +904,13 @@ describe('a heal phase stopped at its time limit', () => {
 			MORPHIT_UPGRADE_WARNINGS_FILE: join(d, 'w'),
 			MORPHIT_UPGRADE_QUESTIONS_FILE: join(d, 'q')
 		};
-		const child = spawn(join(REPO, 'node_modules/.bin/tsx'), [runner], { env });
+		// Plain node with tsx's loader, as the upgrade starts the installed child:
+		// the SIGTERM below reaches this process, not tsx's wrapper (which kills a
+		// child that has not answered within 30 ms).
+		const child = spawn(process.execPath, ['--import', 'tsx', runner], {
+			cwd: join(REPO, 'apps/ops-cli'),
+			env
+		});
 		let out = '';
 		const slow = new Promise<void>((res) => {
 			const on = (b: Buffer): void => {

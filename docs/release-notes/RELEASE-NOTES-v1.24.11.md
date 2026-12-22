@@ -158,6 +158,15 @@ shows:
   stand-in has started (`ops/test/pin-indexer-snapshot-harness.sh`). Reproduced by starting the
   stand-in 1.5 s late: the old harness fails with the same 4 checks, the new one passes. The
   publish script is unchanged.
+- The v1.24.11 commit's smoke pulse failed one ops-cli test: a heal child stopped at its time
+  limit did not print what it had not done. The test ran the child through the `tsx` command
+  and sent SIGTERM to it; tsx passes the signal on and kills its child outright when that child
+  has not answered within 30 ms, which a busy runner can exceed. Three tests did this
+  (`upgradeLastWord`, `upgradeHealNoWait`, `upgradeOutput`); they now start the child the way the
+  upgrade does, with plain node (`node --import tsx`), so the signal reaches it directly, as
+  `upgradeStopSignal` already did. Reproduced by keeping the child busy for 300 ms after it starts
+  its slow step: the old tests fail, the new ones pass. The upgrade itself is unchanged (it starts
+  the installed child with `node dist/main.js`).
 
 ### Dependencies
 

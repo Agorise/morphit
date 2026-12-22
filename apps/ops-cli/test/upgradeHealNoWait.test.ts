@@ -109,7 +109,13 @@ describe('a heal child stopped by the old upgrader says what did not run', () =>
 					`console.log('FINISHED');`
 				].join('\n')
 			);
-			const child = spawn(TSX, [runner], { stdio: ['pipe', 'pipe', 'pipe'] });
+			// Plain node with tsx's loader, as the upgrade starts the installed
+			// child: the SIGTERM below reaches this process, not tsx's wrapper
+			// (which kills a child that has not answered within 30 ms).
+			const child = spawn(process.execPath, ['--import', 'tsx', runner], {
+				cwd: OPS,
+				stdio: ['pipe', 'pipe', 'pipe']
+			});
 			const closed = new Promise<number | null>((res) => child.on('close', (c) => res(c)));
 			let out = '';
 			let seen = (): void => undefined;

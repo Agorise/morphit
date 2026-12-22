@@ -27,7 +27,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OPS, REPO, TSX, stub } from './helpers/pty.ts';
+import { OPS, REPO, stub } from './helpers/pty.ts';
 
 const UPGRADE = join(OPS, 'src', 'commands', 'upgrade.ts');
 const TERM = join(OPS, 'src', 'render', 'term.ts');
@@ -382,7 +382,13 @@ async function runChild(
 			`console.log('CHILD DONE');`
 		].join('\n')
 	);
-	const child = spawn(TSX, [runner], {
+	// Plain node with tsx's loader, as the upgrade starts the installed child
+	// (`node dist/main.js`): the SIGTERM below reaches the process under test
+	// itself. Through the tsx command it would reach tsx's wrapper, which kills
+	// its child outright when that child has not answered within 30 ms (a busy
+	// CI runner), so the child's last lines were lost.
+	const child = spawn(process.execPath, ['--import', 'tsx', runner], {
+		cwd: OPS,
 		stdio: ['pipe', 'pipe', 'pipe'],
 		env: { ...process.env, MORPHIT_UPGRADE_SUMMARIZES: '1', ...(opts.env ?? {}) }
 	});
