@@ -33,4 +33,8 @@ export interface PriceQuote {
 	readonly fetchedAt: number;
 	/** Identifier of the source that produced this quote ("indexer"). */
 	readonly source: string;
+	/** (v1.24.11) Where the indexer's price came from, when it says
+	 *  (/v1/listing-fee `blurt_price_source`: 'cexius', 'blurt_price_feed',
+	 *  'federated', 'morphit_native', …). BLURT only. */
+	readonly origin?: string;
 }

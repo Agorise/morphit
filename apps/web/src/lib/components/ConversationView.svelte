@@ -46,6 +46,7 @@
 	import LeaveFeedbackForm from '$components/LeaveFeedbackForm.svelte';
 	import ChatComposer from '$components/ChatComposer.svelte';
 	import FirstTradeHelper from '$components/FirstTradeHelper.svelte';
+	import SafeTradeLine from '$components/SafeTradeLine.svelte';
 	import ChatNotificationNudge from '$components/ChatNotificationNudge.svelte';
 	import IdentityLabel from '$components/IdentityLabel.svelte';
 	import NewTraderChip from '$components/NewTraderChip.svelte';
@@ -106,7 +107,21 @@
 		shortMessageCost,
 		LOW_BLURT_WARN_AT
 	} from '$lib/balance/lowBlurt';
-	import { peerRatingOf, starGlyphs, tradeDoneView, type Stars } from '$lib/trades/tradeDone';
+	import {
+		opensCard,
+		peerRatingOf,
+		sendsBlurt,
+		starGlyphs,
+		tradeDoneView,
+		type Stars
+	} from '$lib/trades/tradeDone';
+	import { blurtMovedBetween, type BlurtMoved } from '$lib/trades/chainBlurt';
+	import { ownerMayAutoComplete } from '$lib/trades/autoComplete';
+	import { autoCompleteCounterparty } from '$lib/orders/myOrdersActions';
+	import { broadcastOrderComplete } from '$blurt/ops/order';
+	import { recordComplete } from '$lib/orders/recentCompletes';
+	import { fetchAccountHistory } from '$lib/blurt/accountHistory';
+	import { formatBlurtAmount } from '$lib/orders/fee';
 	import {
 		sentReviewFor,
 		sentReviewsTick,
@@ -146,6 +161,7 @@
 	import MailingAddressModal from '$components/MailingAddressModal.svelte';
 	import ShipmentModal from '$components/ShipmentModal.svelte';
 	import PayBlurtModal from '$components/PayBlurtModal.svelte';
+	import TrustMarker from '$components/TrustMarker.svelte';
 	import { decodePayload, encodeFundsSentPayload, type FundsSentPayload } from '$lib/chat/payload';
 	import { legLedger, legPaymentsFor, recordLegPayment } from '$lib/chat/legLedger';
 	import { chainAckedFor, rememberChainAck } from '$lib/chat/chainAckMemory';
@@ -153,7 +169,7 @@
 	import { chatAssetFromTicker, getAsset } from '$lib/assets/registry';
 	import { isGoodsAsset } from '@morphit/asset-registry';
 	import { computeOrderPayAmount } from '$lib/orders/payAmount';
-	import { fetchFxRates } from '$lib/orders/fx';
+	import { fetchFxRates, fiatToUsd } from '$lib/orders/fx';
 	import { fiatPerCoin } from '$lib/orders/coinValue';
 	import { isOrderLive } from '$lib/orders/orderExpiry';
 	import { nowMs } from '$lib/stores/now';
@@ -445,7 +461,8 @@
 		if (orderPermlink === undefined || !me || !feedbackChecked) return;
 		// v1.24.10: also when the peer finished or the card was opened by hand
 		// (before, only after a receipt this device remembered).
-		if (!tradeSettled && !manualRateOpen && peerRatingOfMe === null) return;
+		// v1.24.11: or when the chain shows the BLURT moved.
+		if (!tradeSettled && !manualRateOpen && peerRatingOfMe === null && !chainMoved) return;
 		if (myFeedbackForPeer !== null) return;
 		const ref = reviewRefOf(me, peer, orderPermlink, mySentReview);
 		return watchSentReview(ref).subscribe((v) => (reviewVerdict = v));
@@ -483,6 +500,67 @@
 	/** "Not yet" was answered on the owner prompt (this visit). */
 	let notYetSaid = $state(false);
 	let composerPrefill = $state<{ text: string; nonce: number } | null>(null);
+	// ─── v1.24.11: the chain finishes a BLURT trade ──────────────────
+	//  A one-leg BLURT order settles with a BLURT transfer, which may be sent
+	//  from any wallet (2026-12-20: from the seller's own, with no receipt in
+	//  the chat). Read our own history (through the indexer, as the wallet
+	//  does) for the transfers between us since the trade began.
+	const blurtTrade = $derived(
+		orderRecord !== null && orderRecord.asset === 'BLURT' && !isCryptoForCrypto(orderRecord)
+	);
+	const iSendBlurt = $derived(orderRecord !== null && sendsBlurt(orderIsMine, orderRecord.side));
+	/** When this trade began: our first message about the order (else the
+	 *  order's own time). A transfer before it belongs to another trade. */
+	const tradeSinceMs = $derived.by((): number | null => {
+		let first: number | null = null;
+		for (const m of messages) {
+			if (m.createdAt === null) continue;
+			if (
+				m.orderPermlink !== undefined &&
+				m.orderPermlink !== null &&
+				m.orderPermlink !== orderPermlink
+			)
+				continue;
+			const at = m.createdAt.getTime();
+			if (first === null || at < first) first = at;
+		}
+		if (first !== null) return first;
+		const created = orderRecord?.created_at ? Date.parse(orderRecord.created_at) : NaN;
+		return Number.isFinite(created) ? created : null;
+	});
+	/** BLURT moved between us since then; null until read (or when it cannot be). */
+	let chainBlurt = $state<BlurtMoved | null>(null);
+	const chainMoved = $derived(
+		blurtTrade && chainBlurt !== null && (chainBlurt.in > 0 || chainBlurt.out > 0)
+	);
+	/** Read the chain for a BLURT order, or a crypto-for-crypto order paid in
+	 *  BLURT (v1.24.11: the owner's app completes the order when the BLURT
+	 *  he was to receive is there). */
+	const chainReadWanted = $derived(
+		blurtTrade ||
+			(orderRecord !== null &&
+				orderRecord.status === 'live' &&
+				(orderRecord.asset === 'BLURT' ||
+					(orderRecord.payment_methods ?? []).includes('pay_blurt')))
+	);
+	async function readChainBlurt(): Promise<void> {
+		const since = tradeSinceMs;
+		if (!chainReadWanted || since === null || !me || !peer) return;
+		const r = await fetchAccountHistory(
+			resolveOrigin(MORPHIT_INDEXER_ORIGIN),
+			me,
+			-1,
+			300,
+			fetch,
+			true
+		);
+		if (viewDestroyed || r.kind !== 'ok') return;
+		chainBlurt = blurtMovedBetween(r.entries, me, peer, since);
+	}
+	$effect(() => {
+		if (!chainReadWanted) return;
+		untrack(() => void readChainBlurt().catch(() => undefined));
+	});
 	const TRADE_DONE_REFRESH_MS = 60_000;
 	let tradeDoneReading = false;
 	async function refreshTradeDone(): Promise<void> {
@@ -511,6 +589,8 @@
 				orderRecord = order.item;
 				orderOwner = order.owner;
 			}
+			// v1.24.11: and the chain, for a BLURT order.
+			if (chainReadWanted) await readChainBlurt();
 		} catch {
 			/* best-effort: the menu's "Trade complete" works without it */
 		} finally {
@@ -550,7 +630,11 @@
 			peerRating: peerRatingOfMe,
 			iRated: iRatedPeer,
 			receiptFromPeer: myTrade?.receiptFromPeer === true,
-			receiptFromMe: myTrade?.receiptFromMe === true
+			receiptFromMe: myTrade?.receiptFromMe === true,
+			blurtTrade,
+			iSendBlurt,
+			blurtIn: chainBlurt?.in ?? null,
+			blurtOut: chainBlurt?.out ?? null
 		})
 	);
 	/** The line / prompt above the composer (not while the card is open). */
@@ -559,7 +643,10 @@
 			feedbackChecked &&
 			$isUnlocked &&
 			!$isPairedReadOnly &&
-			(tradeDone.kind === 'peer_finished' || (tradeDone.kind === 'owner_confirm' && !notYetSaid))
+			(tradeDone.kind === 'peer_finished' ||
+				tradeDone.kind === 'blurt_arrived' ||
+				tradeDone.kind === 'blurt_sent' ||
+				(tradeDone.kind === 'owner_confirm' && !notYetSaid))
 	);
 	function openRateCard(): void {
 		closeOverflowMenu();
@@ -629,8 +716,19 @@
 			!$isPairedReadOnly &&
 			(manualRateOpen ||
 				reviewVerdict.kind === 'resend' ||
-				(tradeDone.kind === 'auto_card' && !feedbackDismissed))
+				(opensCard(tradeDone) && !feedbackDismissed))
 	);
+	/** v1.24.11: the card is part of the message list now; when it opens by
+	 *  itself and the reader is at the bottom, bring it into view. */
+	const feedbackCardShown = $derived(
+		orderPermlink !== undefined && canLeaveFeedback && !(feedbackDismissed && !manualRateOpen)
+	);
+	$effect(() => {
+		if (!feedbackCardShown) return;
+		untrack(() => {
+			if (userAtBottom) void tick().then(() => scrollToBottom(true));
+		});
+	});
 	function onChatFeedbackSuccess(): void {
 		justSubmittedFeedback = true;
 		manualRateOpen = false;
@@ -1167,6 +1265,10 @@
 		/** v1.23.2: what one BLURT is worth in the order's currency, for the
 		 *  "(≈11 BRL)" beside the amount (absent when unknown). */
 		fiatPerUnit?: { readonly value: number; readonly currency: string };
+		/** v1.24.11: the amount the other side asked for (a pill, or the
+		 *  newest ask in the thread). It fills the field, which stays
+		 *  editable; the dialog says how far the typed amount is from it. */
+		askedAmount?: number;
 	} | null>(null);
 
 	async function fetchAdmission(): Promise<void> {
@@ -1295,11 +1397,17 @@
 		memo?: string;
 		orderPermlink?: string;
 	}): void {
+		// v1.24.11 (2026-12-21 chat): the asked amount fills the field but stays
+		// editable — a seller who wants to sell at the live rate could not
+		// change it. The dialog says what was asked and warns when less is sent.
+		const asked = Number.isFinite(args.amount) && args.amount > 0;
 		payBlurtArgs = {
 			recipient: args.recipient,
 			amount: args.amount,
 			memo: args.memo ?? '',
-			orderPermlink: args.orderPermlink
+			orderPermlink: args.orderPermlink,
+			amountEditable: true,
+			...(asked ? { askedAmount: args.amount } : {})
 		};
 	}
 
@@ -1490,10 +1598,15 @@
 
 	function scrollToBottom(smooth: boolean = true): void {
 		if (!scrollEl) return;
-		scrollEl.scrollTo({
-			top: scrollEl.scrollHeight,
-			behavior: smooth ? 'smooth' : 'auto'
-		});
+		// An engine without Element.scrollTo (old browsers, jsdom) still scrolls.
+		if (typeof scrollEl.scrollTo === 'function') {
+			scrollEl.scrollTo({
+				top: scrollEl.scrollHeight,
+				behavior: smooth ? 'smooth' : 'auto'
+			});
+		} else {
+			scrollEl.scrollTop = scrollEl.scrollHeight;
+		}
 		unreadWhileScrolledUp = 0;
 	}
 
@@ -2639,7 +2752,9 @@
 			amount: asked ? amount : orderIsBlurt ? (payPrefillAmount ?? 0) : 0,
 			memo: ask.memo ?? '',
 			orderPermlink: orderPermlink ?? undefined,
-			amountEditable: !asked,
+			// v1.24.11: an asked amount is filled in but stays editable.
+			amountEditable: true,
+			...(asked ? { askedAmount: amount } : {}),
 			...(orderIsBlurt && payFiatPerUnit !== null ? { fiatPerUnit: payFiatPerUnit } : {})
 		};
 		return true;
@@ -2700,6 +2815,27 @@
 	// leave the field blank) whenever it can't be derived safely — for a money
 	// field, blank always beats a confidently-wrong seed.
 	let fxTable = $state<FxResponse | null>(null);
+
+	/** v1.24.11 (M4): what the trade can be worth in USD — the order's maximum
+	 *  (or its minimum), in its currency, through the instance's FX table. */
+	const orderUsdValue = $derived.by((): number | null => {
+		const o = orderRecord;
+		if (!o) return null;
+		const amount = o.amount_max ?? o.amount_min;
+		if (amount === null || !Number.isFinite(amount)) return null;
+		return o.fiat_currency.toUpperCase() === 'USD'
+			? amount
+			: fiatToUsd(fxTable, amount, o.fiat_currency);
+	});
+	$effect(() => {
+		const o = orderRecord;
+		if (!o || o.fiat_currency.toUpperCase() === 'USD' || fxTable !== null) return;
+		void fetchFxRates(resolveOrigin(MORPHIT_INDEXER_ORIGIN), fetch)
+			.then((res) => {
+				if (res.kind === 'ok' && fxTable === null) fxTable = res.table;
+			})
+			.catch(() => undefined);
+	});
 
 	$effect(() => {
 		const o = orderRecord;
@@ -2781,6 +2917,97 @@
 		if (pre === null || !o || o.amount_min === null || !(pre.amount > 0)) return null;
 		const value = o.amount_min / pre.amount;
 		return Number.isFinite(value) && value > 0 ? { value, currency: o.fiat_currency } : null;
+	});
+	/** v1.24.11: where the market price behind a BLURT pre-fill came from
+	 *  (the indexer's `blurt_price_source`), for "Market price from Cexius
+	 *  trades" in the Pay dialog. Only when the pre-fill rides on the market
+	 *  price (a spread order); undefined otherwise. */
+	const payRateSource = $derived.by((): string | undefined => {
+		const pre = payPrefill;
+		const o = orderRecord;
+		if (pre === null || !pre.approximate || !o || o.asset !== 'BLURT') return undefined;
+		return $priceStore.BLURT?.origin;
+	});
+	// ─── v1.24.11: the owner's app completes the order on the chain's proof ──
+	//  2026-12-21: both sides posted receipts, the coins had moved, and the
+	//  order still said "Paid" because only its owner can mark it complete.
+	//  When the chain proves he got what he was to get and he has done his own
+	//  part (lib/trades/autoComplete.ts), his app marks it complete naming the
+	//  peer, with his own key, once.
+	/** The owner's own newest BLURT ask for this order (amount), or null. */
+	const myBlurtAsk = $derived.by((): number | null => {
+		for (let i = messages.length - 1; i >= 0; i--) {
+			const m = messages[i]!;
+			if (m.sender !== me || m.decryptFailed) continue;
+			const d = decodePayload(m.text);
+			if (d.kind !== 'address' || d.payload.method !== 'blurt') continue;
+			const order = d.payload.orderPermlink ?? m.orderPermlink ?? null;
+			if (order !== null && order !== orderPermlink) continue;
+			const n = d.payload.amount !== undefined ? Number(d.payload.amount) : NaN;
+			return Number.isFinite(n) && n > 0 ? n : null;
+		}
+		return null;
+	});
+	const ownerReceives = $derived.by((): 'blurt' | 'other_coin' | 'fiat' => {
+		const o = orderRecord;
+		if (!o || isGoodsAsset(o.asset)) return 'fiat';
+		if (legPlan !== null) {
+			// Two-leg: he receives the payment coin when he sends the asset.
+			const coin = legPlan.iSendAsset ? (legPayment?.receipt.method ?? null) : legPlan.asset;
+			if (coin === null) return 'fiat';
+			return coin === 'blurt' ? 'blurt' : 'other_coin';
+		}
+		// One-leg: the owner of a buy order receives the coin; a seller, fiat.
+		if (o.side !== 'buy') return 'fiat';
+		return o.asset === 'BLURT' ? 'blurt' : 'other_coin';
+	});
+	const ownerAutoComplete = $derived(
+		ownerMayAutoComplete({
+			orderLive: orderRecord?.status === 'live',
+			orderIsMine,
+			ownerReceives,
+			twoLeg: legPlan !== null,
+			receiptFromMe: myTrade?.receiptFromMe === true,
+			blurtIn: chainBlurt?.in ?? null,
+			blurtAsked: myBlurtAsk,
+			// The order minimum in BLURT, only when BLURT is the order's asset.
+			blurtOrderMin:
+				orderRecord?.asset === 'BLURT' && (legPlan === null || !legPlan.iSendAsset)
+					? (payPrefill?.amount ?? null)
+					: null,
+			// The payment check is of the coin HE receives only when he sends the asset.
+			legVerdict: legPlan !== null && legPlan.iSendAsset ? legVerdict : null,
+			oneLegPaidInFull:
+				orderRecord !== null && autoCompleteCounterparty(orderRecord, myTrade ?? undefined) === peer
+		})
+	);
+	let autoCompleteSent = false;
+	$effect(() => {
+		if (
+			!ownerAutoComplete ||
+			autoCompleteSent ||
+			!orderPermlink ||
+			!$isUnlocked ||
+			$isPairedReadOnly
+		)
+			return;
+		const live = $liveIdentity;
+		if (!live) return;
+		const permlink = orderPermlink;
+		autoCompleteSent = true; // before the await: once
+		void broadcastOrderComplete(live, permlink, peer)
+			.then(() => {
+				if (viewDestroyed) return;
+				recordComplete(permlink);
+				if (orderRecord && orderRecord.permlink === permlink) {
+					orderRecord = { ...orderRecord, status: 'completed', completed_counterparty: peer };
+				}
+				showToast($_('chat.trade_done.auto_completed', { values: { peer } }) as string, 'success');
+			})
+			.catch((err: unknown) => {
+				console.warn('[chat] auto-complete failed', err);
+				autoCompleteSent = false;
+			});
 	});
 	/** String form for FundsSentModal.initialAmount (empty = no seed). */
 	const payPrefillStr = $derived(payPrefillAmount !== null ? String(payPrefillAmount) : '');
@@ -2989,6 +3216,8 @@
 								{$_('reputation.partners_line', { values: { n: peerReputation.partners } })}
 							</div>
 						{/if}
+						<!-- v1.24.11 (ADR-0055 M3): how the peer sits in YOUR circle of trust. -->
+						<TrustMarker account={peer} />
 					</div>
 
 					<!-- Kebab: last item of the identity row, so its top is level with
@@ -3214,6 +3443,112 @@
 		{/if}
 	</div>
 
+	{#if orderPermlink && showTradeDoneLine}
+		<!-- v1.24.10: the other side finished first. v1.24.11: or the chain shows
+		     the BLURT moved; pinned under the header (not at the very bottom,
+		     where it was missed), with a bold border. -->
+		<section
+			class="mx-2 mt-2 flex flex-none flex-col gap-2 rounded-xl border-2 border-morphit-emerald bg-white p-3 dark:bg-ink-900"
+			aria-label={$_('chat.trade_done.title') as string}
+			data-testid="chat-trade-done"
+		>
+			{#if tradeDone.kind === 'peer_finished'}
+				<p class="flex items-center gap-1.5 text-sm font-bold text-morphit-emerald">
+					<span aria-hidden="true">✓</span>{$_('chat.trade_done.title')}
+				</p>
+				<p class="text-sm text-ink-800 dark:text-ink-100">
+					{#if tradeDone.completed && tradeDone.rating !== null}
+						{$_('chat.trade_done.peer_completed_and_rated', { values: { peer } })}
+					{:else if tradeDone.completed}
+						{$_('chat.trade_done.peer_completed', { values: { peer } })}
+					{:else}
+						{$_('chat.trade_done.peer_rated', { values: { peer } })}
+					{/if}
+					{#if tradeDone.rating !== null}
+						<span
+							role="img"
+							class="tracking-wider text-morphit-emerald"
+							aria-label={$_('chat.trade_done.stars_aria', {
+								values: { n: tradeDone.rating }
+							}) as string}>{starGlyphs(tradeDone.rating)}</span
+						>
+					{/if}
+				</p>
+				<p class="text-xs text-ink-600 dark:text-ink-300">
+					{$_('chat.trade_done.your_turn', { values: { peer } })}
+				</p>
+				<button
+					type="button"
+					class="min-h-11 rounded-lg bg-[var(--morphit-btn-face)] px-4 py-2 text-sm font-bold text-morphit-btn-text hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald"
+					data-testid="chat-trade-done-rate"
+					onclick={openRateCard}
+				>
+					{$_('chat.trade_done.rate_cta', { values: { peer } })}
+				</button>
+			{:else if tradeDone.kind === 'blurt_arrived' || tradeDone.kind === 'blurt_sent'}
+				<p class="flex items-center gap-1.5 text-sm font-bold text-morphit-emerald">
+					<span aria-hidden="true">✓</span>{$_('chat.trade_done.on_chain_title')}
+				</p>
+				<p class="text-sm text-ink-800 dark:text-ink-100" data-testid="chat-trade-done-chain">
+					{#if tradeDone.kind === 'blurt_arrived'}
+						{$_('chat.trade_done.blurt_arrived', {
+							values: { peer, amount: formatBlurtAmount(tradeDone.amount) }
+						})}
+					{:else}
+						{$_('chat.trade_done.blurt_sent', {
+							values: { peer, amount: formatBlurtAmount(tradeDone.amount) }
+						})}
+					{/if}
+				</p>
+				<p class="text-xs text-ink-600 dark:text-ink-300">
+					{tradeDone.kind === 'blurt_arrived'
+						? $_('chat.trade_done.blurt_arrived_ask', { values: { peer } })
+						: $_('chat.trade_done.blurt_sent_ask', { values: { peer } })}
+				</p>
+				{#if !canLeaveFeedback}
+					<button
+						type="button"
+						class="min-h-11 rounded-lg bg-[var(--morphit-btn-face)] px-4 py-2 text-sm font-bold text-morphit-btn-text hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald"
+						data-testid="chat-trade-done-rate"
+						onclick={openRateCard}
+					>
+						{$_('chat.trade_done.rate_cta', { values: { peer } })}
+					</button>
+				{/if}
+			{:else if tradeDone.kind === 'owner_confirm'}
+				<p class="text-sm text-ink-800 dark:text-ink-100">
+					{$_('chat.trade_done.owner_says_done', { values: { peer } })}
+					<span
+						role="img"
+						class="tracking-wider text-morphit-emerald"
+						aria-label={$_('chat.trade_done.stars_aria', {
+							values: { n: tradeDone.rating }
+						}) as string}>{starGlyphs(tradeDone.rating)}</span
+					>
+				</p>
+				<p class="text-xs text-ink-600 dark:text-ink-300">{$_('chat.trade_done.owner_agree')}</p>
+				<div class="flex gap-2">
+					<button
+						type="button"
+						class="min-h-11 flex-[1.4] rounded-lg bg-[var(--morphit-btn-face)] px-3 py-2 text-sm font-bold text-morphit-btn-text hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald"
+						data-testid="chat-trade-done-yes"
+						onclick={openRateCard}
+					>
+						{$_('chat.trade_done.yes_complete')}
+					</button>
+					<button
+						type="button"
+						class="min-h-11 flex-1 rounded-lg border border-ink-300 px-3 py-2 text-sm font-bold text-ink-800 hover:bg-ink-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:border-ink-600 dark:text-ink-100 dark:hover:bg-ink-800"
+						data-testid="chat-trade-done-not-yet"
+						onclick={answerNotYet}
+					>
+						{$_('chat.trade_done.not_yet')}
+					</button>
+				</div>
+			{/if}
+		</section>
+	{/if}
+
 	<!-- One-time nudge to enable web-push chat notifications so the user
 	     is pinged when the counterparty replies (tab closed = still
 	     delivered). Self-suppressing; rides the existing push system only
@@ -3254,6 +3589,17 @@
 		     of being a dead zone. Self-suppressing (only for users who
 		     have never given feedback), collapsed by default. -->
 		<FirstTradeHelper {orderPermlink} />
+		<!-- v1.24.11 (ADR-0055 M4): the first time two people trade, a plan. -->
+		{#if orderPermlink && me && $isUnlocked}
+			<SafeTradeLine
+				{me}
+				{peer}
+				{orderPermlink}
+				peerTrades={peerReputation?.trades ?? null}
+				peerScore={peerReputation?.score ?? null}
+				orderUsd={orderUsdValue}
+			/>
+		{/if}
 		{#if !hasMessages}
 			<div class="flex h-full items-center justify-center text-center">
 				<p class="max-w-sm text-sm text-ink-500 dark:text-ink-400">
@@ -3324,6 +3670,75 @@
 				{/each}
 			</ul>
 		{/if}
+		<!-- v1.5.0 — bidirectional feedback: once a trade has settled (a Payment
+		     Receipt landed), either party can review the other right from the
+		     chat. v1.24.11: INSIDE the message list, after the last message, so
+		     the whole history and the card scroll together in one frame — as a
+		     fixed panel above the composer it squeezed the history into a sliver
+		     with a tiny scroll bar on a laptop screen (2026-12-21). -->
+		{#if orderPermlink}
+			{#if canLeaveFeedback && !(feedbackDismissed && !manualRateOpen)}
+				<!-- no green border/tint on the "Mark this trade
+				     complete" card; the LeaveFeedbackForm inside carries its own subtle
+				     card styling, so this is just spacing now. -->
+				<div class="mx-2 mb-2">
+					<!-- v1.5.5 — completeOwnedOrder: this panel is headed "Mark this
+					     trade complete", so when the cited order is OURS, submitting
+					     must actually mark it complete (naming the peer as the
+					     counterparty so both sides get trade credit). Gated on
+					     orderIsMine because a chat may equally be about the PEER's
+					     order — completing is owner-only, and in that direction it's
+					     the peer's job. tester3 owned the order and reviewed
+					     from here, which is exactly why it sat "Live" forever. -->
+					{#if reviewVerdict.kind === 'resend'}
+						<p class="mb-1 text-xs text-ink-600 dark:text-ink-300" data-testid="chat-review-resend">
+							{$_('chat.feedback.resend_now', { values: { peer } })}
+						</p>
+					{/if}
+					<!-- The completion goes along unless it would change nothing: the
+					     order already completed naming this peer. An order completed
+					     with no partner named still gets this peer named (the indexer
+					     lets the owner fill it in), which is both the partner's trade
+					     credit and, from 1 November, what proves the trade. -->
+					<LeaveFeedbackForm
+						{orderPermlink}
+						prefillSubject={peer}
+						lockSubject={true}
+						completeOwnedOrder={orderIsMine &&
+							!(orderRecord?.status === 'completed' && orderRecord.completed_counterparty != null)}
+						resend={reviewResend}
+						onSuccess={onChatFeedbackSuccess}
+						onCancel={() => {
+							feedbackDismissed = true;
+							manualRateOpen = false;
+						}}
+					/>
+				</div>
+			{:else if reviewNotCounted}
+				<p
+					class="mx-2 mb-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-ink-700 dark:bg-amber-950/30 dark:text-ink-200"
+					role="status"
+					data-testid="chat-review-not-counted"
+				>
+					{#if reviewNotCounted.kind === 'needs_transfer'}
+						{$_('chat.feedback.not_counted_needs_transfer', {
+							values: {
+								peer,
+								from: reviewNotCounted.from,
+								to: reviewNotCounted.to,
+								date: formatDayMonthTime(reviewNotCounted.after)
+							}
+						})}
+					{:else if reviewNotCounted.kind === 'later'}
+						{$_('chat.feedback.not_counted_later', {
+							values: { peer, date: formatDayMonthTime(reviewNotCounted.from) }
+						})}
+					{:else}
+						{$_('chat.feedback.not_counted', { values: { peer } })}
+					{/if}
+				</p>
+			{/if}
+		{/if}
 	</div>
 
 	<!-- "N new messages ↓" pill when the user is scrolled up and new messages arrived. -->
@@ -3340,147 +3755,6 @@
 				{$_('chat.new_messages_pill', { values: { n: unreadWhileScrolledUp } })} ↓
 			</button>
 		</div>
-	{/if}
-
-	<!-- v1.5.0 — bidirectional feedback: once a trade has settled (a Payment
-	     Receipt landed), either party can review the other right from the
-	     chat. Sits directly below the last message, above the composer. -->
-	{#if orderPermlink && showTradeDoneLine}
-		<!-- v1.24.10: the other side finished first. -->
-		<section
-			class="mx-2 mb-2 flex flex-col gap-2 rounded-xl border border-morphit-emerald bg-white p-3 dark:bg-ink-900"
-			aria-label={$_('chat.trade_done.title') as string}
-			data-testid="chat-trade-done"
-		>
-			{#if tradeDone.kind === 'peer_finished'}
-				<p class="flex items-center gap-1.5 text-sm font-bold text-morphit-emerald">
-					<span aria-hidden="true">✓</span>{$_('chat.trade_done.title')}
-				</p>
-				<p class="text-sm text-ink-800 dark:text-ink-100">
-					{#if tradeDone.completed && tradeDone.rating !== null}
-						{$_('chat.trade_done.peer_completed_and_rated', { values: { peer } })}
-					{:else if tradeDone.completed}
-						{$_('chat.trade_done.peer_completed', { values: { peer } })}
-					{:else}
-						{$_('chat.trade_done.peer_rated', { values: { peer } })}
-					{/if}
-					{#if tradeDone.rating !== null}
-						<span
-							role="img"
-							class="tracking-wider text-morphit-emerald"
-							aria-label={$_('chat.trade_done.stars_aria', {
-								values: { n: tradeDone.rating }
-							}) as string}>{starGlyphs(tradeDone.rating)}</span
-						>
-					{/if}
-				</p>
-				<p class="text-xs text-ink-600 dark:text-ink-300">
-					{$_('chat.trade_done.your_turn', { values: { peer } })}
-				</p>
-				<button
-					type="button"
-					class="min-h-11 rounded-lg bg-[var(--morphit-btn-face)] px-4 py-2 text-sm font-bold text-morphit-btn-text hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald"
-					data-testid="chat-trade-done-rate"
-					onclick={openRateCard}
-				>
-					{$_('chat.trade_done.rate_cta', { values: { peer } })}
-				</button>
-			{:else if tradeDone.kind === 'owner_confirm'}
-				<p class="text-sm text-ink-800 dark:text-ink-100">
-					{$_('chat.trade_done.owner_says_done', { values: { peer } })}
-					<span
-						role="img"
-						class="tracking-wider text-morphit-emerald"
-						aria-label={$_('chat.trade_done.stars_aria', {
-							values: { n: tradeDone.rating }
-						}) as string}>{starGlyphs(tradeDone.rating)}</span
-					>
-				</p>
-				<p class="text-xs text-ink-600 dark:text-ink-300">{$_('chat.trade_done.owner_agree')}</p>
-				<div class="flex gap-2">
-					<button
-						type="button"
-						class="min-h-11 flex-[1.4] rounded-lg bg-[var(--morphit-btn-face)] px-3 py-2 text-sm font-bold text-morphit-btn-text hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald"
-						data-testid="chat-trade-done-yes"
-						onclick={openRateCard}
-					>
-						{$_('chat.trade_done.yes_complete')}
-					</button>
-					<button
-						type="button"
-						class="min-h-11 flex-1 rounded-lg border border-ink-300 px-3 py-2 text-sm font-bold text-ink-800 hover:bg-ink-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:border-ink-600 dark:text-ink-100 dark:hover:bg-ink-800"
-						data-testid="chat-trade-done-not-yet"
-						onclick={answerNotYet}
-					>
-						{$_('chat.trade_done.not_yet')}
-					</button>
-				</div>
-			{/if}
-		</section>
-	{/if}
-
-	{#if orderPermlink}
-		{#if canLeaveFeedback && !(feedbackDismissed && !manualRateOpen)}
-			<!-- no green border/tint on the "Mark this trade
-			     complete" card; the LeaveFeedbackForm inside carries its own subtle
-			     card styling, so this is just spacing now. -->
-			<div class="mx-2 mb-2">
-				<!-- v1.5.5 — completeOwnedOrder: this panel is headed "Mark this
-				     trade complete", so when the cited order is OURS, submitting
-				     must actually mark it complete (naming the peer as the
-				     counterparty so both sides get trade credit). Gated on
-				     orderIsMine because a chat may equally be about the PEER's
-				     order — completing is owner-only, and in that direction it's
-				     the peer's job. tester3 owned the order and reviewed
-				     from here, which is exactly why it sat "Live" forever. -->
-				{#if reviewVerdict.kind === 'resend'}
-					<p class="mb-1 text-xs text-ink-600 dark:text-ink-300" data-testid="chat-review-resend">
-						{$_('chat.feedback.resend_now', { values: { peer } })}
-					</p>
-				{/if}
-				<!-- The completion goes along unless it would change nothing: the
-				     order already completed naming this peer. An order completed
-				     with no partner named still gets this peer named (the indexer
-				     lets the owner fill it in), which is both the partner's trade
-				     credit and, from 1 November, what proves the trade. -->
-				<LeaveFeedbackForm
-					{orderPermlink}
-					prefillSubject={peer}
-					lockSubject={true}
-					completeOwnedOrder={orderIsMine &&
-						!(orderRecord?.status === 'completed' && orderRecord.completed_counterparty != null)}
-					resend={reviewResend}
-					onSuccess={onChatFeedbackSuccess}
-					onCancel={() => {
-						feedbackDismissed = true;
-						manualRateOpen = false;
-					}}
-				/>
-			</div>
-		{:else if reviewNotCounted}
-			<p
-				class="mx-2 mb-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-ink-700 dark:bg-amber-950/30 dark:text-ink-200"
-				role="status"
-				data-testid="chat-review-not-counted"
-			>
-				{#if reviewNotCounted.kind === 'needs_transfer'}
-					{$_('chat.feedback.not_counted_needs_transfer', {
-						values: {
-							peer,
-							from: reviewNotCounted.from,
-							to: reviewNotCounted.to,
-							date: formatDayMonthTime(reviewNotCounted.after)
-						}
-					})}
-				{:else if reviewNotCounted.kind === 'later'}
-					{$_('chat.feedback.not_counted_later', {
-						values: { peer, date: formatDayMonthTime(reviewNotCounted.from) }
-					})}
-				{:else}
-					{$_('chat.feedback.not_counted', { values: { peer } })}
-				{/if}
-			</p>
-		{/if}
 	{/if}
 
 	{#if lowBlurt.kind === 'low' && !locked}
@@ -3921,6 +4195,8 @@
 		amount={payBlurtArgs.amount}
 		amountEditable={payBlurtArgs.amountEditable ?? false}
 		fiatPerUnit={payBlurtArgs.fiatPerUnit}
+		askedAmount={payBlurtArgs.askedAmount}
+		rateSource={payRateSource}
 		memo={payBlurtArgs.memo}
 		payHint={payPrefillHint}
 		onPaid={handlePaidBlurt}

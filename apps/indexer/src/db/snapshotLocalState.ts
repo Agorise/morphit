@@ -44,6 +44,8 @@ export const LOCAL_ONLY_TABLES: readonly string[] = [
 	// This instance's own price observations (its peers, its feeds).
 	'price_drift_baseline',
 	'price_peer_observations',
+	// v77: the frozen-source watch's memory (each price source's last reading).
+	'price_source_state',
 	// This instance's own record of the witnesses' missed blocks (v72).
 	'witness_missed_samples',
 	// This operator's moderation decisions.

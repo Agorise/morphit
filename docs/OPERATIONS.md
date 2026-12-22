@@ -1867,11 +1867,10 @@ every upstream fails, the indexer keeps serving the last good
 value with `stale=true`. If no upstream has ever succeeded
 since boot, it falls back to the static floor
 (`MORPHIT_INDEXER_PRICE_FEED_STATIC_FLOOR`). For BLURT
-specifically, Blurt's own `api.blurt.blog/price_info` feed and (from
-v1.24.0) the Cexius exchange's BLURT/USDT are a PRIMARY tier asked
-*before* this median — when they answer plausibly they set the BLURT
-price directly (their average, or either alone), and the median and
-lower tiers are only its fallback (see the notes below).
+specifically (v1.24.11), the median of the Cexius exchange's BLURT/USDT
+trades of the last 24 hours, then Blurt's own `api.blurt.blog/price_info`
+feed, are a PRIMARY tier, and BLURT has no aggregator median at all (see
+the v1.24.11 note below).
 
 **Update — denomination is operator-configurable**: by
 default the BLURT price echo on `/v1/listing-fee` is expressed
@@ -1980,6 +1979,32 @@ also compares the native price against a price from these primary
 sources and from the BTC/XMR pricenodes; before, it compared only when
 the aggregator median was serving, which on a healthy node was almost
 never.
+
+**v1.24.11 update — Hive-Engine is down: Cexius's trades first, frozen
+sources out.** Hive-Engine was hacked and went down in December 2026, and
+`api.blurt.blog/price_info` reads only its market and keeps its last value
+when it fails, so it froze. Since v1.24.11, for BLURT:
+
+- the indexer asks Cexius for its BLURT/USDT trades
+  (`https://cexius.com/api/v2/markets/BLURT-USDT/trades`, a few pages the
+  first time, then one page per refresh) and uses the median price of the
+  last 24 hours (`cexius` in the `morphit-ops health` source line). No
+  trade in 24 hours: no price from Cexius;
+- `api.blurt.blog` is asked every refresh too, but used only when Cexius
+  gives no price (`blurt_price_feed`), and never while it is **frozen**: a
+  source whose reading has not changed for six hours while another's
+  changed since is left out (logged as `primary_frozen`) until it moves
+  again. The watch remembers each source across restarts (table
+  `price_source_state`, migration v77);
+- the aggregators (Coingecko, CoinPaprika, CryptoCompare, …) are no longer
+  asked for BLURT; after Cexius and the feed come the federation and
+  `morphit_native`, then the last good value.
+
+`/v1/listing-fee` now says where the price came from (`blurt_price_source`)
+and each primary source's last reading (`blurt_price_readings`). Nothing to
+do: allow `cexius.com` if you firewall the indexer's outbound traffic (as
+since v1.24.0). The check script `morphit-reputation-check-v1.sh` (section
+4) prints both.
 
 **v1.21.0 update — BTC and XMR prices, and the USD→fiat table, come from
 the Haveno and Bisq pricenodes over Tor.** Every node asks the five
@@ -2204,8 +2229,8 @@ checks payments against that pin. The live price only shapes the
 *displayed* fee. So during a stale episode a user who pays the
 quoted fee still verifies; you may just be quoting a fee slightly
 off market. Stale is a UX quality issue, not a correctness bug.
-(BLURT/USD comes from `api.blurt.blog` and Cexius first — their
-average, or either alone; the external median is the fallback.)
+(BLURT/USD comes from Cexius's trades first, then `api.blurt.blog` while
+it is not frozen, then the federation; see the v1.24.11 note above.)
 
 ---
 

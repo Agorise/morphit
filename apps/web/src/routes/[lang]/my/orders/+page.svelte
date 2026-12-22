@@ -51,6 +51,8 @@
 	import { KeystoreError } from '$crypto/keystore';
 	import {
 		getAccountOrderPages,
+		getAccountTrades,
+		getOrder,
 		getOrdersByAccount,
 		getOrderCounterpartyLists,
 		COUNTERPARTY_LISTS_BATCH
@@ -80,6 +82,7 @@
 	import { pendingOrders, mergePendingOrders, pendingOrderKeys } from '$lib/stores/pendingOrders';
 	import { orderEchoKey } from '$lib/stores/pendingEcho';
 	import { tradeStates, tradeStateOf } from '$lib/trades/tradeStatus';
+	import { takenTradeHref, takenTradesOf } from '$lib/orders/takenTrades';
 	import {
 		editWindowRemainingSeconds as editWindowRemainingSecondsFor,
 		formatRemainingMmSs
@@ -99,6 +102,44 @@
 	type Phase = 'loading' | 'ready' | 'error';
 	let phase = $state<Phase>('loading');
 	let items = $state<OrderRecord[]>([]);
+	// ─── v1.24.11: trades on other people's orders ─────────────────
+	//  This page lists the orders you posted; a trade you made on someone
+	//  else's order appeared nowhere on it (lib/orders/takenTrades.ts).
+	let tradesOnOthers = $state<OrderRecord[]>([]);
+	/** Orders of in-progress trades, read once each (owner\u0000permlink). */
+	let takenOrders = $state<Record<string, OrderRecord | null>>({});
+	async function loadTradesOnOthers(): Promise<void> {
+		if (!blurtAccount) return;
+		const r = await getAccountTrades(blurtAccount).catch(() => null);
+		if (r && r.ok) tradesOnOthers = r.data.items;
+	}
+	const takenTrades = $derived(
+		takenTradesOf(tradesOnOthers, $tradeStates, blurtAccount ?? '').map((t) => {
+			const read = takenOrders[`${t.owner}\u0000${t.permlink}`];
+			// An in-progress trade whose order now reads completed naming us.
+			if (
+				t.state === 'paid' &&
+				read &&
+				read.status === 'completed' &&
+				read.completed_counterparty === blurtAccount
+			) {
+				return { ...t, order: read, state: 'completed' as const };
+			}
+			return t.order === null && read ? { ...t, order: read } : t;
+		})
+	);
+	$effect(() => {
+		for (const t of takenTrades) {
+			const key = `${t.owner}\u0000${t.permlink}`;
+			if (t.order !== null || key in untrack(() => takenOrders)) continue;
+			takenOrders = { ...untrack(() => takenOrders), [key]: null };
+			void getOrder(t.owner, t.permlink)
+				.then((r) => {
+					if (r.ok) takenOrders = { ...takenOrders, [key]: r.data.item };
+				})
+				.catch(() => undefined);
+		}
+	});
 	let errorMessage = $state('');
 
 	// #9 — the top fee-status explainer can be dismissed forever (localStorage
@@ -332,6 +373,7 @@
 		// order page). Chain is truth; this only bridges the ~1min lag.
 		items = applyRecentCompletes(applyRecentCancels(all));
 		phase = 'ready';
+		void loadTradesOnOthers();
 		// Task #14 — view counts and review candidates, in batch reads (one
 		// request per 100 / 50 orders), so a page of orders costs a handful of
 		// requests instead of two per order.
@@ -1592,6 +1634,49 @@
 					{$_('my_orders.empty_category')}
 				</p>
 			{/if}
+	{/if}
+
+	{#if phase === 'ready' && takenTrades.length > 0}
+		<!-- v1.24.11: trades you made on other people's orders. -->
+		<section class="mt-8" aria-labelledby="taken-trades-heading" data-testid="my-orders-taken">
+			<h2 id="taken-trades-heading" class="font-display text-lg font-bold">
+				{$_('my_orders.taken.heading')}
+			</h2>
+			<p class="mt-1 text-sm text-ink-600 dark:text-ink-300">{$_('my_orders.taken.intro')}</p>
+			<ul class="mt-3 flex flex-col gap-2">
+				{#each takenTrades as t (`${t.owner}/${t.permlink}`)}
+					<li
+						class="card flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"
+						data-testid="my-orders-taken-row"
+					>
+						<div class="min-w-0">
+							<p class="truncate font-semibold">
+								{t.order ? cardTitle(t.order) : t.permlink}
+							</p>
+							<p class="text-xs text-ink-600 dark:text-ink-300">
+								{$_('my_orders.taken.whose', { values: { owner: t.owner } })}
+							</p>
+							<p
+								class="text-xs {t.state === 'completed'
+									? 'text-morphit-emerald'
+									: 'text-amber-700 dark:text-amber-300'}"
+								data-testid="my-orders-taken-state"
+							>
+								{t.state === 'completed'
+									? $_('my_orders.taken.completed')
+									: $_('my_orders.taken.waiting', { values: { owner: t.owner } })}
+							</p>
+						</div>
+						<a
+							class="flex-none text-sm font-semibold text-morphit-emerald underline"
+							href={takenTradeHref(t, lp)}
+						>
+							{$_('my_orders.taken.open_chat', { values: { owner: t.owner } })}
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
 	{/if}
 
 	<ConfirmModal

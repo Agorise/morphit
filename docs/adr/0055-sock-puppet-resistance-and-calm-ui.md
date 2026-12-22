@@ -1,6 +1,6 @@
 # ADR-0055: Sock-Puppet Resistance — Plain-Words FAQ Now, Quiet Background Defences Next
 
-**Status:** Accepted (decisions 1, 2, 4 and 5, and M1 + M2 of decision 3, all shipped in v1.24.10); Proposed (M3–M9, each to be accepted in its own release)
+**Status:** Accepted (decisions 1, 2, 4 and 5, and M1 + M2 of decision 3, all shipped in v1.24.10; M3, M4, M6's listing cap and M9 shipped in v1.24.11); Proposed (M5, M6's size brackets, M7, M8, each to be accepted in its own release)
 
 **Context:**
 
@@ -70,6 +70,18 @@ Both are display-only weights, like `feedback.review_weight`: no consensus rule 
 - **Trade-off.** A review between two newcomers who have traded with nobody else starts at a small weight (0.1 × 0.5). It rises as either of them trades with other people and as the reviewer's account ages; the factors are worked out again as they do. The 🌱 sprout and the trade count are unchanged.
 - **Checks.** `test/integration/review-trust.test.ts` (the six-account ring, an honest seller with well-connected buyers, a brand-new reviewer, a burst of perfect reviews held to 4.00, and the orderbook card agreeing with the receipt), `test/integration/reputation-scale.test.ts` (the pass over 50,000 reviews in under two seconds, pages still fast), `test/indexer/reviewTrust.test.ts`.
 
+### 3b. M3, M4, M6 and M9 as built (v1.24.11)
+
+All four are worked out in the browser from public chain data, except M9, which is a document. None is a consensus rule.
+
+- **Partners route.** `GET /v1/accounts/:account/partners` (`apps/indexer/src/api/accountPartners.ts`) lists an account's partners, as in §3a (fee-paid completed orders either way, order-bound reviews either way, Signal A/B pairs left out), with the latest order-bound rating each way and when they last traded; newest first, at most 500; `no-store` like every account-named response.
+- **M3, your own circle of trust.** `apps/web/src/lib/trust/trustCircle.ts`: the viewer's partners, the ones the viewer rated 4★ or more (*trusted*, the newest 25), and those trusted partners' own lists. Order cards (after the poster's identity) and the chat header show one line: "You rated them ★★★★★" (amber at 2★ or fewer), "You traded with them before", or "Rated 4★ or more by N people you trust". A ring that only rates itself never reaches a viewer's circle unless the viewer, or someone the viewer rated 4★+, rated one of its members 4★+. Read once per 10 minutes per viewer.
+- **M4, the first-trade plan.** `apps/web/src/lib/trades/safeTradePlan.ts`, `SafeTradeLine.svelte`: when the two have not traded before (the viewer's partner list), a short note at the top of the chat. Who usually sends first: the one with the shorter record, when one record is at least 3 completed trades longer (a record whose score is under 3.5 counts as none); otherwise "agree who sends first". A trade that can be worth $100 or more (the order's maximum): a small first part, then the rest. A peer with fewer than 3 trades: said. Always: Morphit holds no escrow. "Got it" hides it per (viewer, peer, order) on that device.
+- **M6, the listing cap.** `apps/web/src/lib/orders/newTraderCap.ts`: until an account has completed 5 trades, an order (its maximum, else its minimum, in USD through the instance's FX table) may be at most $100 with no trades, $250 after 1–2, $500 after 3–4. The post and edit forms refuse a larger one with that reason; the orderbook card marks one that got through anyway ("New account, large order: trade a small part first"). Not enforced by the indexer: an older app, or another site's form, can still post a larger order, and the card mark is what a buyer sees.
+- **M6's size brackets: not built.** Morphit records an order's range, not the amount actually traded, so "the trade size their history supports" would be a guess; and they were to be opt-in, which needs a new profile field. Proposed until a completed trade records its amount.
+- **M9.** `docs/INTEGRATING-MORPHIT-REPUTATION.md`: how another market or swap tool shows a Morphit trader's reputation, honestly — what to read, what to show, what not to claim.
+- **Checks.** `trustCircle.test.ts`, `TrustMarker.test.ts`, `safeTradePlan.test.ts`, `SafeTradeLine.test.ts`, `newTraderCap.test.ts`, `newTraderCap.wiring.test.ts`, `OrderCard.newTraderCap.test.ts`, `test/integration/account-partners.test.ts`, `accountRoutesNoStore.test.ts`; each seen failing on a broken copy.
+
 ### 4. What we will not do
 
 - **No KYC, no phone or email checks, no device fingerprinting, no IP-based scoring.** They break the no-KYC promise and hurt Tor and VPN users first.
@@ -87,11 +99,13 @@ The articles are honest about these, and the roadmap targets them:
 
 - **Signups.** Accounts made through a site's own signup service all share that service as creator, so the same-creator check cannot separate them. Their cost falls on the site, not on the person making them; the per-IP limits and the daily ceiling are the brake.
 - **Spread-out rings.** A group of accounts that spreads its reviews and trades evenly could stay under the pairwise detectors. Since v1.24.10, M1 discounts every review whose reviewer has no partners outside the subject's circle, and M2 slows any score's climb. A large farm whose accounts each trade with several others the subject never touches can still earn weight; it now has to keep many accounts trading for months to do it.
-- **Trade size.** Reputation is not yet tied to trade size, so a record built on small trades looks the same as one built on large ones. M6 targets this.
+- **Trade size.** Reputation is not yet tied to trade size, so a record built on small trades looks the same as one built on large ones. Since v1.24.11 a new account's orders are capped (M6) in the forms, not by the indexer; the size brackets wait for a trade to record its amount.
+- **Circle of trust.** M3 helps a viewer only once they have traded and rated: a newcomer's circle is empty, and the line says nothing rather than something wrong.
 
 ## Consequences
 
 - People new to Morphit get two short articles they can read in a minute and share. Operators of other markets get a direct answer and a way to integrate.
 - The FAQ promises only what the code does today. Any roadmap item that ships must update `sock_puppets` (and `llms-full.txt`) in the same release. M1 and M2 did: `sock_puppets` gained "Closed circles count for little" and "Slow on purpose", and `what_is_reputation` three bullets, in all 10 locales.
 - Decision 1 becomes the bar for every future anti-abuse change.
+- v1.24.11 kept the FAQ in step: `sock_puppets` gained "Your own circle counts most" and "Big orders wait for a track record", `how_morphit_protects_me` "A plan for your first trade with someone", and `trade_size_limits` the new-account cap, in all 10 locales.
 - Guards: `faq-search-grandma-coverage-smoke` (fake-review search still finds `sybil_protection`), `faq-keys-themed-section-smoke`, `native-translations-floor-smoke`, `public-claims-truth-smoke`, `llms-full-freshness-smoke`, `ip-disclosure-single-source-smoke`.

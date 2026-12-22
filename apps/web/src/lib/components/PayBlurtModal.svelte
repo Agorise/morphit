@@ -112,6 +112,17 @@
 		/** (v1.23.2) What one BLURT is worth in the order's currency: shows
 		 *  "BLURT (≈11 BRL)" beside the amount, following what is typed. */
 		fiatPerUnit?: { readonly value: number; readonly currency: string };
+		/** (v1.24.11) The amount the other side asked for in the chat. It fills
+		 *  the field, which stays editable (a seller who wants to sell at the
+		 *  live rate may change it); the dialog says what was asked and how far
+		 *  the typed amount is from it, and warns when it is less (their screen
+		 *  will show the payment as short). With an ask the order's minimum is
+		 *  not a floor: the ask is what both screens check against. */
+		askedAmount?: number;
+		/** (v1.24.11) Where the market price behind the pre-filled amount came
+		 *  from (/v1/listing-fee `blurt_price_source`): "Market price from
+		 *  Cexius trades (the median of the last 24 hours)". */
+		rateSource?: string;
 	}
 
 	let {
@@ -122,8 +133,27 @@
 		onPaid,
 		onCancel,
 		payHint = '',
-		fiatPerUnit
+		fiatPerUnit,
+		askedAmount,
+		rateSource
 	}: Props = $props();
+
+	/** (v1.24.11) The ask, when there is a usable one. */
+	const asked = $derived(
+		askedAmount !== undefined && Number.isFinite(askedAmount) && askedAmount > 0 ? askedAmount : null
+	);
+	/** The static key for "Market price from …" (one per known source). */
+	const RATE_SOURCE_KEYS: Readonly<Record<string, string>> = {
+		cexius: 'chat.pay_blurt.rate_source.cexius',
+		blurt_price_feed: 'chat.pay_blurt.rate_source.blurt_price_feed',
+		federated: 'chat.pay_blurt.rate_source.federated',
+		morphit_native: 'chat.pay_blurt.rate_source.morphit_native'
+	};
+	const rateSourceKey = $derived(
+		rateSource === undefined || rateSource === ''
+			? null
+			: (RATE_SOURCE_KEYS[rateSource] ?? 'chat.pay_blurt.rate_source.other')
+	);
 
 	type Phase =
 		| { kind: 'ready' }
@@ -246,7 +276,7 @@
 	 *  to the absolute MIN_BLURT when the order min couldn't be derived (seed
 	 *  0), so the field is still floored at the chain minimum. */
 	const orderMinBlurt = $derived(
-		amountEditable && Number.isFinite(amount) && amount > 0 ? amount : MIN_BLURT
+		asked === null && amountEditable && Number.isFinite(amount) && amount > 0 ? amount : MIN_BLURT
 	);
 	const enteredNum = $derived(enteredParse.ok ? enteredParse.number : Number.NaN);
 	const aboveOrderMin = $derived(
@@ -290,6 +320,15 @@
 
 	/** the order minimum, formatted for the below-minimum message. */
 	const minBlurtDisplay = $derived(formatBlurtAmount(orderMinBlurt));
+
+	/** (v1.24.11) How the amount being sent compares with the ask: null when
+	 *  there is none or nothing usable is typed. Compared at BLURT's precision. */
+	const askedDiff = $derived.by((): { kind: 'same' | 'more' | 'less'; diff: number } | null => {
+		if (asked === null || !Number.isFinite(effectiveAmount) || effectiveAmount <= 0) return null;
+		const milli = Math.round(effectiveAmount * 1000) - Math.round(asked * 1000);
+		if (milli === 0) return { kind: 'same', diff: 0 };
+		return { kind: milli > 0 ? 'more' : 'less', diff: Math.abs(milli) / 1000 };
+	});
 
 	/** / v1.20.0 G6 — drop keystrokes that can never be part of an
 	 *  amount (letters, symbols). Digits of any script, both decimal marks and
@@ -478,6 +517,43 @@
 				</span>
 				{#if payHint}
 					<p class="mt-1 text-xs text-morphit-teal dark:text-morphit-emerald">{payHint}</p>
+				{/if}
+				{#if asked !== null && askedDiff !== null}
+					{#if askedDiff.kind === 'less'}
+						<!-- v1.24.11: sending less than asked is allowed (the seller may
+						     sell at the live rate), but their screen will flag it. -->
+						<p
+							class="mt-1 rounded border border-amber-400 bg-amber-50 px-2 py-1 text-xs text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-200"
+							data-testid="pay-blurt-asked-less"
+						>
+							{$_('chat.pay_blurt.asked_less', {
+								values: {
+									recipient,
+									asked: formatBlurtAmount(asked),
+									diff: formatBlurtAmount(askedDiff.diff)
+								}
+							})}
+						</p>
+					{:else}
+						<p class="mt-1 text-xs text-ink-600 dark:text-ink-300" data-testid="pay-blurt-asked">
+							{askedDiff.kind === 'more'
+								? $_('chat.pay_blurt.asked_more', {
+										values: {
+											recipient,
+											asked: formatBlurtAmount(asked),
+											diff: formatBlurtAmount(askedDiff.diff)
+										}
+									})
+								: $_('chat.pay_blurt.asked_line', {
+										values: { recipient, asked: formatBlurtAmount(asked) }
+									})}
+						</p>
+					{/if}
+				{/if}
+				{#if rateSourceKey !== null}
+					<p class="mt-1 text-xs text-ink-500 dark:text-ink-400" data-testid="pay-blurt-rate-from">
+						{$_(rateSourceKey)}
+					</p>
 				{/if}
 				<!-- The amount error must key off the AMOUNT, not `canPay`. `canPay` now
 				     also requires the password and an active key, so keying off it

@@ -121,7 +121,10 @@ const MIGRATIONS_TS = join(REPO_ROOT, 'apps', 'indexer', 'src', 'db', 'migration
 // maturity_factor / trust_computed_at + trader_partners (ADR-0055 M1 + M2,
 // display only), in BOTH schema.sql (banner at the end) and MIGRATIONS[] —
 // checked.
-const SCHEMA_HEAD_VERSION = 76;
+// v1.24.11: 76 → 77. v77 = price_source_state (the frozen-source watch's
+// memory, local), in BOTH schema.sql (banner at the end) and MIGRATIONS[] —
+// checked.
+const SCHEMA_HEAD_VERSION = 77;
 /** Highest version covered by MIGRATIONS[] (max of `version` or any
  *  `subsumesVersions[]` entry).  Bump only when a new MIGRATIONS
  *  entry lands.  bumped 27 → 35 when
@@ -146,7 +149,8 @@ const SCHEMA_HEAD_VERSION = 76;
 // v1.24.1: 73 → 74, in lockstep with SCHEMA_HEAD_VERSION above.
 // v1.24.6: 74 → 75, in lockstep with SCHEMA_HEAD_VERSION above.
 // v1.24.10: 75 → 76, in lockstep with SCHEMA_HEAD_VERSION above.
-const MIGRATIONS_COVERAGE_HIGH = 76;
+// v1.24.11: 76 → 77, in lockstep with SCHEMA_HEAD_VERSION above.
+const MIGRATIONS_COVERAGE_HIGH = 77;
 
 interface ScenarioResult {
 	readonly name: string;

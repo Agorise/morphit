@@ -126,6 +126,15 @@ export function buildListingFeeBody(
 			// responsibility for losses from such misuse.  See
 			// ADR-0039 and /v1/price/morphit-native/receipt.
 			body.price_warning = 'NOT-AN-ORACLE: For Morphit UI display only. Do NOT use as oracle.';
+			// (v1.24.11) Where the price came from (cexius: the median of
+			// Cexius's trades of the last 24 hours; blurt_price_feed;
+			// federated; morphit_native) and each primary source's last
+			// reading, so a user and an operator can see a frozen source.
+			body.blurt_price_source = detail.source;
+			const readings = priceSource.priceReadings?.();
+			if (readings !== undefined && readings.length > 0) {
+				body.blurt_price_readings = readings;
+			}
 		}
 	}
 

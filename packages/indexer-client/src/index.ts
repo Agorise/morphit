@@ -79,6 +79,18 @@ export interface ListingFeeResponse {
 	readonly base_fee_fiat?: number;
 	readonly blurt_price_fiat?: number;
 	readonly denomination_fiat?: string;
+	/** (v1.24.11) Where `blurt_price_fiat` came from: `cexius` (the median of
+	 *  Cexius's BLURT/USDT trades of the last 24 hours), `blurt_price_feed`
+	 *  (api.blurt.blog), `federated`, `morphit_native`, … Present with it. */
+	readonly blurt_price_source?: string;
+	/** (v1.24.11) Each primary BLURT source's last reading: `used` (the
+	 *  price), `standby`, `frozen` (left out: unchanged for six hours while
+	 *  another source moved), `far_apart`, `down`. */
+	readonly blurt_price_readings?: ReadonlyArray<{
+		readonly source: string;
+		readonly price: number | null;
+		readonly status: 'used' | 'standby' | 'frozen' | 'far_apart' | 'down';
+	}>;
 	/** Model A: true when `base_fee_blurt` is the live
 	 *  USD-tracked amount (canonical LISTING_FEE_USD.blurt re-priced at
 	 *  the current rate), false/absent when it's the pinned fallback
@@ -607,6 +619,24 @@ export interface AccountBalanceResponse {
 		readonly total_vesting_fund_blurt: string;
 		readonly total_vesting_shares: string;
 	};
+}
+
+/** (v1.24.11, ADR-0055 M3 + M4) One of an account's trading partners, from
+ *  `GET /v1/accounts/:account/partners`: a completed fee-paid order either
+ *  way or an order-bound review either way (pairs flagged by Signal A or B
+ *  left out), the latest rating each way, and when they last traded. */
+export interface TradingPartner {
+	readonly account: string;
+	/** The latest rating `:account` gave this partner (null: none). */
+	readonly rating_given: number | null;
+	/** The latest rating this partner gave `:account` (null: none). */
+	readonly rating_received: number | null;
+	readonly last_at: string | null;
+}
+export interface PartnersResponse {
+	readonly account: string;
+	/** Newest first, at most 500. */
+	readonly partners: readonly TradingPartner[];
 }
 
 /** A single account-history entry exactly as Blurt's

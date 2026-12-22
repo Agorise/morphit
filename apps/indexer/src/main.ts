@@ -117,6 +117,7 @@ import { closePool } from '$indexer/hiddenServicePool';
 import { feedbackByAccountRoute } from '$api/feedback';
 import { feedbackStatusRoute } from '$api/feedbackStatus';
 import { reputationReceiptRoute } from '$api/reputationReceipt';
+import { accountPartnersRoute } from '$api/accountPartners';
 import { releaseRoute } from '$api/release';
 import { fxRoute } from '$api/fx';
 import { chatRoute } from '$api/chat';
@@ -1005,6 +1006,10 @@ async function main(): Promise<void> {
 	feedbackApp.route('/', reputationReceiptRoute(apiDb));
 	// v1.21.17 — both sides of an account's trades (the profile's history).
 	feedbackApp.route('/', accountTradesRoute(apiDb, config.operatorAccountName));
+	// v1.24.11 (ADR-0055 M3 + M4) — who an account has traded with, and the
+	// ratings each way: the chat's first-trade note and the viewer's circle
+	// of trust, both worked out in the browser.
+	feedbackApp.route('/', accountPartnersRoute(apiDb));
 	app.route('/v1/accounts', feedbackApp);
 
 	// What became of one review (indexed / refused and why / not seen), from

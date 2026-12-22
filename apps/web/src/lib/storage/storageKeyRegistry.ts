@@ -297,6 +297,9 @@ export const STORAGE_KEYS: readonly StorageKeySpec[] = [
 		tier: 'account',
 		protection: 'sweep-only'
 	},
+	// v1.24.11 (ADR-0055 M4): which first-trade notes were dismissed, keyed
+	// "me|peer|order" — who this person trades with. Swept at sign-out.
+	{ key: 'morphit.safeTradePlan.dismissed', tier: 'account', protection: 'sweep-only' },
 	// ── Found by the classification smoke on its first run (v1.8.11). All four
 	//    were GLOBAL keys holding account state, i.e. the same shape as the
 	//    userPreferences leak, just never reported.

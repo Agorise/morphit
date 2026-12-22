@@ -1274,20 +1274,26 @@ ADR-0010 §4 for the relay's in-memory key posture.
 
 ### Price-feed posture
 
-BLURT/USD comes from **`api.blurt.blog` and the Cexius exchange's
-BLURT/USDT first** (v1.24.0): the two plausible answers averaged, or
-either one alone when the other fails
-(`apps/indexer/src/indexer/price/factory.ts`). Only when both fail or are
-implausible does the indexer fall back to an
+BLURT/USD comes from **the median of the Cexius exchange's BLURT/USDT
+trades of the last 24 hours** (v1.24.11), then from `api.blurt.blog` when
+Cexius gives none (`apps/indexer/src/indexer/price/factory.ts`). One odd
+trade cannot move a day's median, and a market with no trade in 24 hours
+gives no price. A source whose reading stops changing while another's
+keeps changing is left out until it moves again (the frozen-source watch,
+`compositeSource.ts`): api.blurt.blog reads only Hive-Engine, which went
+down in December 2026, and froze on its last value. The public aggregators
+are no longer asked for BLURT (their BLURT pages were stale), so one
+exchange decides the BLURT price in normal operation, within the
+plausibility band, and the price is display-only: fees are checked against
+the chain-pinned BLURT base, not against it. BTC and XMR keep the
 outlier-rejected median across independent external feeds (CoinGecko,
 CoinPaprika, CryptoCompare, and — for the assets they list —
 Kraken/Binance/Coinbase/OKX/Bybit, plus the optional key-gated
-CoinCap/Messari); a feed that returns nothing is dropped from the
-median, never replaced by a guess. So two providers decide the price in
-normal operation (one alone while the other is down), and either can
-skew it within the plausibility band. A hidden-only (zero-clearnet) node does not call these at all:
-it takes the federation price, the median of peers' own prices. Behind
-the external median sit the opt-in self-sovereign morphit_native
+CoinCap/Messari) as their fallback; a feed that returns nothing is dropped
+from the median, never replaced by a guess. A hidden-only (zero-clearnet)
+node does not call these at all: it takes the federation price, the
+median of peers' own prices. Behind them sit the federation, the opt-in
+self-sovereign morphit_native
 source and the static floor, so the chain degrades rather than breaks.
 
 BTC and XMR prices, and the USD→fiat table, come first from the Haveno

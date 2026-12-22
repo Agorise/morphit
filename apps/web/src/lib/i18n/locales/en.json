@@ -739,7 +739,17 @@
 			"success_toast_no_chat_with_txid": "BLURT sent. Could not post receipt to chat — copy this txid to mark funds sent manually: {txid}",
 			"password_hint": "The password you unlock {brand} with. It decrypts your active key on this device to sign — you never paste a raw key here, and nothing is sent anywhere.",
 			"error_amount_precision": "Use at most 3 decimal places — the smallest amount you can send is 0.001 BLURT.",
-			"error_below_min": "The minimum for this order is {min}."
+			"error_below_min": "The minimum for this order is {min}.",
+			"asked_line": "@{recipient} asked for {asked}.",
+			"asked_more": "@{recipient} asked for {asked}. You are sending {diff} more.",
+			"asked_less": "@{recipient} asked for {asked}. You are sending {diff} less: their screen will show this payment as short, so say why in the chat.",
+			"rate_source": {
+				"cexius": "Market price from Cexius trades (the median of the last 24 hours).",
+				"blurt_price_feed": "Market price from the Blurt price service (api.blurt.blog).",
+				"federated": "Market price from other Morphit sites.",
+				"morphit_native": "Market price from trades on this site.",
+				"other": "Market price from this site’s price sources."
+			}
 		},
 		"trade_event": {
 			"address_shared_title": "New address shared",
@@ -892,7 +902,13 @@
 			"not_yet": "Not yet",
 			"not_yet_prefill": "I don't think this trade is finished yet: ",
 			"already_rated": "You already rated @{peer} for this trade.",
-			"stars_aria": "{n} out of 5 stars"
+			"stars_aria": "{n} out of 5 stars",
+			"on_chain_title": "On the Blurt chain",
+			"blurt_arrived": "@{peer} sent you {amount}. It has arrived in your account.",
+			"blurt_arrived_ask": "If that was the trade, rate @{peer}.",
+			"blurt_sent": "You sent @{peer} {amount}. It is in their account.",
+			"blurt_sent_ask": "Once you have what you were to get, rate @{peer}.",
+			"auto_completed": "The chain shows you were paid, so your order is marked complete with @{peer}."
 		},
 		"low_blurt": {
 			"left": "{n, plural, one {About # message's worth of BLURT left.} other {About # messages' worth of BLURT left.}}",
@@ -1311,7 +1327,7 @@
 			},
 			"vs_openmonero": {
 				"q": "How is {brand} different from OpenMonero?",
-				"a": "OpenMonero (a LocalMonero clone) is custodial: it keeps users' coins in its own wallet — and it has lost them again and again. On 6 June 2025, a server misconfiguration let attackers drain about 77.85 XMR (about $25,225). On 21 May 2026 it posted a new exploit alert and told users to stop all payments. On 8 June 2026 an attacker took over its server and took about 200 XMR, which its operator said was all of the platform's funds, and on 24 July 2026 another flaw drained about 112 XMR more (122 XMR in his later count). By the operator's own count, these drains cost 399 XMR. On 20 October 2026 he told his community that 150 to 200 XMR of refunds are still pending, owed to four vendors, and that he needs more fees before he can pay them back. Server hardening added since protects a wallet that is still there to lose.\n\n{brand} keeps no wallet of users' coins. The seller sends XMR straight to the buyer, so there is nothing on a {brand} server to drain or freeze, and no operator who could vanish holding your coins.\n\nWe are fully open source with no hidden code: everything that runs in your browser is published and can be checked. OpenMonero obfuscates parts of its code, so you can't fully check what it does with your funds."
+				"a": "OpenMonero (a LocalMonero clone) is custodial: it keeps users' coins in its own wallet — and it has lost them again and again. On 6 June 2025, a server misconfiguration let attackers drain about 77.85 XMR (about $25,225). On 21 May 2026 it posted a new exploit alert and told users to stop all payments. On 8 June 2026 an attacker took over its server and took about 200 XMR, which its operator said was all of the platform's funds, and on 24 July 2026 another flaw drained about 112 XMR more (122 XMR in his later count). By the operator's own count, these drains cost 399 XMR. On 20 October 2026 he told his community that 150 to 200 XMR of refunds are still pending, owed to four vendors, and that he needs more fees before he can pay them back. Server hardening added since protects a wallet that is still there to lose. On 6 December 2026 its owner told users on Session that the wallet had been drained by a hack again; the site was down for three days while a new wallet was set up.\n\n{brand} keeps no wallet of users' coins. The seller sends XMR straight to the buyer, so there is nothing on a {brand} server to drain or freeze, and no operator who could vanish holding your coins.\n\nWe are fully open source with no hidden code: everything that runs in your browser is published and can be checked. OpenMonero obfuscates parts of its code, so you can't fully check what it does with your funds."
 			},
 			"video_tutorial": {
 				"q": "Is there a video tutorial?",
@@ -1365,6 +1381,10 @@
 				"q": "What data does {brand} collect about me?",
 				"a": "Very little, and nothing about who you are. No phone number, ID, cookies, analytics or tracking, and no email address unless you give one for Offline Notifications.\n\nWhat does exist:\n• **Your IP address.** It reaches the server as on any website. Morphit's code keeps it in memory only, for rate limits (at most 24 hours), and never writes it to disk.\n• **What your browser asks for.** Orders, chats and the things you send go through this site's server, so its operator can see which accounts and orders you look at, and your signed actions before the blockchain does.\n• **What you publish.** Orders, reviews and chat messages (encrypted, but with sender, recipient and time) are public on the Blurt chain.\n• **Push notifications**, if you turn them on: the site keeps your account name with your browser's push address until you turn them off.\n• **Offline Notifications**, if you turn them on: the site keeps the address you gave for them (email, Matrix, Session, XMPP or Telegram), encrypted, until you delete it."
 			},
+			"why_no_cloudflare": {
+				"q": "Why doesn't {brand} use Cloudflare?",
+				"a": "Because it would undo what {brand} is built for.\n\n**It would read everything.** Cloudflare sits between you and the site and decrypts the traffic to do its job. Your IP address, which accounts and orders you look at, and every signed action you send would pass in readable form through one company's servers before reaching the site.\n\n**One company, one switch.** About a quarter of all websites run behind Cloudflare. One fault or one decision there can take them down together: on 18 November 2025 a Cloudflare outage took a large part of the web offline for hours. A company can also be ordered, or decide, to cut a site off. A marketplace that refuses KYC should not have that switch held by anyone.\n\n**It treats privacy as a threat.** Cloudflare often blocks people who arrive over Tor or a VPN, or makes them solve CAPTCHAs. {brand} wants exactly those people to be able to trade.\n\n**What {brand} does instead.** Each site runs on its operator's own server, with BunkerWeb, an open-source web firewall, in front of it, and nothing is decrypted anywhere else. Many sites can also be reached as Tor onion services or over I2P, and the federation has many independent sites, so no single company can switch {brand} off."
+			},
 			"lost_keys": {
 				"q": "What if I lose my password or recovery seed?",
 				"a": "Nobody can recover your account for you: not {brand}, not the operator. That is on purpose. A recovery button would mean someone else holds a copy of your keys.\n\n• **Forgot your password?** Sign in again with your 12-word recovery phrase and pick a new password.\n• **Lost your 12 words, but still signed in somewhere?** Open [Back up my keys](/backup-keys) now and write them down again.\n• **Lost both?** The account is gone for good. You'll need a new one.\n\nSigned in with an existing Blurt account? Then your backup is your Keyfile (with its password) or your Blurt keys. Lose them and no one can restore them."
@@ -1391,7 +1411,7 @@
 			},
 			"sock_puppets": {
 				"q": "Can someone use fake accounts to give themselves a good reputation?",
-				"a": "They can try, but it's slow, it costs money, and it tends to show. Here's what stands in the way.\n\n**A review needs a real conversation.** A review only counts if the two accounts really chatted (at least 2 messages each way, over at least 15 minutes) and it names an order one of them paid a listing fee for. Nobody can review themselves.\n\n**One fan isn't enough.** Only a person's latest review of you counts in full; an earlier one counts half at most. Scores start from a neutral 3.0 out of 5, so one perfect review only lifts a new trader to about 3.4. Getting close to 5 takes good reviews from many different people.\n\n**Closed circles count for little.** A review counts in full only when the reviewer also trades with other people, outside the trader's own circle. A group of accounts that only trade with each other gets almost nothing from its reviews, and every profile says how many different people a trader has really traded with.\n\n**Slow on purpose.** A review from a brand-new account counts half until that account is a month old, and a score can rise at most 1 point in 30 days. Faking a good name takes months, not a weekend.\n\n**New accounts are rationed.** Each new account costs a {brand} site about 104 BLURT to create, so signups are limited: 2 per internet address per day, at least an hour apart, plus a daily cap for the whole site. Making accounts on Blurt yourself costs the same fee out of your own pocket. And after an account's free first order, every listing costs a fee.\n\n**Cheating patterns get spotted.** {brand} keeps looking for accounts that act like one person: two accounts that only swap 5-star reviews with each other, an account that aims most of its reviews or trades at one trader, or a crowd of new accounts ganging up on someone. Those reviews are greyed out and marked 'Not counted toward the rating', and a warning can show on the profile.\n\n**Newcomers are clearly marked.** Until an account has 4 completed trades, a 🌱 sprout shows next to its name. That isn't a red flag, just a reminder to start small.\n\n**Anyone can check the math.** Every {brand} site publishes a reputation receipt for each trader: every review about them, whether it counted, and why not if it didn't. Other apps and marketplaces can read the same data for free through the public API. See 'Can I build a block explorer or aggregator on top of Morphit's data?'.\n\n**The honest part.** No open system can make faking impossible without asking for ID, and {brand} never will. What it can do is make faking slow, costly and easy to spot, so being a real, honest trader is always the easier path. With someone new: check for the 🌱, read their reviews, and start small.\n\nFor the details, see 'How does {brand} stop fake reviews?'."
+				"a": "They can try, but it's slow, it costs money, and it tends to show. Here's what stands in the way.\n\n**A review needs a real conversation.** A review only counts if the two accounts really chatted (at least 2 messages each way, over at least 15 minutes) and it names an order one of them paid a listing fee for. Nobody can review themselves.\n\n**One fan isn't enough.** Only a person's latest review of you counts in full; an earlier one counts half at most. Scores start from a neutral 3.0 out of 5, so one perfect review only lifts a new trader to about 3.4. Getting close to 5 takes good reviews from many different people.\n\n**Closed circles count for little.** A review counts in full only when the reviewer also trades with other people, outside the trader's own circle. A group of accounts that only trade with each other gets almost nothing from its reviews, and every profile says how many different people a trader has really traded with.\n\n**Slow on purpose.** A review from a brand-new account counts half until that account is a month old, and a score can rise at most 1 point in 30 days. Faking a good name takes months, not a weekend.\n\n**New accounts are rationed.** Each new account costs a {brand} site about 104 BLURT to create, so signups are limited: 2 per internet address per day, at least an hour apart, plus a daily cap for the whole site. Making accounts on Blurt yourself costs the same fee out of your own pocket. And after an account's free first order, every listing costs a fee.\n\n**Cheating patterns get spotted.** {brand} keeps looking for accounts that act like one person: two accounts that only swap 5-star reviews with each other, an account that aims most of its reviews or trades at one trader, or a crowd of new accounts ganging up on someone. Those reviews are greyed out and marked 'Not counted toward the rating', and a warning can show on the profile.\n\n**Newcomers are clearly marked.** Until an account has 4 completed trades, a 🌱 sprout shows next to its name. That isn't a red flag, just a reminder to start small.\n\n**Your own circle counts most.** Order cards and chats show how a trader sits in YOUR circle: \"You rated them ★★★★★\", \"You traded with them before\", or \"Rated 4★ or more by 3 people you trust\" (people you rated 4★ or more, and the people they rated 4★ or more). A ring of fake accounts can rate itself 5★ all day, but it never gets into your circle unless you, or someone you trust, rated one of them well.\n\n**Big orders wait for a track record.** Until an account has completed 5 trades, its orders are capped: $100 with no trades yet, $250 after the first, $500 after the third. An honest first trade fits easily; a scammer's new account can't post a big bait order.\n\n**Anyone can check the math.** Every {brand} site publishes a reputation receipt for each trader: every review about them, whether it counted, and why not if it didn't. Other apps and marketplaces can read the same data for free through the public API. See 'Can I build a block explorer or aggregator on top of Morphit's data?'.\n\n**The honest part.** No open system can make faking impossible without asking for ID, and {brand} never will. What it can do is make faking slow, costly and easy to spot, so being a real, honest trader is always the easier path. With someone new: check for the 🌱, read their reviews, and start small.\n\nFor the details, see 'How does {brand} stop fake reviews?'."
 			},
 			"no_js": {
 				"q": "Can I use {brand} without JavaScript?",
@@ -1443,7 +1463,7 @@
 			},
 			"where_does_blurt_price_come_from": {
 				"q": "Where does the Blurt price displayed on {brand} come from?",
-				"a": "{brand} uses the BLURT price for two things: showing a rough dollar value next to BLURT amounts, and working out how many BLURT a listing fee should be so it stays about 12.5¢.\n\nWhere it comes from, in order:\n\n• **api.blurt.blog**, the Blurt community's own price service, and **Cexius**, an exchange that trades BLURT for USDT: the two answers averaged, or either one alone when the other is down or looks wrong.\n• If both are down or look wrong: an average of several public price sites (CoinGecko, CoinPaprika, CryptoCompare, and others if the operator adds them), leaving out any that disagree too much.\n• Optionally, a price worked out from trades on {brand} itself. It's off unless the operator turns it on, and it's only used when the sources above fail.\n• With no recent price at all, the site asks for the standard BLURT fee amount and shows no dollar figure.\n\nA site reached only over Tor and I2P never contacts these price sites; it asks other Morphit sites instead.\n\nA bad price can't change what the network accepts: every site checks fees against a minimum set on the Blurt chain, not against its own price.\n\nBTC and XMR prices come first from five Haveno and Bisq price servers reached over Tor. Their price is used only when at least two of them agree and they are most of the answers. If they don't agree, the site falls back to the public price sites (or, for a Tor/I2P-only site, to other Morphit sites).\n\nThe operator can show prices in a currency other than USD, such as EUR. Then the api.blurt.blog and Cexius step is skipped, because both quote only dollars."
+				"a": "{brand} uses the BLURT price for two things: showing a rough dollar value next to BLURT amounts, and working out how many BLURT a listing fee should be so it stays about 12.5¢.\n\nWhere it comes from, in order:\n\n• **Cexius**, an exchange that trades BLURT for USDT: the middle price (the median) of its trades of the last 24 hours. One odd trade can't move it, and if nobody traded for a day it gives no price rather than an old one.\n• **api.blurt.blog**, the Blurt community's own price service, only when Cexius gives no price. It reads only Hive-Engine's market, which was hacked and went down in December 2026, and since then it has kept showing its last price. So any source whose price stops changing for six hours while the market keeps moving is left out until it moves again.\n• Then the prices of other Morphit sites and, optionally, a price worked out from trades on {brand} itself (off unless the operator turns it on).\n• With no recent price at all, the site asks for the standard BLURT fee amount and shows no dollar figure.\n\nThe public price sites (CoinGecko, CoinPaprika and others) are no longer used for BLURT: since Hive-Engine went down their BLURT prices have been stale, some at twice the traded price. When you pay BLURT in a chat, the Pay window says where the price came from.\n\nA site reached only over Tor and I2P never contacts these price sites; it asks other Morphit sites instead.\n\nA bad price can't change what the network accepts: every site checks fees against a minimum set on the Blurt chain, not against its own price.\n\nBTC and XMR prices come first from five Haveno and Bisq price servers reached over Tor. Their price is used only when at least two of them agree and they are most of the answers. If they don't agree, the site falls back to the public price sites (or, for a Tor/I2P-only site, to other Morphit sites).\n\nThe operator can show prices in a currency other than USD, such as EUR. Then the api.blurt.blog and Cexius step is skipped, because both quote only dollars."
 			},
 			"where_to_buy_blurt": {
 				"q": "Where do I buy Blurt to use as a network fee?",
@@ -1559,7 +1579,7 @@
 			},
 			"trade_size_limits": {
 				"q": "Is there a minimum or maximum trade size on {brand}?",
-				"a": "No minimum, and no real maximum. The only cap is a typo guard at one trillion, so nobody can post a nonsense number.\n\nWhat limits you in practice:\n• **Finding a match.** Very small and very large orders take longer to find someone willing to trade.\n• **Fees.** Each listing has a small fee, so tiny trades may not be worth it.\n• **Payment limits.** Banks and payment apps often have their own minimums and daily caps — check before you agree.\n\nFor a big amount, consider splitting it into a few smaller trades with the same person, so neither of you risks it all at once. This builds trust between you two, and some reputation too: a repeat trade counts at half the weight of a new partner once you both review each other for it and it is marked completed naming the other (at most one every 3 days)."
+				"a": "No minimum. The only maximum for everyone is a typo guard at one trillion, so nobody can post a nonsense number; new accounts have a lower one, below.\n\n**New accounts start small.** Until an account has completed 5 trades, its orders are capped: $100 with no trades yet, $250 after the first, $500 after the third. From the 5th completed trade there is no cap.\n\nWhat limits you in practice:\n• **Finding a match.** Very small and very large orders take longer to find someone willing to trade.\n• **Fees.** Each listing has a small fee, so tiny trades may not be worth it.\n• **Payment limits.** Banks and payment apps often have their own minimums and daily caps — check before you agree.\n\nFor a big amount, consider splitting it into a few smaller trades with the same person, so neither of you risks it all at once. This builds trust between you two, and some reputation too: a repeat trade counts at half the weight of a new partner once you both review each other for it and it is marked completed naming the other (at most one every 3 days)."
 			},
 			"rogue_operator": {
 				"q": "If a bad operator starts lying to users, can you shut them down?",
@@ -1635,7 +1655,7 @@
 			},
 			"how_to_leave_feedback": {
 				"q": "How do I leave feedback after a trade?",
-				"a": "When the trade is done, you can review the other person from two places:\n\n• **In the chat** for that order. After a payment has been marked as sent, a **Mark this trade complete** card appears under the messages.\n• **In [My Orders](/my/orders)**, for orders you posted. Click **Mark complete / review** and pick who you traded with.\n\nChoose 1 to 5 stars, add a comment if you like (up to 256 characters), and submit. If it's your own order, this also marks it complete and takes it off the orderbook.\n\nYou can only review someone you really talked with: at least 2 messages each way, spread over at least 15 minutes. The review is signed with your posting key, so there's no password prompt. {brand} charges nothing for it; Blurt takes its usual tiny network fee from your liquid BLURT. It shows on their profile in about a minute."
+				"a": "When the trade is done, you can review the other person from two places:\n\n• **In the chat** for that order. After a payment has been marked as sent, a **Mark this trade complete** card appears under the messages.\n• **In [My Orders](/my/orders)**, for orders you posted. Click **Mark complete / review** and pick who you traded with.\n• **By itself**, for an order you posted: when the chain proves you were paid in full (BLURT that arrived in your account, or a coin the payment check saw arrive at the address you shared) and you have sent your part, your app marks the order complete, naming the other side, the next time you open {brand}. An order paid in cash or by bank is never completed by itself: only you can see your bank account.\n\nChoose 1 to 5 stars, add a comment if you like (up to 256 characters), and submit. If it's your own order, this also marks it complete and takes it off the orderbook.\n\nYou can only review someone you really talked with: at least 2 messages each way, spread over at least 15 minutes. The review is signed with your posting key, so there's no password prompt. {brand} charges nothing for it; Blurt takes its usual tiny network fee from your liquid BLURT. It shows on their profile in about a minute."
 			},
 			"feedback_reply": {
 				"q": "Can I respond to a review someone left about me?",
@@ -1679,7 +1699,7 @@
 			},
 			"how_morphit_protects_me": {
 				"q": "How does {brand} protect me from scammers and stop them from getting my private keys or personal info?",
-				"a": "Mostly by keeping nothing worth stealing, and by making cheating slow, costly and easy to spot.\n\n**Your coins stay with you.** {brand} never holds your coins. You pay each other directly, so there's no pile of money for a thief to grab.\n\n**Your keys stay with you.** Your private keys are made on your own device and are never sent to the site. Paste something that looks like a private key or your 12 words into a chat, order or review and you get a red warning first. Send it anyway and only the first 6 and last 4 characters go out. See 'Why did {brand} warn me about a private key in my message?'.\n\n**Nothing about you to steal.** {brand} never asks for your email, phone number or ID. A hacked server holds none of your keys and no identities. (It could still show you tampered pages, so stick to sites you trust.)\n\n**Strangers can't flood you.** Someone who isn't answering one of your orders has to pay a small fee to message you first, unless you wrote to them first. Anyone you block can't reach you. See 'How does {brand} stop spam and unsolicited messages from strangers?'.\n\n**Reviews are hard to fake.** A review only counts if the reviewer really chatted with you and names an order one of you paid a listing fee for. Common cheating patterns get spotted, and those reviews stop counting. See 'How does {brand} stop fake reviews?' and 'Can someone use fake accounts to give themselves a good reputation?'.\n\n**The site is locked down.** What you send is checked, and pages run only the site's own code. See 'Is {brand} vulnerable to hacking, data theft, or takedowns?'.\n\n**What only you can do.** No website can stop someone from talking you into a bad deal. Read a trader's reviews, start small with someone new, keep the talk in {brand}'s chat, and never give anyone your 12 words or keys. See 'What scams should I watch out for on {brand}?'."
+				"a": "Mostly by keeping nothing worth stealing, and by making cheating slow, costly and easy to spot.\n\n**Your coins stay with you.** {brand} never holds your coins. You pay each other directly, so there's no pile of money for a thief to grab.\n\n**Your keys stay with you.** Your private keys are made on your own device and are never sent to the site. Paste something that looks like a private key or your 12 words into a chat, order or review and you get a red warning first. Send it anyway and only the first 6 and last 4 characters go out. See 'Why did {brand} warn me about a private key in my message?'.\n\n**Nothing about you to steal.** {brand} never asks for your email, phone number or ID. A hacked server holds none of your keys and no identities. (It could still show you tampered pages, so stick to sites you trust.)\n\n**Strangers can't flood you.** Someone who isn't answering one of your orders has to pay a small fee to message you first, unless you wrote to them first. Anyone you block can't reach you. See 'How does {brand} stop spam and unsolicited messages from strangers?'.\n\n**Reviews are hard to fake.** A review only counts if the reviewer really chatted with you and names an order one of you paid a listing fee for. Common cheating patterns get spotted, and those reviews stop counting. See 'How does {brand} stop fake reviews?' and 'Can someone use fake accounts to give themselves a good reputation?'.\n\n**The site is locked down.** What you send is checked, and pages run only the site's own code. See 'Is {brand} vulnerable to hacking, data theft, or takedowns?'.\n\n**A plan for your first trade with someone.** The first time you trade with someone, the chat says who usually sends first (the one with the shorter record), suggests splitting a trade worth $100 or more, and reminds you that {brand} holds no escrow. See 'Can someone use fake accounts to give themselves a good reputation?' for how your own circle of trust shows on order cards.\n\n**What only you can do.** No website can stop someone from talking you into a bad deal. Read a trader's reviews, start small with someone new, keep the talk in {brand}'s chat, and never give anyone your 12 words or keys. See 'What scams should I watch out for on {brand}?'."
 			},
 			"chat_anti_spam": {
 				"q": "How does {brand} stop spam and unsolicited messages from strangers?",
@@ -2625,6 +2645,14 @@
 			"confirm_button": "Mark complete",
 			"cancel_button": "Keep it live",
 			"completing": "Marking…"
+		},
+		"taken": {
+			"heading": "Trades on other people’s orders",
+			"intro": "Trades you made on orders someone else posted. Only the order’s owner can mark one complete.",
+			"whose": "@{owner}’s order",
+			"completed": "Completed",
+			"waiting": "Paid: waiting for @{owner} to mark it complete",
+			"open_chat": "Chat with @{owner}"
 		}
 	},
 	"nav": {
@@ -3097,7 +3125,8 @@
 			"trades_only": "{n, plural, one {{count} trade} other {{count} trades}}",
 			"message_word": "Message",
 			"message_before": "Message {handle} before {date}",
-			"message_compact": "Message {handle}"
+			"message_compact": "Message {handle}",
+			"new_trader_large": "New account, large order: trade a small part first"
 		},
 		"search_no_results_title": "No matching orders",
 		"search_no_results_body": "No loaded orders mention \"{query}\". Try a different word, or clear the search to see everything.",
@@ -3487,7 +3516,8 @@
 			"amount_max_too_large": "Maximum is too large. Pick a smaller value.",
 			"fixed_price_too_large": "Fixed price is too large. Pick a smaller value.",
 			"waiver_min_required_usd": "The listing fee waiver requires a minimum order size. Set the minimum value to at least $1.",
-			"waiver_fiat_unconvertible": "This server can’t convert {fiat} to US dollars right now, so it can’t check the $1 minimum for a free first buy. Choose a common currency (for example USD), or pay the small listing fee instead."
+			"waiver_fiat_unconvertible": "This server can’t convert {fiat} to US dollars right now, so it can’t check the $1 minimum for a free first buy. Choose a common currency (for example USD), or pay the small listing fee instead.",
+			"new_trader_cap": "Until you have completed 5 trades, an order can be at most {cap}. {trades, plural, =0 {You have no completed trades yet.} one {You have # completed trade.} other {You have # completed trades.}} The limit rises as you trade."
 		},
 		"fee": {
 			"heading": "Listing fee",
@@ -3496,7 +3526,8 @@
 			"tier_label_high": "Heavy-poster tier — fees increase with usage",
 			"explainer": "A small fee discourages spam by making it costly to flood the orderbook with junk listings.",
 			"loading": "Calculating fee…",
-			"error_friendly": "Couldn't load your fee quote — check your connection and try reloading the page."
+			"error_friendly": "Couldn't load your fee quote — check your connection and try reloading the page.",
+			"usd_note": "The fee is set at about {usd} and paid in BLURT at the market price."
 		},
 		"submit": {
 			"primary_label": "Pay and Post this order",
@@ -4269,7 +4300,7 @@
 			"description": "Private, end-to-end encrypted chat between traders on {brand}."
 		},
 		"chat_conversation": {
-			"title": "Conversation · {brand}",
+			"title": "Chatroom · {brand}",
 			"description": "End-to-end encrypted chat with another trader on {brand}."
 		},
 		"instances": {
@@ -5326,5 +5357,20 @@
 	},
 	"reputation": {
 		"partners_line": "{n, plural, one {Traded with # person} other {Traded with # different people}}"
+	},
+	"trust": {
+		"you_rated": "You rated them {stars}",
+		"traded_before": "You traded with them before",
+		"vouched": "{n, plural, one {Rated 4★ or more by # person you trust} other {Rated 4★ or more by # people you trust}}"
+	},
+	"safe_trade": {
+		"title": "Your first trade with @{peer}: a safe plan",
+		"you_first": "Your record is shorter, so it is usual for you to send first.",
+		"peer_first": "@{peer}’s record is shorter, so it is usual for them to send first.",
+		"either": "Agree in the chat who sends first.",
+		"peer_new": "@{peer} is new on Morphit (fewer than 3 completed trades).",
+		"split": "This trade can be worth {usd} or more: consider a small first part, then the rest.",
+		"no_escrow": "Morphit holds no money for either of you: each payment goes straight to the other side.",
+		"got_it": "Got it"
 	}
 }

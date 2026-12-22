@@ -15,6 +15,7 @@ import { indexerTimeoutMs, rpcProbeTimeoutMs } from '$net/transportBudget';
 import { ACCOUNT_NAME_RE } from '$lib/explorer/urlsCore';
 
 import type {
+	PartnersResponse,
 	AccountFeedbackResponse,
 	AccountFeedbackGivenResponse,
 	AccountOrdersResponse,
@@ -622,6 +623,19 @@ export function getReputationReceipt(
 			query: params
 		}
 	);
+}
+
+/** GET /v1/accounts/:account/partners (v1.24.11, ADR-0055 M3 + M4) — who the
+ *  account has traded with, and the latest rating each way. Read for the
+ *  chat's first-trade note and the viewer's circle of trust. An older
+ *  instance answers 404: callers show nothing. */
+export function getPartners(
+	account: string,
+	signal?: AbortSignal
+): Promise<Result<PartnersResponse>> {
+	return request<PartnersResponse>(`/v1/accounts/${encodeURIComponent(account)}/partners`, {
+		signal
+	});
 }
 
 /** GET /v1/accounts/:account/feedback-given — feedback the account

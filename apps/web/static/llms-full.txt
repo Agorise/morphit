@@ -102,7 +102,7 @@ Morphit has no arbitrator, escrow or dispute payout for attacks like these to ta
 
 **FAQ key:** `vs_openmonero`
 
-OpenMonero (a LocalMonero clone) is custodial: it keeps users' coins in its own wallet — and it has lost them again and again. On 6 June 2025, a server misconfiguration let attackers drain about 77.85 XMR (about $25,225). On 21 May 2026 it posted a new exploit alert and told users to stop all payments. On 8 June 2026 an attacker took over its server and took about 200 XMR, which its operator said was all of the platform's funds, and on 24 July 2026 another flaw drained about 112 XMR more (122 XMR in his later count). By the operator's own count, these drains cost 399 XMR. On 20 October 2026 he told his community that 150 to 200 XMR of refunds are still pending, owed to four vendors, and that he needs more fees before he can pay them back. Server hardening added since protects a wallet that is still there to lose.
+OpenMonero (a LocalMonero clone) is custodial: it keeps users' coins in its own wallet — and it has lost them again and again. On 6 June 2025, a server misconfiguration let attackers drain about 77.85 XMR (about $25,225). On 21 May 2026 it posted a new exploit alert and told users to stop all payments. On 8 June 2026 an attacker took over its server and took about 200 XMR, which its operator said was all of the platform's funds, and on 24 July 2026 another flaw drained about 112 XMR more (122 XMR in his later count). By the operator's own count, these drains cost 399 XMR. On 20 October 2026 he told his community that 150 to 200 XMR of refunds are still pending, owed to four vendors, and that he needs more fees before he can pay them back. Server hardening added since protects a wallet that is still there to lose. On 6 December 2026 its owner told users on Session that the wallet had been drained by a hack again; the site was down for three days while a new wallet was set up.
 
 Morphit keeps no wallet of users' coins. The seller sends XMR straight to the buyer, so there is nothing on a Morphit server to drain or freeze, and no operator who could vanish holding your coins.
 
@@ -318,6 +318,22 @@ What does exist:
 
 ---
 
+## Why doesn't Morphit use Cloudflare?
+
+**FAQ key:** `why_no_cloudflare`
+
+Because it would undo what Morphit is built for.
+
+**It would read everything.** Cloudflare sits between you and the site and decrypts the traffic to do its job. Your IP address, which accounts and orders you look at, and every signed action you send would pass in readable form through one company's servers before reaching the site.
+
+**One company, one switch.** About a quarter of all websites run behind Cloudflare. One fault or one decision there can take them down together: on 18 November 2025 a Cloudflare outage took a large part of the web offline for hours. A company can also be ordered, or decide, to cut a site off. A marketplace that refuses KYC should not have that switch held by anyone.
+
+**It treats privacy as a threat.** Cloudflare often blocks people who arrive over Tor or a VPN, or makes them solve CAPTCHAs. Morphit wants exactly those people to be able to trade.
+
+**What Morphit does instead.** Each site runs on its operator's own server, with BunkerWeb, an open-source web firewall, in front of it, and nothing is decrypted anywhere else. Many sites can also be reached as Tor onion services or over I2P, and the federation has many independent sites, so no single company can switch Morphit off.
+
+---
+
 ## What if I lose my password or recovery seed?
 
 **FAQ key:** `lost_keys`
@@ -414,6 +430,10 @@ They can try, but it's slow, it costs money, and it tends to show. Here's what s
 **Cheating patterns get spotted.** Morphit keeps looking for accounts that act like one person: two accounts that only swap 5-star reviews with each other, an account that aims most of its reviews or trades at one trader, or a crowd of new accounts ganging up on someone. Those reviews are greyed out and marked 'Not counted toward the rating', and a warning can show on the profile.
 
 **Newcomers are clearly marked.** Until an account has 4 completed trades, a 🌱 sprout shows next to its name. That isn't a red flag, just a reminder to start small.
+
+**Your own circle counts most.** Order cards and chats show how a trader sits in YOUR circle: "You rated them ★★★★★", "You traded with them before", or "Rated 4★ or more by 3 people you trust" (people you rated 4★ or more, and the people they rated 4★ or more). A ring of fake accounts can rate itself 5★ all day, but it never gets into your circle unless you, or someone you trust, rated one of them well.
+
+**Big orders wait for a track record.** Until an account has completed 5 trades, its orders are capped: $100 with no trades yet, $250 after the first, $500 after the third. An honest first trade fits easily; a scammer's new account can't post a big bait order.
 
 **Anyone can check the math.** Every Morphit site publishes a reputation receipt for each trader: every review about them, whether it counted, and why not if it didn't. Other apps and marketplaces can read the same data for free through the public API. See 'Can I build a block explorer or aggregator on top of Morphit's data?'.
 
@@ -609,10 +629,12 @@ Morphit uses the BLURT price for two things: showing a rough dollar value next t
 
 Where it comes from, in order:
 
-• **api.blurt.blog**, the Blurt community's own price service, and **Cexius**, an exchange that trades BLURT for USDT: the two answers averaged, or either one alone when the other is down or looks wrong.
-• If both are down or look wrong: an average of several public price sites (CoinGecko, CoinPaprika, CryptoCompare, and others if the operator adds them), leaving out any that disagree too much.
-• Optionally, a price worked out from trades on Morphit itself. It's off unless the operator turns it on, and it's only used when the sources above fail.
+• **Cexius**, an exchange that trades BLURT for USDT: the middle price (the median) of its trades of the last 24 hours. One odd trade can't move it, and if nobody traded for a day it gives no price rather than an old one.
+• **api.blurt.blog**, the Blurt community's own price service, only when Cexius gives no price. It reads only Hive-Engine's market, which was hacked and went down in December 2026, and since then it has kept showing its last price. So any source whose price stops changing for six hours while the market keeps moving is left out until it moves again.
+• Then the prices of other Morphit sites and, optionally, a price worked out from trades on Morphit itself (off unless the operator turns it on).
 • With no recent price at all, the site asks for the standard BLURT fee amount and shows no dollar figure.
+
+The public price sites (CoinGecko, CoinPaprika and others) are no longer used for BLURT: since Hive-Engine went down their BLURT prices have been stale, some at twice the traded price. When you pay BLURT in a chat, the Pay window says where the price came from.
 
 A site reached only over Tor and I2P never contacts these price sites; it asks other Morphit sites instead.
 
@@ -1060,7 +1082,9 @@ Write your 12-word recovery phrase on paper, in order, exactly as shown. Those 1
 
 **FAQ key:** `trade_size_limits`
 
-No minimum, and no real maximum. The only cap is a typo guard at one trillion, so nobody can post a nonsense number.
+No minimum. The only maximum for everyone is a typo guard at one trillion, so nobody can post a nonsense number; new accounts have a lower one, below.
+
+**New accounts start small.** Until an account has completed 5 trades, its orders are capped: $100 with no trades yet, $250 after the first, $500 after the third. From the 5th completed trade there is no cap.
 
 What limits you in practice:
 • **Finding a match.** Very small and very large orders take longer to find someone willing to trade.
@@ -1373,6 +1397,7 @@ When the trade is done, you can review the other person from two places:
 
 • **In the chat** for that order. After a payment has been marked as sent, a **Mark this trade complete** card appears under the messages.
 • **In [My Orders](/my/orders)**, for orders you posted. Click **Mark complete / review** and pick who you traded with.
+• **By itself**, for an order you posted: when the chain proves you were paid in full (BLURT that arrived in your account, or a coin the payment check saw arrive at the address you shared) and you have sent your part, your app marks the order complete, naming the other side, the next time you open Morphit. An order paid in cash or by bank is never completed by itself: only you can see your bank account.
 
 Choose 1 to 5 stars, add a comment if you like (up to 256 characters), and submit. If it's your own order, this also marks it complete and takes it off the orderbook.
 
@@ -1540,6 +1565,8 @@ Mostly by keeping nothing worth stealing, and by making cheating slow, costly an
 **Reviews are hard to fake.** A review only counts if the reviewer really chatted with you and names an order one of you paid a listing fee for. Common cheating patterns get spotted, and those reviews stop counting. See 'How does Morphit stop fake reviews?' and 'Can someone use fake accounts to give themselves a good reputation?'.
 
 **The site is locked down.** What you send is checked, and pages run only the site's own code. See 'Is Morphit vulnerable to hacking, data theft, or takedowns?'.
+
+**A plan for your first trade with someone.** The first time you trade with someone, the chat says who usually sends first (the one with the shorter record), suggests splitting a trade worth $100 or more, and reminds you that Morphit holds no escrow. See 'Can someone use fake accounts to give themselves a good reputation?' for how your own circle of trust shows on order cards.
 
 **What only you can do.** No website can stop someone from talking you into a bad deal. Read a trader's reviews, start small with someone new, keep the talk in Morphit's chat, and never give anyone your 12 words or keys. See 'What scams should I watch out for on Morphit?'.
 
@@ -2448,7 +2475,7 @@ Anyone with the ID can look the payment up on a public block explorer. On open c
 
 ## Metadata
 
-Total FAQ entries: 152
+Total FAQ entries: 153
 Canonical URL: https://morphit.io/faq
 License: AGPL-3.0 (content may be quoted/redistributed)
 Source of truth: https://git.agorise.net/agorise/morphit

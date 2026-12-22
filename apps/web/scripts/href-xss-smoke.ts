@@ -106,6 +106,16 @@ const ALLOWLIST_HREF_EXPR: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 		new Set(['threadHref(convo)'])
 	],
 	[
+		'apps/web/src/routes/[lang]/my/orders/+page.svelte',
+		// (v1.24.11) "Trades on other people's orders": `takenTradeHref(t, lp)`
+		// (lib/orders/takenTrades.ts) builds `/chat/<owner>?order=<permlink>` with
+		// localePath (a SAFE_BUILDER), refuses an owner that is not a Blurt account
+		// name and anything not root-relative (then the chat list), and
+		// percent-encodes the permlink — no operator/peer-controlled scheme is
+		// reachable. takenTrades.test.ts pins it.
+		new Set(['takenTradeHref(t, lp)'])
+	],
+	[
 		'apps/web/src/lib/components/OrderCard.svelte',
 		// detailHref/profileHref/messageHref are STRING PROPS whose
 		// values the parent pages (orderbook + account) build with localePath():

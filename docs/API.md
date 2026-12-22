@@ -658,6 +658,9 @@ as `/feedback` above.
 
 Tier: `list`
 
+(v1.24.11) To show a Morphit trader's reputation in another app, see
+`docs/INTEGRATING-MORPHIT-REPUTATION.md`.
+
 Everything that goes into `:account`'s published rating, so anyone can
 re-derive the score: every review about the account (counted or not),
 each one's exclusion reason (`null` when counted), its age, decay weight
@@ -714,6 +717,32 @@ different number from the rating counts. There is no bare
 `/v1/accounts/:account` route: the rating and review count come from
 `/feedback` above, and each `/v1/orderbook` item carries the poster's
 rating and completed trades.
+
+#### `GET /v1/accounts/:account/partners`
+
+Tier: `list`. (v1.24.11, ADR-0055 M3 and M4.)
+
+Who `:account` has traded with: a completed, fee-paid order naming the other
+(not a free first-buy waiver), or an order-bound review either way. Pairs
+flagged by Signal A (`related_accounts`) or B (`suspicious_reciprocity`) are
+left out. Each partner carries the latest rating `:account` gave them and
+received from them (null: none). Newest first, at most 500.
+
+```json
+{
+  "account": "alice",
+  "partners": [
+    { "account": "bob", "rating_given": 5, "rating_received": 4,
+      "last_at": "2026-12-20T18:02:11.000Z" }
+  ]
+}
+```
+
+The web app reads it for "first trade with @peer?" (the chat's safe-trade
+note) and for the viewer's circle of trust, which it works out in the browser
+(the viewer's partners rated 4+, then their lists: "Rated 4★ or more by N
+people you trust"). All of it is public chain data, gathered.
+`Cache-Control: no-store`, as for every response that names an account.
 
 #### `GET /v1/feedback/status?reviewer=&subject=&order_permlink=`
 
@@ -947,6 +976,23 @@ Current listing-fee schedule for this instance.
 `price_warning` are present iff the operator has price-feed
 integration enabled AND the price is fresh.  If any are missing,
 frontends should display BLURT only.
+
+(v1.24.11) With a fresh price, `blurt_price_source` says where it came
+from (`cexius`: the median of Cexius's BLURT/USDT trades of the last 24
+hours; `blurt_price_feed`: api.blurt.blog; `federated`; `morphit_native`),
+and `blurt_price_readings` lists each primary BLURT source's last reading:
+
+```json
+"blurt_price_source":   "cexius",
+"blurt_price_readings": [
+  { "source": "cexius",           "price": 0.0006,     "status": "used" },
+  { "source": "blurt_price_feed", "price": 0.00049487, "status": "frozen" }
+]
+```
+
+`status` is `used` (the price), `standby` (answered, not needed),
+`frozen` (left out: its reading has not changed for six hours while
+another source's has), `far_apart` or `down` (no answer).
 
 The `denomination_fiat` field tells you which fiat the `_fiat`
 numbers are in.  Default `"USD"`; operators in non-USD-native

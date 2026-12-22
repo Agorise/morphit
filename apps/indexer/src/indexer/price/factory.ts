@@ -22,12 +22,14 @@
  * (morphit_native, kept OUT of the average so the external-vs-native
  * cross-check stays meaningful), then the static floor:
  *
- *   BLURT/USD:  api.blurt.blog/price_info and Cexius's BLURT/USDT
- *               (PRIMARY, v1.24.0: asked together and averaged; either
- *               alone when the other is down) → then, only if both are
- *               down or implausible, the Coingecko + CoinPaprika +
- *               CryptoCompare average (+ CoinCap/Messari when keyed, +
- *               CoinLore when id set) → morphit_native → static floor
+ *   BLURT/USD:  the median of Cexius's BLURT/USDT trades of the last
+ *               24 hours, then api.blurt.blog/price_info (PRIMARY,
+ *               v1.24.11: in that order; the feed only when Cexius gives no
+ *               price, and never while frozen) → the federation →
+ *               morphit_native → static floor.  No aggregators: since
+ *               Hive-Engine went down (December 2026) their BLURT pages
+ *               were stale (v1.24.0 to v1.24.10: the feed and Cexius's
+ *               ticker averaged, the aggregators behind them)
  *   BTC, XMR:   the Haveno / Bisq pricenodes over Tor (PRIMARY, in any
  *               denomination fiat: their consensus, price/pricenodes.ts)
  *               → only when they make no price, the clearnet aggregators:
@@ -88,7 +90,8 @@ import type { BlurtPriceSource, PriceFetch } from '$indexer/price/source';
 import { CompositeCachedPriceSource } from '$indexer/price/compositeSource';
 import { createCoingeckoFetcher } from '$indexer/price/coingeckoFetcher';
 import { createBlurtBlogFetcher } from '$indexer/price/blurtBlogFetcher';
-import { createCexiusFetcher } from '$indexer/price/cexiusFetcher';
+import { createCexiusTradesFetcher } from '$indexer/price/cexiusTradesFetcher';
+import { priceSourceStateStore } from '$indexer/price/priceSourceState';
 import { createCoinpaprikaFetcher } from '$indexer/price/coinpaprikaFetcher';
 import { createKrakenFetcher } from '$indexer/price/krakenFetcher';
 import { createCryptocompareFetcher } from '$indexer/price/cryptocompareFetcher';
@@ -172,14 +175,17 @@ export interface AssetPriceSourceOptions {
 	 *  these via env vars. */
 	readonly staticFloor: number;
 	/** true only for BLURT: pull the Blurt-native price feed
-	 *  (api.blurt.blog/price_info), half of BLURT/USD's PRIMARY blend
-	 *  (with `cexiusMarket`): asked first, the plausible answers averaged
-	 *  and committed; the aggregator-average is the fallback. */
+	 *  (api.blurt.blog/price_info), BLURT/USD's second PRIMARY source
+	 *  (v1.24.11): used only when Cexius gives no price, and never while
+	 *  frozen. */
 	readonly blurtPriceFeed?: boolean;
-	/** Cexius market id (USDT-quoted, USD only), e.g. 'BLURT-USDT' — the
-	 *  other half of BLURT's primary blend (v1.24.0). Omit for assets
-	 *  Cexius is not asked for. */
+	/** Cexius market id (USDT-quoted, USD only), e.g. 'BLURT-USDT': the
+	 *  median of its trades of the last 24 hours is BLURT's first PRIMARY
+	 *  source (v1.24.11). Omit for assets Cexius is not asked for. */
 	readonly cexiusMarket?: string;
+	/** false: no clearnet aggregators for this asset (v1.24.11, BLURT: their
+	 *  BLURT pages were stale). Default true. */
+	readonly aggregators?: boolean;
 }
 
 /** Per-asset known defaults for the launch set.  Operators
@@ -200,19 +206,19 @@ export const CP130_ASSET_DEFAULTS: Record<string, AssetPriceSourceOptions> = {
 		asset: 'BLURT',
 		coingeckoCoinId: 'blurt',
 		coinpaprikaId: 'blurt-blurt',
-		// CEXes (Kraken/Binance/Coinbase/OKX/Bybit) don't list BLURT —
-		// Blurt's own api.blurt.blog/price_info feed is the PRIMARY source
-		// of truth (blurtPriceFeed below); it falls back to the aggregators
-		// (Coingecko + CoinPaprika, plus CoinCap/Messari
-		// when keyed) averaged, then morphit_native.  These ids are
-		// best-effort and must be verified against each live API on deploy;
-		// a wrong id returns null and is harmlessly excluded.
+		// CEXes (Kraken/Binance/Coinbase/OKX/Bybit) don't list BLURT.
+		// v1.24.11: Cexius's trades (cexius.com/trade/BLURT-USDT, the 24-hour
+		// median) are the PRIMARY source, Blurt's own api.blurt.blog feed the
+		// second; then the federation and morphit_native. The aggregators
+		// are not asked for BLURT (`aggregators: false`): with Hive-Engine
+		// down their BLURT pages were stale (CoinLore stopped 2025-12-11,
+		// others at about twice the traded price). The ids stay for an
+		// operator who turns them back on in a later release.
 		coincapId: 'blurt',
 		messariSlug: 'blurt',
 		blurtPriceFeed: true,
-		// Cexius lists BLURT/USDT (cexius.com/trade/BLURT-USDT); its last
-		// price is averaged with Blurt's own feed (v1.24.0).
 		cexiusMarket: 'BLURT-USDT',
+		aggregators: false,
 		staticFloor: 0.002,
 		plausibleMin: 0.0001,
 		plausibleMax: 0.1
@@ -255,8 +261,8 @@ export const CP130_ASSET_DEFAULTS: Record<string, AssetPriceSourceOptions> = {
  *  parameters.
  *
  *  Composes the tiers in the header: the primary (pricenodes for
- *  BTC/XMR, api.blurt.blog for BLURT; the federation on a hidden-only
- *  node), the clearnet aggregators where clearnet is allowed,
+ *  BTC/XMR, Cexius's trades then api.blurt.blog for BLURT; the federation
+ *  on a hidden-only node), the clearnet aggregators where clearnet is allowed,
  *  morphit_native (if priceFeedNativeEnabled AND db provided), the
  *  static floor.
  *
@@ -276,7 +282,7 @@ export function createAssetPriceSource(
 	// instance prices in USD AND the asset has a known symbol there.
 	// Pulling from several at once + median-anchored averaging means a
 	// single off/stale provider can't swing the committed price.
-	const upstreams: Array<{ name: string; fetch: PriceFetch }> = [
+	const allUpstreams: Array<{ name: string; fetch: PriceFetch }> = [
 		{
 			name: 'coingecko',
 			fetch: createCoingeckoFetcher({
@@ -289,7 +295,7 @@ export function createAssetPriceSource(
 		}
 	];
 	if (isUsd && options.coinpaprikaId) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'coinpaprika',
 			fetch: createCoinpaprikaFetcher({
 				baseUrl: config.coinpaprikaBaseUrl,
@@ -300,7 +306,7 @@ export function createAssetPriceSource(
 		});
 	}
 	if (isUsd && options.krakenPair) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'kraken',
 			fetch: createKrakenFetcher({
 				baseUrl: config.krakenBaseUrl,
@@ -310,7 +316,7 @@ export function createAssetPriceSource(
 		});
 	}
 	if (isUsd && options.cryptocompareSymbol) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'cryptocompare',
 			fetch: createCryptocompareFetcher({
 				baseUrl: config.cryptocompareBaseUrl,
@@ -321,7 +327,7 @@ export function createAssetPriceSource(
 		});
 	}
 	if (isUsd && options.binanceSymbol) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'binance',
 			fetch: createBinanceFetcher({
 				baseUrl: config.binanceBaseUrl,
@@ -331,7 +337,7 @@ export function createAssetPriceSource(
 		});
 	}
 	if (isUsd && options.coinbaseProduct) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'coinbase',
 			fetch: createCoinbaseFetcher({
 				baseUrl: config.coinbaseBaseUrl,
@@ -341,7 +347,7 @@ export function createAssetPriceSource(
 		});
 	}
 	if (isUsd && options.okxInstId) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'okx',
 			fetch: createOkxFetcher({
 				baseUrl: config.okxBaseUrl,
@@ -351,7 +357,7 @@ export function createAssetPriceSource(
 		});
 	}
 	if (isUsd && options.bybitSymbol) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'bybit',
 			fetch: createBybitFetcher({
 				baseUrl: config.bybitBaseUrl,
@@ -361,7 +367,7 @@ export function createAssetPriceSource(
 		});
 	}
 	if (isUsd && options.coinloreId) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'coinlore',
 			fetch: createCoinloreFetcher({
 				baseUrl: config.coinloreBaseUrl,
@@ -374,7 +380,7 @@ export function createAssetPriceSource(
 	// has configured the provider's API key (otherwise they'd 401 →
 	// null on every call, which is harmless but pointless traffic).
 	if (isUsd && options.coincapId && config.coincapApiKey) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'coincap',
 			fetch: createCoincapFetcher({
 				baseUrl: config.coincapBaseUrl,
@@ -385,7 +391,7 @@ export function createAssetPriceSource(
 		});
 	}
 	if (isUsd && options.messariSlug && config.messariApiKey) {
-		upstreams.push({
+		allUpstreams.push({
 			name: 'messari',
 			fetch: createMessariFetcher({
 				baseUrl: config.messariBaseUrl,
@@ -395,16 +401,29 @@ export function createAssetPriceSource(
 			})
 		});
 	}
-	// BLURT/USD's PRIMARY BLEND (v1.24.0): Blurt's own price feed
-	// (api.blurt.blog/price_info) and Cexius's BLURT/USDT, asked together
-	// each cycle and averaged (compositeSource.ts `primaryBlend`); either
-	// alone when the other is down or implausible. USD only (both quote
-	// USD / USDT); an operator blanks MORPHIT_INDEXER_BLURT_PRICE_FEED_URL or
-	// MORPHIT_INDEXER_CEXIUS_BASE_URL to leave one out. The CEX-aggregator
-	// average (built above) serves only when both are down or implausible.
+	// (v1.24.11) No clearnet aggregators for an asset that says so (BLURT).
+	const upstreams = options.aggregators === false ? [] : allUpstreams;
+	// BLURT/USD's PRIMARY sources (v1.24.11), in order: the median of
+	// Cexius's BLURT/USDT trades of the last 24 hours, then Blurt's own feed
+	// (api.blurt.blog/price_info), used only when Cexius gives no price and
+	// never while frozen (compositeSource.ts). USD only (both quote USD /
+	// USDT); an operator blanks MORPHIT_INDEXER_CEXIUS_BASE_URL or
+	// MORPHIT_INDEXER_BLURT_PRICE_FEED_URL to leave one out. (v1.24.0 to
+	// v1.24.10 averaged the feed with Cexius's ticker as a `primaryBlend`.)
 	const primaryBlend: Array<{ name: string; fetch: PriceFetch }> = [];
+	const primaryUpstreams: Array<{ name: string; fetch: PriceFetch }> = [];
+	if (isUsd && options.cexiusMarket && config.cexiusBaseUrl) {
+		primaryUpstreams.push({
+			name: 'cexius',
+			fetch: createCexiusTradesFetcher({
+				baseUrl: config.cexiusBaseUrl,
+				market: options.cexiusMarket,
+				timeoutMs: 5_000
+			})
+		});
+	}
 	if (isUsd && options.blurtPriceFeed && config.blurtPriceFeedUrl) {
-		primaryBlend.push({
+		primaryUpstreams.push({
 			name: 'blurt_price_feed',
 			fetch: createBlurtBlogFetcher({
 				url: config.blurtPriceFeedUrl,
@@ -414,17 +433,6 @@ export function createAssetPriceSource(
 			})
 		});
 	}
-	if (isUsd && options.cexiusMarket && config.cexiusBaseUrl) {
-		primaryBlend.push({
-			name: 'cexius',
-			fetch: createCexiusFetcher({
-				baseUrl: config.cexiusBaseUrl,
-				market: options.cexiusMarket,
-				timeoutMs: 5_000
-			})
-		});
-	}
-	const primaryUpstreams: Array<{ name: string; fetch: PriceFetch }> = [];
 	// BTC / XMR: the onion pricenodes' consensus, in any fiat they quote. The
 	// fetch reads the latest round (no I/O); the round itself runs in the
 	// background and refreshes this source as soon as it lands.
@@ -507,7 +515,8 @@ export function createAssetPriceSource(
 			refreshIntervalMs: config.priceRefreshIntervalMs,
 			db,
 			asset: options.asset,
-			denominationFiat: config.priceFeedDenominationFiat
+			denominationFiat: config.priceFeedDenominationFiat,
+			...(db ? { sourceState: priceSourceStateStore(db, options.asset, config.priceFeedDenominationFiat) } : {})
 		});
 		return pricenodes !== null ? tiePricenodeLifecycle(hidden, pricenodes) : hidden;
 	}
@@ -538,7 +547,9 @@ export function createAssetPriceSource(
 		// that don't need persistence (then drift monitoring is skipped).
 		db,
 		asset: options.asset,
-		denominationFiat: config.priceFeedDenominationFiat
+		denominationFiat: config.priceFeedDenominationFiat,
+		// (v1.24.11) The frozen-source watch's memory across restarts.
+		...(db ? { sourceState: priceSourceStateStore(db, options.asset, config.priceFeedDenominationFiat) } : {})
 	});
 	return pricenodes !== null ? tiePricenodeLifecycle(source, pricenodes) : source;
 }

@@ -131,6 +131,7 @@ const payBlurtOpened = vi.hoisted(
 		[] as {
 			amount?: number;
 			amountEditable?: boolean;
+			askedAmount?: number;
 			recipient?: string;
 			memo?: string;
 		}[]
@@ -142,6 +143,7 @@ vi.mock('$components/PayBlurtModal.svelte', () => ({
 			onPaid: (a: unknown) => void;
 			amount?: number;
 			amountEditable?: boolean;
+			askedAmount?: number;
 			recipient?: string;
 			memo?: string;
 		}
@@ -149,6 +151,7 @@ vi.mock('$components/PayBlurtModal.svelte', () => ({
 		payBlurtOpened.push({
 			amount: props.amount,
 			amountEditable: props.amountEditable,
+			askedAmount: props.askedAmount,
 			recipient: props.recipient,
 			memo: props.memo
 		});
@@ -1868,7 +1871,42 @@ describe('v1.21.17: a crypto-for-crypto trade, one step at a time', () => {
 			recipient: 'bob-savings',
 			amount: 2724.551,
 			memo: 'm8m8tafb2t',
-			amountEditable: false
+			// v1.24.11: filled in, still editable, and the ask is shown
+			amountEditable: true,
+			askedAmount: 2724.551
+		});
+	});
+
+	it('v1.24.11: the pill’s Pay fills in the asked amount and keeps it editable (sell at the live rate)', async () => {
+		orderMethods = ['paypal'];
+		payBlurtOpened.length = 0;
+		const { encodeAddressPayload } = await import('$lib/chat/payload');
+		const v = await render(PEER, 'buy', 'BLURT');
+		await v.push([
+			{
+				id: 1,
+				sender: PEER,
+				createdAt: new Date('2026-12-21T18:00:00Z'),
+				text: encodeAddressPayload({
+					v: 1,
+					kind: 'morphit_addr',
+					method: 'blurt',
+					address: PEER,
+					amount: '2000',
+					orderPermlink: ORDER
+				})
+			}
+		]);
+		await v.settle();
+		const pill = v.button((b) => (b.textContent ?? '').includes('chat.address.pay_now'));
+		expect(pill).toBeDefined();
+		pill!.click();
+		await vi.waitFor(() => expect(payBlurtOpened.length).toBe(1));
+		expect(payBlurtOpened[0]).toMatchObject({
+			recipient: PEER,
+			amount: 2000,
+			amountEditable: true,
+			askedAmount: 2000
 		});
 	});
 

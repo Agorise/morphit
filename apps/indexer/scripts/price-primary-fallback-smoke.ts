@@ -5,14 +5,16 @@
  * Pins the BLURT/USD precedence, by running the real factory against
  * stubbed price hosts (no network):
  *
- *   - Blurt's own `api.blurt.blog/price_info` feed and Cexius's BLURT/USDT
- *     are the PRIMARY source (v1.24.0): asked together, both answers
- *     averaged ('primary_avg'), either one alone when the other is down;
- *   - the CEX-aggregator average is asked only when BOTH are down
- *     (then morphit_native, then the static floor).
+ *   - v1.24.11: the median of Cexius's BLURT/USDT trades of the last 24 hours
+ *     is the PRIMARY source; Blurt's own `api.blurt.blog/price_info` feed is
+ *     used only when Cexius gives no price;
+ *   - the CEX aggregators are never asked for BLURT (their BLURT pages were
+ *     stale once Hive-Engine went down); with both primaries down the price
+ *     falls to the federation / morphit_native / the static floor.
+ *   (v1.24.0 to v1.24.10 averaged the feed and Cexius's ticker.)
  *
  * The composite's tier logic itself is covered by the vitest suite
- * (test/indexer/price/compositeSource.test.ts, cexiusBlend.test.ts).
+ * (test/indexer/price/cexiusBlend.test.ts, frozenSourceWatch.test.ts).
  */
 
 import { createPriceSource } from '../src/indexer/price/factory';
@@ -32,8 +34,9 @@ function check(name: string, ok: boolean, detail = ''): void {
 
 const AGGREGATOR_HOSTS = ['api.coingecko.com', 'api.coinpaprika.com', 'min-api.cryptocompare.com'];
 
-/** Stub the price hosts: Blurt's feed and Cexius answer the given prices (or
- *  nothing when null); every aggregator answers 0.0009. Returns the hosts asked. */
+/** Stub the price hosts: Blurt's feed and Cexius (one trade of the last hour)
+ *  answer the given prices (or nothing when null); every aggregator answers
+ *  0.0009. Returns the hosts asked. */
 function stub(blurt: number | null, cexius: number | null): Set<string> {
 	const asked = new Set<string>();
 	globalThis.fetch = (async (input: string | URL) => {
@@ -43,7 +46,15 @@ function stub(blurt: number | null, cexius: number | null): Set<string> {
 			return new Response(JSON.stringify({ price_usd: blurt }), { status: 200 });
 		if (u.host === 'cexius.com' && cexius !== null)
 			return new Response(
-				JSON.stringify({ ticker: { market: 'BLURT-USDT', quote_unit: 'USDT', last: String(cexius) } }),
+				JSON.stringify([
+					{
+						id: 't1',
+						market: 'BLURT-USDT',
+						quote_unit: 'USDT',
+						price: String(cexius),
+						created_at: new Date(Date.now() - 3_600_000).toISOString()
+					}
+				]),
 				{ status: 200 }
 			);
 		if (u.host === 'api.coingecko.com')
@@ -70,27 +81,24 @@ async function run(blurt: number | null, cexius: number | null) {
 console.log('\n── price primary/fallback smoke ─────────────────────\n');
 
 {
-	const { d, asked } = await run(0.000714, 0.000808);
-	check(
-		'both answer: their average is committed as primary_avg',
-		d.source === 'primary_avg' && Math.abs(d.price - 0.000761) < 1e-12,
-		`${d.source} ${d.price}`
-	);
+	const { d, asked } = await run(0.00049487, 0.0006);
+	check('both answer: Cexius’s trades are the price', d.source === 'cexius' && d.price === 0.0006, `${d.source} ${d.price}`);
 	check('both answer: no aggregator is asked', !AGGREGATOR_HOSTS.some((h) => asked.has(h)), [...asked].join(' '));
+	check('both answer: Cexius is asked for its trades', asked.has('cexius.com'));
 }
 {
-	const { d, asked } = await run(0.000714, null);
-	check('Cexius down: Blurt’s feed alone', d.source === 'blurt_price_feed' && d.price === 0.000714, `${d.source} ${d.price}`);
+	const { d, asked } = await run(0.0005, null);
+	check('Cexius down: Blurt’s feed', d.source === 'blurt_price_feed' && d.price === 0.0005, `${d.source} ${d.price}`);
 	check('Cexius down: no aggregator is asked', !AGGREGATOR_HOSTS.some((h) => asked.has(h)));
 }
 {
-	const { d } = await run(null, 0.000808);
-	check('Blurt’s feed down: Cexius alone', d.source === 'cexius' && d.price === 0.000808, `${d.source} ${d.price}`);
+	const { d } = await run(null, 0.0006);
+	check('Blurt’s feed down: Cexius', d.source === 'cexius' && d.price === 0.0006, `${d.source} ${d.price}`);
 }
 {
 	const { d, asked } = await run(null, null);
-	check('both down: the aggregator average', d.source === 'external_avg', d.source);
-	check('both down: the aggregators were asked', asked.has('api.coingecko.com'));
+	check('both down: no aggregator price', d.source !== 'external_avg', d.source);
+	check('both down: the aggregators were not asked either', !AGGREGATOR_HOSTS.some((h) => asked.has(h)), [...asked].join(' '));
 }
 
 console.log(`\n${passed} passed, ${failed} failed (${passed + failed} total)`);

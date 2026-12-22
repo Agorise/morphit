@@ -359,11 +359,13 @@ export interface Config {
 	 *  messariApiKey is set. */
 	readonly messariBaseUrl: string;
 	readonly messariApiKey?: string;
-	/** Blurt-native BLURT/USD price feed (api.blurt.blog/price_info).
-	 *  Joins the external market average for BLURT only. Empty disables it. */
+	/** Blurt-native BLURT/USD price feed (api.blurt.blog/price_info): BLURT's
+	 *  second primary source (v1.24.11), used only when Cexius gives no price
+	 *  and never while frozen. Empty disables it. */
 	readonly blurtPriceFeedUrl: string;
-	/** Cexius public API base (v1.24.0): its BLURT/USDT last price is averaged
-	 *  with the Blurt feed as BLURT's primary source.  Empty = not used. */
+	/** Cexius public API base (v1.24.0): the median of its BLURT/USDT trades
+	 *  of the last 24 hours is BLURT's first primary source (v1.24.11).
+	 *  Empty = not used. */
 	readonly cexiusBaseUrl: string;
 	/** Relative outlier band for the crypto external average, e.g.
 	 *  0.05 = drop sources >5% off the median before averaging. */
@@ -1229,11 +1231,13 @@ const envSchema = z.object({
 	MORPHIT_INDEXER_COINCAP_API_KEY: z.string().optional(),
 	MORPHIT_INDEXER_MESSARI_BASE_URL: z.string().default('https://data.messari.io'),
 	MORPHIT_INDEXER_MESSARI_API_KEY: z.string().optional(),
-	// Blurt-native price feed (BLURT/USD): BLURT's primary source, averaged
-	// with Cexius's BLURT/USDT (below) when both answer. Set empty to disable.
+	// Blurt-native price feed (BLURT/USD): BLURT's second primary source
+	// (v1.24.11), used only when Cexius (below) gives no price and never
+	// while frozen. Set empty to disable.
 	MORPHIT_INDEXER_BLURT_PRICE_FEED_URL: z.string().default('https://api.blurt.blog/price_info'),
-	// Cexius exchange public API (v1.24.0): its BLURT/USDT last price is the
-	// other half of BLURT's primary source. Set empty to disable.
+	// Cexius exchange public API (v1.24.0): the median of its BLURT/USDT
+	// trades of the last 24 hours is BLURT's first primary source (v1.24.11).
+	// Set empty to disable.
 	MORPHIT_INDEXER_CEXIUS_BASE_URL: z.string().default('https://cexius.com/api/v2'),
 	MORPHIT_INDEXER_PRICE_OUTLIER_TOLERANCE: z.coerce.number().positive().max(1).default(0.05),
 

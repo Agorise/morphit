@@ -99,6 +99,17 @@ printf '#!/usr/bin/env bash\nshift 2; [ "$1" = "--" ] && shift; exec "$@"\n' > "
 # AND carry IPFS_PATH in its environment — same as the real thing.
 IPFS_PATH="$KUBO_REPO" setsid sleep 600 >/dev/null 2>&1 &
 FAKE_KUBO_PID=$!
+# Wait until the stand-in has really started: until then /proc/<pid>/environ is
+# the forked shell's, without IPFS_PATH, and the script under test would fall
+# back to ~/.ipfs. On a busy CI runner the exec came late and the first runs of
+# the script failed with "could not locate the IPFS repo root" (2026-12-21).
+_fake_started() {
+	local _env
+	_env="$(tr '\0' '\n' <"/proc/$FAKE_KUBO_PID/environ" 2>/dev/null)" || return 1
+	grep -qx "IPFS_PATH=$KUBO_REPO" <<<"$_env"
+}
+for _w in $(seq 1 200); do _fake_started && break; sleep 0.1; done
+_fake_started || { echo "✗ the stand-in kubo daemon did not start within 20 s" >&2; exit 1; }
 trap 'kill "$FAKE_KUBO_PID" 2>/dev/null; rm -rf "$WORK"' EXIT
 mkdir -p "$KUBO_REPO/indexer-snapshots"
 

@@ -509,7 +509,6 @@ const ALLOW_LIST: AllowEntry[] = [
 	{ key: 'seo.chat_inbox.title', locale: 'fr', reason: '(b) "Chat" universal loanword' },
 	{ key: 'seo.chat_inbox.title', locale: 'de', reason: '(b) "Chat" universal loanword' },
 	{ key: 'seo.chat_inbox.title', locale: 'it', reason: '(b) "Chat" universal loanword' },
-	{ key: 'seo.chat_conversation.title', locale: 'fr', reason: '(a) "Conversation" is also French' },
 	{ key: 'seo.order_detail.title', locale: 'de', reason: '(b) "Order" adopted as German tech loanword' },
 	{ key: 'download.iphone_heading', locale: 'es', reason: '(c) brand names' },
 	// iPad downloads — Spanish "iPhone y iPad" is the established translation, German uses "und"

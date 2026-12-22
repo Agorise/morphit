@@ -21,6 +21,19 @@
  *  - "Trade complete" in the chat's menu always opens the card, on both
  *    sides, whatever this device remembers.
  *  - Once you have rated the peer for this order, none of it shows.
+ *
+ * v1.24.11 — the chain finishes a BLURT trade. On 2026-12-20 the seller sent
+ * the BLURT from his own wallet, outside Morphit: no receipt was posted, and
+ * the buyer's chat showed nothing. For a BLURT order the chat now reads the
+ * transfers between the two since the trade began (chainBlurt.ts):
+ *
+ *  - The one who RECEIVES the BLURT sees "@peer sent you 2000.000 BLURT. It
+ *    has arrived in your account", and the rating card opens.
+ *  - The one who SENDS it sees "You sent @peer …" once it has left; his card
+ *    opens only if the other side posted a receipt too. Before his BLURT has
+ *    left, nothing opens for him (v1.24.10 opened the seller's card on the
+ *    buyer's receipt, before the seller had sent anything).
+ *  - When the chain could not be read, the v1.24.10 rules apply.
  */
 
 export type Stars = 1 | 2 | 3 | 4 | 5;
@@ -45,6 +58,15 @@ export interface TradeDoneInput {
 	readonly receiptFromPeer: boolean;
 	/** We posted one (does not open anything by itself). */
 	readonly receiptFromMe: boolean;
+	/** (v1.24.11) A one-leg BLURT order: its settlement is a BLURT transfer. */
+	readonly blurtTrade?: boolean;
+	/** (v1.24.11) We are the one who sends the BLURT in this trade. */
+	readonly iSendBlurt?: boolean;
+	/** (v1.24.11) BLURT the peer sent us since the trade began, from the
+	 *  chain; null when it could not be read. */
+	readonly blurtIn?: number | null;
+	/** (v1.24.11) BLURT we sent the peer since the trade began; null: unread. */
+	readonly blurtOut?: number | null;
 }
 
 export type TradeDoneView =
@@ -62,11 +84,35 @@ export type TradeDoneView =
 	 *  "@peer says this trade is complete… Do you agree?" */
 	| { readonly kind: 'owner_confirm'; readonly rating: Stars }
 	/** Open the rating card by itself (the peer paid us). */
-	| { readonly kind: 'auto_card' };
+	| { readonly kind: 'auto_card' }
+	/** (v1.24.11) The peer's BLURT arrived in our account: say so, and open
+	 *  the rating card. */
+	| { readonly kind: 'blurt_arrived'; readonly amount: number }
+	/** (v1.24.11) Our BLURT left for the peer: say so; open the card only
+	 *  when the peer posted a receipt too (`autoCard`). */
+	| { readonly kind: 'blurt_sent'; readonly amount: number; readonly autoCard: boolean };
 
 /** The order was completed naming `who`. */
 function completedNaming(i: TradeDoneInput, who: string): boolean {
 	return i.orderStatus === 'completed' && i.completedCounterparty === who;
+}
+
+/** What the money says, when the peer has not finished: for a BLURT order
+ *  the chain (when read), else a receipt from the peer. */
+function paidOrMoved(i: TradeDoneInput): TradeDoneView {
+	if (i.blurtTrade === true) {
+		if (i.iSendBlurt !== true && typeof i.blurtIn === 'number' && i.blurtIn > 0) {
+			return { kind: 'blurt_arrived', amount: i.blurtIn };
+		}
+		if (i.iSendBlurt === true && typeof i.blurtOut === 'number') {
+			if (i.blurtOut > 0)
+				return { kind: 'blurt_sent', amount: i.blurtOut, autoCard: i.receiptFromPeer };
+			// Our BLURT has not left yet: nothing to rate.
+			return { kind: 'none' };
+		}
+	}
+	if (i.receiptFromPeer) return { kind: 'auto_card' };
+	return { kind: 'none' };
 }
 
 export function tradeDoneView(i: TradeDoneInput): TradeDoneView {
@@ -76,15 +122,26 @@ export function tradeDoneView(i: TradeDoneInput): TradeDoneView {
 		if (i.peerRating !== null && !done) return { kind: 'owner_confirm', rating: i.peerRating };
 		if (i.peerRating !== null)
 			return { kind: 'peer_finished', completed: false, rating: i.peerRating };
-		if (i.receiptFromPeer) return { kind: 'auto_card' };
-		return { kind: 'none' };
+		return paidOrMoved(i);
 	}
 	const completedForMe = completedNaming(i, i.me);
 	if (completedForMe || i.peerRating !== null) {
 		return { kind: 'peer_finished', completed: completedForMe, rating: i.peerRating };
 	}
-	if (i.receiptFromPeer) return { kind: 'auto_card' };
-	return { kind: 'none' };
+	return paidOrMoved(i);
+}
+
+/** (v1.24.11) The view opens the rating card by itself. */
+export function opensCard(v: TradeDoneView): boolean {
+	return (
+		v.kind === 'auto_card' || v.kind === 'blurt_arrived' || (v.kind === 'blurt_sent' && v.autoCard)
+	);
+}
+
+/** (v1.24.11) For a one-leg BLURT order, whether `me` sends the BLURT: the
+ *  owner of a sell order, or the taker of a buy order. */
+export function sendsBlurt(orderIsMine: boolean, side: 'buy' | 'sell' | string): boolean {
+	return orderIsMine ? side === 'sell' : side === 'buy';
 }
 
 /** Text for an accessible star rating: "★★★★☆". */

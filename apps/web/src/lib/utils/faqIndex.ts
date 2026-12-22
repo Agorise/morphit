@@ -105,6 +105,8 @@ export const FAQ_KEYS = [
 	'privacy_mode',
 	'privacy_practices',
 	'data_collection',
+	// v1.24.11
+	'why_no_cloudflare',
 	'ip_address_and_rpc_nodes',
 	'use_vpn',
 	'monero_amount_jitter',
@@ -625,7 +627,9 @@ export const FAQ_RELATED: Partial<Record<FaqKey, readonly FaqKey[]>> = {
 	// KYC + access
 	kyc_requirement: ['data_collection', 'supported_countries'],
 	supported_countries: ['kyc_requirement'],
-	data_collection: ['kyc_requirement', 'how_morphit_protects_me'],
+	data_collection: ['kyc_requirement', 'how_morphit_protects_me', 'why_no_cloudflare'],
+	// v1.24.11
+	why_no_cloudflare: ['data_collection', 'use_vpn', 'how_morphit_protects_me'],
 
 	// Hide vs block. user_hide_accounts is orderbook-side
 	// (per-browser, off-chain). chat_inbox_features covers the

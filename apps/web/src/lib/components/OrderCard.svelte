@@ -38,6 +38,10 @@
 	import type { OrderRecord } from '@morphit/indexer-client';
 	import { _ } from 'svelte-i18n';
 	import OrderPosterIdentity from '$lib/components/OrderPosterIdentity.svelte';
+	import TrustMarker from '$lib/components/TrustMarker.svelte';
+	import { overNewTraderCap } from '$lib/orders/newTraderCap';
+	import { ensureFxTable, fxTableStore } from '$lib/orders/fxStore';
+	import { onMount } from 'svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
 	import OrderExpiryChip from '$lib/components/OrderExpiryChip.svelte';
 	import StablecoinPriceSubline from '$lib/components/StablecoinPriceSubline.svelte';
@@ -152,6 +156,16 @@
 	// title can use nearly the full card width and fit in fewer lines.
 	const hasMobileTopRight = $derived(isStablecoinSublineTicker(order.asset));
 
+	/** v1.24.11 (ADR-0055 M6): a new account's order over its size cap (the
+	 *  forms refuse one; this marks one that got through anyway). */
+	const overCap = $derived(
+		order.trade_count === undefined ? null : overNewTraderCap(order, order.trade_count, $fxTableStore)
+	);
+	onMount(() => {
+		if (order.trade_count !== undefined && order.trade_count < 5 && order.fiat_currency.toUpperCase() !== 'USD')
+			void ensureFxTable();
+	});
+
 	// the card shows a single truncated line, so strip the terms'
 	// markdown (headings / bold / italics / lists / hr) and collapse line feeds
 	// to plain text. Full markdown renders on the order detail page (TermsText).
@@ -260,6 +274,14 @@
 	     title (was -mt-2, which tucked it up under the title). -->
 	<div class="mt-1">
 		<OrderPosterIdentity {order} {pending} {displayName} {avatarSvg} {avatarDataUri} {profileHref} />
+		<!-- v1.24.11 (ADR-0055 M3): how the poster sits in YOUR circle of trust. -->
+		<TrustMarker account={order.account} />
+		{#if overCap !== null}
+			<!-- v1.24.11 (ADR-0055 M6) -->
+			<p class="text-xs font-semibold text-amber-700 dark:text-amber-300" data-testid="order-new-trader-cap">
+				{$_('orderbook.card.new_trader_large')}
+			</p>
+		{/if}
 	</div>
 
 	<!-- Network chip (multi-network assets only). -->

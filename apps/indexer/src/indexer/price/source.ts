@@ -90,4 +90,13 @@ export interface BlurtPriceSource {
 	 *  at least one source as an outlier (provider disagreement).
 	 *  Optional — only the composite implements it. */
 	outlierRejected?(): boolean;
+
+	/** (v1.24.11) Each primary source's last reading and what the last
+	 *  refresh did with it (used / standby / frozen / far_apart / down).
+	 *  Optional — only the composite implements it. */
+	priceReadings?(): Array<{
+		readonly source: string;
+		readonly price: number | null;
+		readonly status: 'used' | 'standby' | 'frozen' | 'far_apart' | 'down';
+	}>;
 }

@@ -344,3 +344,44 @@ combined with the same robust mean (`primary_avg`); either one alone
 serves when the other is down, and the aggregators only when both are
 (`CompositeCachedPriceSource` `primaryBlend`, `cexiusFetcher.ts`;
 `MORPHIT_INDEXER_CEXIUS_BASE_URL`, empty to leave it out).
+
+### 2026-12 (v1.24.11) — Hive-Engine down: Cexius's trades first, frozen sources out
+
+Hive-Engine was hacked and went down in December 2026.
+`api.blurt.blog/price_info` reads only its SWAP.BLURT market (times the HIVE
+price) and keeps its last value when that read fails, so it froze at
+0.00049487 while BLURT traded on Cexius at about 0.0006. The v1.24.0
+`primary_avg` blend sat about 9% under the only live market, and when the
+public aggregators served instead, their BLURT pages were stale too
+(CoinLore had stopped on 2025-12-11; others showed about twice the traded
+price). Since v1.24.11, for BLURT:
+
+- **Cexius's trades, not its ticker.** `cexiusTradesFetcher.ts` pages
+  `GET /markets/BLURT-USDT/trades` and takes the median price of the trades
+  of the last 24 hours, remembering trades by id so a refresh reads one
+  page. One odd trade cannot move it; a market with no trade in 24 hours
+  gives no price (null), never a stale one. When Cexius does not answer,
+  the remembered trades of the last 24 hours still give the median.
+- **In order, not blended.** BLURT's `primaryBlend` is empty;
+  `primaryUpstreams` is [`cexius`, `blurt_price_feed`]: both are asked
+  every refresh, and the first with a plausible, unfrozen answer is the
+  price. api.blurt.blog serves only when Cexius gives no price.
+- **The frozen-source watch** (`compositeSource.ts`, every tier, every
+  asset): a source whose reading has not changed for six hours while
+  another judged source's reading changed after it is left out until it
+  moves again. `federated` and `morphit_native` are not judged. Each
+  source's last reading and when it changed are kept in
+  `price_source_state` (migration v77), so a restart does not let a frozen
+  source back in for six hours.
+- **No aggregators for BLURT** (`aggregators: false`). After the two
+  primaries come the federation, `morphit_native`, then the last good
+  value; BTC and XMR keep theirs.
+- **Said where it came from.** `/v1/listing-fee` carries
+  `blurt_price_source` and `blurt_price_readings` (each primary source's
+  last reading: `used`, `standby`, `frozen`, `far_apart`, `down`), and the
+  chat's Pay window says "Market price from Cexius trades (the median of
+  the last 24 hours)" for a market-priced order.
+
+When api.blurt.blog reads a live market again, it is back as soon as its
+reading moves; whether it should rejoin as an equal source is a later
+decision.

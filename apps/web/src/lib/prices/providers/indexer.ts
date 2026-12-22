@@ -97,7 +97,16 @@ export function createIndexerPriceSource(
 			}
 			const usd = body[field];
 			if (typeof usd !== 'number' || !Number.isFinite(usd) || usd <= 0) return null;
-			return { symbol, usd, fetchedAt: at, source: 'indexer' };
+			// v1.24.11: where BLURT's price came from ("Market price from Cexius
+			// trades" in the Pay dialog).
+			const origin = symbol === 'BLURT' ? body.blurt_price_source : undefined;
+			return {
+				symbol,
+				usd,
+				fetchedAt: at,
+				source: 'indexer',
+				...(typeof origin === 'string' && origin !== '' ? { origin } : {})
+			};
 		}
 	};
 }

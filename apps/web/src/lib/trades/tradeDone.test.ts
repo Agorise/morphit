@@ -4,7 +4,14 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { peerRatingOf, starGlyphs, tradeDoneView, type TradeDoneInput } from './tradeDone';
+import {
+	opensCard,
+	peerRatingOf,
+	sendsBlurt,
+	starGlyphs,
+	tradeDoneView,
+	type TradeDoneInput
+} from './tradeDone';
 
 const base: TradeDoneInput = {
 	hasOrder: true,
@@ -110,5 +117,70 @@ describe('peerRatingOf', () => {
 	});
 	it('stars', () => {
 		expect(starGlyphs(4)).toBe('★★★★☆');
+	});
+});
+
+describe('v1.24.11: the chain finishes a BLURT trade', () => {
+	const blurt: TradeDoneInput = { ...base, blurtTrade: true };
+
+	it('the BLURT arrived (sent from an outside wallet, no receipt): the receiver is told, and the card opens', () => {
+		const v = tradeDoneView({ ...blurt, iSendBlurt: false, blurtIn: 2000, blurtOut: 0 });
+		expect(v).toEqual({ kind: 'blurt_arrived', amount: 2000 });
+		expect(opensCard(v)).toBe(true);
+	});
+	it('the sender, once his BLURT has left: a line; the card only with the other side’s receipt', () => {
+		const a = tradeDoneView({ ...blurt, iSendBlurt: true, blurtIn: 0, blurtOut: 2000 });
+		expect(a).toEqual({ kind: 'blurt_sent', amount: 2000, autoCard: false });
+		expect(opensCard(a)).toBe(false);
+		const b = tradeDoneView({
+			...blurt,
+			iSendBlurt: true,
+			blurtIn: 0,
+			blurtOut: 2000,
+			receiptFromPeer: true
+		});
+		expect(opensCard(b)).toBe(true);
+	});
+	it('the seller’s card waits for his own BLURT, even when the buyer posted a receipt', () => {
+		expect(
+			tradeDoneView({ ...blurt, iSendBlurt: true, blurtIn: 0, blurtOut: 0, receiptFromPeer: true })
+		).toEqual({ kind: 'none' });
+	});
+	it('the chain could not be read: the v1.24.10 rule', () => {
+		expect(
+			tradeDoneView({
+				...blurt,
+				iSendBlurt: true,
+				blurtIn: null,
+				blurtOut: null,
+				receiptFromPeer: true
+			})
+		).toEqual({ kind: 'auto_card' });
+		expect(tradeDoneView({ ...blurt, iSendBlurt: false, blurtIn: null, blurtOut: null })).toEqual({
+			kind: 'none'
+		});
+	});
+	it('not a BLURT order: the chain is not consulted', () => {
+		expect(tradeDoneView({ ...base, iSendBlurt: false, blurtIn: 2000 })).toEqual({ kind: 'none' });
+	});
+	it('the peer finished (completed / rated) still comes first; rating them ends it', () => {
+		expect(
+			tradeDoneView({
+				...blurt,
+				iSendBlurt: false,
+				blurtIn: 2000,
+				orderStatus: 'completed',
+				completedCounterparty: 'buyer'
+			})
+		).toEqual({ kind: 'peer_finished', completed: true, rating: null });
+		expect(tradeDoneView({ ...blurt, iSendBlurt: false, blurtIn: 2000, iRated: true })).toEqual({
+			kind: 'none'
+		});
+	});
+	it('who sends the BLURT: the owner of a sell order, the taker of a buy order', () => {
+		expect(sendsBlurt(true, 'sell')).toBe(true);
+		expect(sendsBlurt(true, 'buy')).toBe(false);
+		expect(sendsBlurt(false, 'buy')).toBe(true);
+		expect(sendsBlurt(false, 'sell')).toBe(false);
 	});
 });

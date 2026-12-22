@@ -50,3 +50,48 @@ describe('listing-fee: asset_prices_usd (v1.23.2)', () => {
 		);
 	});
 });
+
+describe('listing-fee: where the BLURT price came from (v1.24.11)', () => {
+	const fresh = (source: string, readings?: unknown) => ({
+		current: () => 0.0006,
+		currentDetailed: () => ({ price: 0.0006, source, updated_at: new Date(), stale: false }),
+		start: () => undefined,
+		stop: () => undefined,
+		...(readings === undefined ? {} : { priceReadings: () => readings })
+	});
+
+	it('says the source and each primary source’s last reading', () => {
+		const readings = [
+			{ source: 'cexius', price: 0.0006, status: 'used' },
+			{ source: 'blurt_price_feed', price: 0.00049487, status: 'frozen' }
+		];
+		const body = buildListingFeeBody(
+			fakeConfig({ priceFeedEnabled: true }),
+			fresh('cexius', readings) as never
+		);
+		expect(body.blurt_price_fiat).toBe(0.0006);
+		expect(body.blurt_price_source).toBe('cexius');
+		expect(body.blurt_price_readings).toEqual(readings);
+	});
+
+	it('neither field without a fresh price; no readings from a source that keeps none', () => {
+		const stale = {
+			...fresh('cexius', []),
+			currentDetailed: () => ({
+				price: 0.0006,
+				source: 'cexius',
+				updated_at: new Date(0),
+				stale: true
+			})
+		};
+		const body = buildListingFeeBody(fakeConfig({ priceFeedEnabled: true }), stale as never);
+		expect(body).not.toHaveProperty('blurt_price_source');
+		expect(body).not.toHaveProperty('blurt_price_readings');
+		const plain = buildListingFeeBody(
+			fakeConfig({ priceFeedEnabled: true }),
+			fresh('federated') as never
+		);
+		expect(plain.blurt_price_source).toBe('federated');
+		expect(plain).not.toHaveProperty('blurt_price_readings');
+	});
+});

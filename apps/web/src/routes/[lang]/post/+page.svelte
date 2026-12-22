@@ -96,12 +96,14 @@
 	import { checkXmrTxKey, xmrBoundPrimary } from '$lib/orders/xmrFeeMode';
 	import { btcFeeAddressMode } from '$lib/orders/btcFeeMode';
 	import { onDestroy } from 'svelte';
-	import { getSybilTier } from '$lib/indexer/client';
+	import { getReputationReceipt, getSybilTier } from '$lib/indexer/client';
+	import { overNewTraderCap } from '$lib/orders/newTraderCap';
 	import {
 		ASSET_TICKERS,
 		FIRST_ORDER_MIN_USD,
 		isAssetTicker,
 		isGoodsAsset,
+		LISTING_FEE_USD,
 		type AssetTicker
 	} from '@morphit/asset-registry';
 	import {
@@ -158,6 +160,17 @@
 
 	// ─── Gate: must be unlocked + have Blurt account ───────────────
 	const blurtAccount = getUserBlurtAccount();
+	/** v1.24.11 (ADR-0055 M6): my completed trades (null until read; no cap
+	 *  is applied while unknown — the indexer does not enforce it). */
+	let myTradeCount = $state<number | null>(null);
+	onMount(() => {
+		if (!blurtAccount) return;
+		void getReputationReceipt(blurtAccount)
+			.then((r) => {
+				if (r.ok) myTradeCount = r.data.summary.trade_count ?? 0;
+			})
+			.catch(() => undefined);
+	});
 
 	// ─── Form state (step 1) ───────────────────────────────────────
 	type Side = 'buy' | 'sell';
@@ -1665,6 +1678,26 @@
 			}
 			if (waiverFloor !== 'ok') {
 				return msg;
+			}
+		}
+		// v1.24.11 (ADR-0055 M6): a new account's order is capped until it has
+		// completed 5 trades ($100, $250, $500); an honest first trade is never
+		// in the way.
+		{
+			const over = overNewTraderCap(
+				{ amount_min: amountMinNum, amount_max: amountMaxNum, fiat_currency: fiat || 'USD' },
+				myTradeCount,
+				fxTable
+			);
+			if (over !== null) {
+				const inFiat =
+					fiat && fiat.toUpperCase() !== 'USD' ? usdToFiat(fxTable, over.capUsd, fiat) : null;
+				return $_('post_order.errors.new_trader_cap', {
+					values: {
+						cap: inFiat !== null ? formatFiat(inFiat, fiat) : formatFiat(over.capUsd, 'USD'),
+						trades: over.trades
+					}
+				});
 			}
 		}
 		return '';
@@ -4026,15 +4059,20 @@
 								{$_('post_order.fee.tier_label_high')}
 							{/if}
 						</span>
+						<!-- v1.24.11: the fee in dollars beside it, at the same size —
+						     "208 BLURT" alone read as expensive (it is about 13 cents). -->
 						<span class="font-display text-xl font-bold">
-							{feeQuote.blurtFormatted}
+							{feeQuote.blurtFormatted}{#if feeFiatEcho !== null}<span
+									class="font-display text-xl font-bold text-ink-600 dark:text-ink-300"
+									data-testid="post-fee-fiat">&nbsp;≈&nbsp;{feeFiatEcho}</span
+								>{/if}
 						</span>
 					</div>
-					{#if feeFiatEcho !== null}
-						<p class="mt-1 text-right text-xs text-ink-500">
-							(≈&nbsp;{feeFiatEcho})
-						</p>
-					{/if}
+					<p class="mt-1 text-right text-xs text-ink-500" data-testid="post-fee-usd-note">
+						{$_('post_order.fee.usd_note', {
+							values: { usd: formatFiat(LISTING_FEE_USD.blurt, 'USD') }
+						})}
+					</p>
 					<p class="mt-4 text-sm text-ink-600 dark:text-ink-300">
 						{$_('post_order.fee.explainer')}
 					</p>

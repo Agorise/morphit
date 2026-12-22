@@ -15,6 +15,14 @@
  *    agree?" — "Not yet" puts a sentence in the message box, sends nothing;
  *  - the peer paid you: the card opens by itself, headed for what it does.
  *
+ * v1.24.11 — the chain finishes a BLURT trade: the seller sent the BLURT from
+ * his own wallet and the buyer's chat showed nothing. Now the chat reads the
+ * viewer's own history (stubbed here):
+ *  - the buyer sees "@peer sent you … It has arrived", pinned under the
+ *    header (above the message list), and the card opens;
+ *  - a transfer from before the trade began does not count;
+ *  - the seller's card waits for his own BLURT, even after the buyer's receipt.
+ *
  * `_` is the identity (plus the values), so texts are asserted by key.
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -38,8 +46,17 @@ vi.mock('svelte-i18n', async (orig) => ({
 	),
 	locale: readable('en')
 }));
+/** What the owner's app broadcast to complete an order (v1.24.11). */
+const completions = vi.hoisted(() => [] as { permlink: string; counterparty?: string }[]);
+vi.mock('$blurt/ops/order', async (orig) => ({
+	...((await orig()) as object),
+	broadcastOrderComplete: async (_live: unknown, permlink: string, counterparty?: string) => {
+		completions.push({ permlink, counterparty });
+		return { block_num: 1, trx_id: 'c'.repeat(40), permlink };
+	}
+}));
 vi.mock('$stores/identity', () => ({
-	liveIdentity: readable(null),
+	liveIdentity: readable({ account: 'session' }),
 	isUnlocked: readable(true),
 	isPairedReadOnly: readable(false)
 }));
@@ -93,6 +110,31 @@ async function settledAfter(name: string, flush: () => void): Promise<void> {
 	flush();
 }
 
+/** The viewer's own chain history the stubbed indexer serves (v1.24.11). */
+let history: unknown[] = [];
+vi.mock('$lib/blurt/accountHistory', () => ({
+	fetchAccountHistory: async () => {
+		called('fetchAccountHistory');
+		return { kind: 'ok', entries: history };
+	}
+}));
+let seq = 0;
+const orderPostedAt = Date.now();
+/** A BLURT transfer `secondsAfter` the order was posted (negative: before). */
+function transfer(from: string, to: string, blurt: number, secondsAfter = 30) {
+	seq++;
+	const at = new Date(orderPostedAt + secondsAfter * 1000).toISOString().slice(0, 19);
+	return [
+		seq,
+		{
+			block: seq,
+			trx_id: `trx${seq}`,
+			timestamp: at,
+			op: ['transfer', { from, to, amount: `${blurt.toFixed(3)} BLURT`, memo: '' }]
+		}
+	];
+}
+
 vi.mock('$lib/indexer/client', () => ({
 	getChatAdmission: async (me: string, peer: string) => ({
 		ok: true,
@@ -120,6 +162,8 @@ afterEach(() => {
 	document.body.innerHTML = '';
 	served = null;
 	aboutMe = [];
+	history = [];
+	completions.length = 0;
 });
 
 function order(owner: string, status = 'live', completed: string | null = null) {
@@ -137,8 +181,8 @@ function order(owner: string, status = 'live', completed: string | null = null) 
 		accepted_assets: null,
 		specific_barter_title: null,
 		terms: null,
-		created_at: new Date().toISOString(),
-		updated_at: new Date().toISOString(),
+		created_at: new Date(orderPostedAt).toISOString(),
+		updated_at: new Date(orderPostedAt).toISOString(),
 		expires_at: null,
 		status,
 		completed_counterparty: completed
@@ -162,9 +206,13 @@ async function open(opts: {
 	status?: string;
 	completed?: string | null;
 	receipt?: 'outgoing' | 'incoming';
+	side?: 'buy' | 'sell';
 }) {
 	const me = opts.me ?? ME;
-	served = { owner: opts.owner, item: order(opts.owner, opts.status, opts.completed ?? null) };
+	served = {
+		owner: opts.owner,
+		item: { ...order(opts.owner, opts.status, opts.completed ?? null), side: opts.side ?? 'sell' }
+	};
 	const { mount, flushSync, unmount } = await import('svelte');
 	const { clearAllTradeStates, recordFundsSent } = await import('$lib/trades/tradeStatus');
 	clearAllTradeStates();
@@ -290,7 +338,8 @@ describe('finishing a trade (v1.24.10)', () => {
 		v.close();
 	});
 
-	it('the peer paid you: the card opens by itself', async () => {
+	it('the peer paid you (and, v1.24.11, your BLURT has left): the card opens by itself', async () => {
+		history = [transfer('seller', PEER, 2000)];
 		const v = await open({ owner: 'seller', me: 'seller', receipt: 'incoming' });
 		await vi.waitFor(() => {
 			v.flushSync();
@@ -298,6 +347,141 @@ describe('finishing a trade (v1.24.10)', () => {
 				`feedback.form.heading_complete_rate${JSON.stringify({ peer: PEER })}`
 			);
 		});
+		// v1.24.11: the card is part of the scrolling message list (one frame
+		// with the history), not a fixed panel that squeezes it.
+		expect(v.target.querySelector('.chat-scroll')!.contains(v.q('feedback-form-heading'))).toBe(
+			true
+		);
+		v.close();
+	});
+});
+
+describe('the chain finishes a BLURT trade (v1.24.11)', () => {
+	it('the BLURT arrived from the seller’s own wallet: the line, pinned under the header, and the card', async () => {
+		history = [transfer(PEER, ME, 2000)];
+		const v = await open({ owner: PEER });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.q('chat-trade-done-chain')).not.toBeNull();
+		});
+		expect(v.q('chat-trade-done-chain')!.textContent).toContain('chat.trade_done.blurt_arrived');
+		expect(v.q('chat-trade-done-chain')!.textContent).toContain('2000.000 BLURT');
+		// pinned: above the message list, not after it
+		const list = v.target.querySelector('.chat-scroll')!;
+		expect(
+			v.q('chat-trade-done')!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.heading()).toBe(`feedback.form.heading_rate${JSON.stringify({ peer: PEER })}`);
+		});
+		v.close();
+	});
+
+	it('a transfer from before the trade began does not count', async () => {
+		history = [transfer(PEER, ME, 2000, -3600)];
+		const v = await open({ owner: PEER });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await settledAfter('getFeedbackGiven', v.flushSync);
+		expect(v.q('chat-trade-done')).toBeNull();
+		expect(v.heading()).toBeNull();
+		v.close();
+	});
+
+	it('the seller: the buyer’s receipt opens no card before his own BLURT has left', async () => {
+		const v = await open({ owner: 'seller', me: 'seller', receipt: 'incoming' });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await settledAfter('getFeedbackGiven', v.flushSync);
+		expect(v.heading()).toBeNull();
+		expect(v.q('chat-trade-done')).toBeNull();
+		v.close();
+	});
+
+	it('the seller, once his BLURT has left (no receipt): a line and "Rate @peer", no card by itself', async () => {
+		history = [transfer('seller', PEER, 1500)];
+		const v = await open({ owner: 'seller', me: 'seller' });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.q('chat-trade-done-chain')).not.toBeNull();
+		});
+		expect(v.q('chat-trade-done-chain')!.textContent).toContain('chat.trade_done.blurt_sent');
+		expect(v.heading()).toBeNull();
+		v.q('chat-trade-done-rate')!.click();
+		v.flushSync();
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.heading()).toBe(
+				`feedback.form.heading_complete_rate${JSON.stringify({ peer: PEER })}`
+			);
+		});
+		v.close();
+	});
+
+	it('a BLURT order reads the chain; another coin’s order does not', async () => {
+		const v = await open({ owner: PEER });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		v.close();
+		for (const k of Object.keys(calls)) delete calls[k];
+		served = null;
+		const xmr = { ...order(PEER), asset: 'XMR' };
+		served = { owner: PEER, item: xmr };
+		const { mount, flushSync, unmount } = await import('svelte');
+		const { default: ConversationView } = await import('./ConversationView.svelte');
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const app = mount(ConversationView, {
+			target,
+			props: { me: ME, peer: PEER, orderPermlink: PERMLINK }
+		});
+		await vi.waitFor(() => {
+			flushSync();
+			expect(target.textContent).toMatch(/order_title(_3p)?\./);
+		});
+		await settledAfter('getFeedback', flushSync);
+		await settledAfter('getFeedbackGiven', flushSync);
+		expect(calls.fetchAccountHistory ?? 0).toBe(0);
+		unmount(app);
+	});
+});
+
+describe('the owner’s app completes the order on the chain’s proof (v1.24.11)', () => {
+	// The owner BUYS BLURT (10–50 USD at 1 USD a BLURT: at least 10 BLURT).
+	it('the BLURT he bought is on the chain, at least the order minimum: completed naming the peer, once', async () => {
+		history = [transfer(PEER, 'owner', 10)];
+		const v = await open({ owner: 'owner', me: 'owner', side: 'buy' });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await vi.waitFor(() =>
+			expect(completions).toEqual([{ permlink: PERMLINK, counterparty: PEER }])
+		);
+		await drain();
+		expect(completions.length).toBe(1);
+		v.close();
+	});
+	it('a little dust is not the trade: nothing is completed', async () => {
+		history = [transfer(PEER, 'owner', 0.5)];
+		const v = await open({ owner: 'owner', me: 'owner', side: 'buy' });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await settledAfter('getFeedbackGiven', v.flushSync);
+		expect(completions).toEqual([]);
+		v.close();
+	});
+	it('an owner who is paid in fiat (he sells BLURT) is never completed for: only he sees his bank', async () => {
+		// (even with BLURT from the peer on the chain: it is not what he sells for)
+		history = [transfer('owner', PEER, 50), transfer(PEER, 'owner', 50)];
+		const v = await open({ owner: 'owner', me: 'owner', side: 'sell', receipt: 'incoming' });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await settledAfter('getFeedbackGiven', v.flushSync);
+		expect(completions).toEqual([]);
+		v.close();
+	});
+	it('not his order: never', async () => {
+		history = [transfer(PEER, ME, 50)];
+		const v = await open({ owner: PEER, side: 'sell' });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await settledAfter('getFeedbackGiven', v.flushSync);
+		expect(completions).toEqual([]);
 		v.close();
 	});
 });

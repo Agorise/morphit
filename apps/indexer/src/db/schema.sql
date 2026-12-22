@@ -3786,3 +3786,23 @@ CREATE TABLE IF NOT EXISTS trader_partners (
 );
 COMMENT ON TABLE trader_partners IS
     'Distinct and independent trading partners per account (v76, ADR-0055 M1); worked out again every few minutes.';
+
+-- ─── v77: price_source_state — the frozen-source watch (v1.24.11) ───
+-- (indexer/price/compositeSource.ts, priceSourceState.ts.) Each price
+-- source's last reading and when it last changed, per asset and fiat. A
+-- source whose reading has not changed for six hours while another source's
+-- changed after it is left out until it moves again (api.blurt.blog froze on
+-- its last value when Hive-Engine went down in December 2026). Kept here so a
+-- restart does not let a frozen source back in. This node's own bookkeeping:
+-- never part of a snapshot.
+CREATE TABLE IF NOT EXISTS price_source_state (
+    asset             TEXT NOT NULL,
+    denomination_fiat TEXT NOT NULL,
+    source            TEXT NOT NULL,
+    last_value        DOUBLE PRECISION NOT NULL,
+    first_seen_at     TIMESTAMPTZ NOT NULL,
+    last_change_at    TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (asset, denomination_fiat, source)
+);
+COMMENT ON TABLE price_source_state IS
+    'Each price source''s last reading and when it last changed (v77): the frozen-source watch. Local, never in a snapshot.';

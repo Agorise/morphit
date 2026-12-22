@@ -81,16 +81,19 @@ export const PRICE_FETCH_USER_AGENT = 'morphit-indexer/price-fetch';
 export async function readPriceBodyCapped(
 	res: Response,
 	ac: AbortController,
-	url: string
+	url: string,
+	/** (v1.24.11) A larger cap for an answer that is a list, such as a page
+	 *  of 100 exchange trades (about 55 KB); default the 64 KiB above. */
+	maxBytes: number = PRICE_FETCH_MAX_BODY_BYTES
 ): Promise<string> {
 	// Layer 1: Content-Length pre-check.
 	const cl = res.headers.get('content-length');
 	if (cl !== null) {
 		const n = Number(cl);
-		if (Number.isFinite(n) && n > PRICE_FETCH_MAX_BODY_BYTES) {
+		if (Number.isFinite(n) && n > maxBytes) {
 			ac.abort();
 			throw new Error(
-				`price-fetch body exceeds cap (Content-Length ${n} > ${PRICE_FETCH_MAX_BODY_BYTES}): ${url}`
+				`price-fetch body exceeds cap (Content-Length ${n} > ${maxBytes}): ${url}`
 			);
 		}
 	}
@@ -102,9 +105,9 @@ export async function readPriceBodyCapped(
 		// possible (e.g. test mocks).  Fall back to text() with
 		// post-hoc length check.
 		const text = await res.text();
-		if (text.length > PRICE_FETCH_MAX_BODY_BYTES) {
+		if (text.length > maxBytes) {
 			throw new Error(
-				`price-fetch body exceeds cap (post-text ${text.length} > ${PRICE_FETCH_MAX_BODY_BYTES}): ${url}`
+				`price-fetch body exceeds cap (post-text ${text.length} > ${maxBytes}): ${url}`
 			);
 		}
 		return text;
@@ -118,7 +121,7 @@ export async function readPriceBodyCapped(
 		const r = await reader.read();
 		if (r.done) break;
 		total += r.value.byteLength;
-		if (total > PRICE_FETCH_MAX_BODY_BYTES) {
+		if (total > maxBytes) {
 			ac.abort();
 			try {
 				reader.releaseLock();
@@ -126,7 +129,7 @@ export async function readPriceBodyCapped(
 				// best-effort cleanup; the abort already does the work
 			}
 			throw new Error(
-				`price-fetch body exceeds cap (stream ${total} > ${PRICE_FETCH_MAX_BODY_BYTES}): ${url}`
+				`price-fetch body exceeds cap (stream ${total} > ${maxBytes}): ${url}`
 			);
 		}
 		// stream: true keeps any trailing multi-byte char buffered

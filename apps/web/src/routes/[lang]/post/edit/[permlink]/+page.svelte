@@ -29,7 +29,7 @@
 	 */
 
 	import { topOnChange } from '$lib/ui/pageTop';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import LazyLoadError from '$components/LazyLoadError.svelte';
 	import { _ } from 'svelte-i18n';
 	import { gotoLocale } from '$i18n/navigate';
@@ -53,7 +53,12 @@
 	import { ChainRejectedError } from '$blurt/broadcastTransport';
 	import { broadcastErrorMessage } from '$blurt/broadcastErrorClass';
 	import { KeystoreError } from '$crypto/keystore';
-	import { getOrder } from '$lib/indexer/client';
+	import { getOrder, getReputationReceipt } from '$lib/indexer/client';
+	import { overNewTraderCap } from '$lib/orders/newTraderCap';
+	import { fetchFxRates, usdToFiat } from '$lib/orders/fx';
+	import { formatFiat } from '$lib/i18n/formatters';
+	import { MORPHIT_INDEXER_ORIGIN, resolveOrigin } from '$net/config';
+	import type { FxResponse } from '@morphit/indexer-client';
 	import { pendingOrders, mergePendingOrders } from '$lib/stores/pendingOrders';
 	import type { OrderFormInput } from '$lib/orders/payload';
 	import { makeExpiryFlooredUtcDay } from '$lib/orders/payload';
@@ -85,6 +90,23 @@
 	// ─── Routing ───────────────────────────────────────────────────
 	const permlink = $derived($page.params.permlink ?? '');
 	const blurtAccount = getUserBlurtAccount();
+	/** v1.24.11 (ADR-0055 M6): my completed trades and the FX table, for the
+	 *  new-account size cap (none applied while unknown). */
+	let myTradeCount = $state<number | null>(null);
+	let fxTable = $state<FxResponse | null>(null);
+	onMount(() => {
+		if (!blurtAccount) return;
+		void getReputationReceipt(blurtAccount)
+			.then((r) => {
+				if (r.ok) myTradeCount = r.data.summary.trade_count ?? 0;
+			})
+			.catch(() => undefined);
+		void fetchFxRates(resolveOrigin(MORPHIT_INDEXER_ORIGIN), fetch)
+			.then((res) => {
+				if (res.kind === 'ok') fxTable = res.table;
+			})
+			.catch(() => undefined);
+	});
 
 	// ─── Phase ─────────────────────────────────────────────────────
 	type Phase =
@@ -440,6 +462,26 @@
 		}
 		if (amountMinNum !== null && amountMaxNum !== null && amountMinNum > amountMaxNum) {
 			return $_('post_order.errors.amount_min_exceeds_max');
+		}
+		// v1.24.11 (ADR-0055 M6): a new account's order is capped until it has
+		// completed 5 trades ($100, $250, $500); an honest first trade is never
+		// in the way.
+		{
+			const over = overNewTraderCap(
+				{ amount_min: amountMinNum, amount_max: amountMaxNum, fiat_currency: fiat || 'USD' },
+				myTradeCount,
+				fxTable
+			);
+			if (over !== null) {
+				const inFiat =
+					fiat && fiat.toUpperCase() !== 'USD' ? usdToFiat(fxTable, over.capUsd, fiat) : null;
+				return $_('post_order.errors.new_trader_cap', {
+					values: {
+						cap: inFiat !== null ? formatFiat(inFiat, fiat) : formatFiat(over.capUsd, 'USD'),
+						trades: over.trades
+					}
+				});
+			}
 		}
 		return '';
 	});

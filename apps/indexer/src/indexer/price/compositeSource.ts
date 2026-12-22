@@ -3,16 +3,27 @@
  *
  * Refreshes in the background every `refreshIntervalMs`. Each
  * refresh walks tiers in precedence order: an optional PRIMARY BLEND
- * (several feeds asked together and averaged — for BLURT, Blurt's own
- * `api.blurt.blog/price_info` and Cexius's BLURT/USDT, v1.24.0) wins
- * whenever one of them returns a plausible value; then the optional
- * PRIMARY sources one by one (BTC/XMR: the onion pricenodes); only when
- * those are down/implausible does the refresh fall through to the
- * EXTERNAL aggregator-average, then the native FALLBACK tier, then the
- * static floor. It commits the first
+ * (several feeds asked together and averaged; v1.24.0 to v1.24.10 BLURT's,
+ * empty since v1.24.11) wins whenever one of them returns a plausible value;
+ * then the optional PRIMARY sources in order (BLURT since v1.24.11: the
+ * median of Cexius's trades, then api.blurt.blog; BTC/XMR: the onion
+ * pricenodes), all asked together, the first in order with a plausible,
+ * unfrozen answer committed; only when those give nothing does the refresh
+ * fall through to the EXTERNAL aggregator-average, then the native FALLBACK
+ * tier, then the static floor. It commits the first
  * plausible value the chain yields. If everything fails, the last good
  * value is served with stale=true; if nothing has ever succeeded, the
  * static floor is served.
+ *
+ * FROZEN-SOURCE WATCH (v1.24.11): a source whose reading has not changed for
+ * `frozenAfterMs` (six hours) while another source's reading changed after it
+ * last did is left out, in every tier, until its reading moves again. Hive-
+ * Engine went down in December 2026 and api.blurt.blog (which reads only
+ * Hive-Engine) kept serving its last value: a live-looking answer from a dead
+ * market. Each source's last reading and when it last changed are kept in
+ * `price_source_state` (migration v77) through `sourceState`, so a restart
+ * does not let a frozen source back in. The federation and morphit_native
+ * are never judged (they follow this node's own price).
  *
  * Invariants:
  *   - current() is synchronous and never throws
@@ -44,14 +55,15 @@ export interface CompositePriceSourceConfig {
 		readonly name: string;
 		readonly fetch: PriceFetch;
 	}>;
-	/** OPTIONAL PRIMARY upstream(s) — tried one by one after the primary
-	 *  blend, ahead of the external average.  The first that returns a
-	 *  plausible value is committed as the price (source = that upstream's
-	 *  own name) and the external aggregators are NOT queried that cycle.
-	 *  BTC and XMR: the onion pricenodes; a hidden-only node adds the
-	 *  federation after them.  The aggregator-average (`upstreams`) +
-	 *  native fallback serve only when every primary is down or
-	 *  implausible. */
+	/** OPTIONAL PRIMARY upstream(s) — after the primary blend, ahead of the
+	 *  external average.  All are asked together each refresh (so each one's
+	 *  frozen watch stays current, v1.24.11); the FIRST IN ORDER with a
+	 *  plausible, unfrozen answer is committed as the price (source = that
+	 *  upstream's own name) and the external aggregators are NOT queried that
+	 *  cycle.  BLURT: Cexius's trades, then api.blurt.blog.  BTC and XMR: the
+	 *  onion pricenodes; a hidden-only node adds the federation after them.
+	 *  The aggregator-average (`upstreams`) + native fallback serve only when
+	 *  every primary is down, implausible or frozen. */
 	readonly primaryUpstreams?: ReadonlyArray<{
 		readonly name: string;
 		readonly fetch: PriceFetch;
@@ -136,7 +148,50 @@ export interface CompositePriceSourceConfig {
 	readonly asset?: string;
 	/** Denomination fiat for the drift baseline row, e.g. 'USD'. */
 	readonly denominationFiat?: string;
+	/** (v1.24.11) Where the frozen-source watch keeps each source's last
+	 *  reading across restarts (priceSourceState.ts). Optional: without it
+	 *  the watch starts afresh at each boot. */
+	readonly sourceState?: PriceSourceStateStore;
+	/** (v1.24.11) How long a source's reading may stay unchanged, while
+	 *  another source's changes, before it is left out. Default six hours. */
+	readonly frozenAfterMs?: number;
 }
+
+/** One source's remembered reading (the frozen-source watch). */
+export interface PriceSourceStateRow {
+	readonly source: string;
+	readonly lastValue: number;
+	/** ms since the epoch */
+	readonly firstSeenAt: number;
+	/** ms since the epoch: when its reading last changed */
+	readonly lastChangeAt: number;
+}
+
+/** Keeps the frozen-source watch across restarts. */
+export interface PriceSourceStateStore {
+	load(): Promise<PriceSourceStateRow[]>;
+	save(row: PriceSourceStateRow): Promise<void>;
+}
+
+/** A primary source's last reading and what this refresh did with it
+ *  (/v1/listing-fee `blurt_price_readings`). */
+export interface BlendReading {
+	readonly source: string;
+	readonly price: number | null;
+	/** used: it is the price. standby: answered, not needed (a source ahead
+	 *  of it answered). frozen: left out, its reading has not moved while
+	 *  another's did. far_apart: left out of a blend, too far from the
+	 *  others. down: no plausible answer this refresh. */
+	readonly status: 'used' | 'standby' | 'frozen' | 'far_apart' | 'down';
+}
+
+/** A reading unchanged this long, while another source's changed after it
+ *  did, is frozen (v1.24.11). Blurt's feed showed the same value for days. */
+export const FROZEN_AFTER_MS_DEFAULT = 6 * 60 * 60 * 1000;
+
+/** Never judged frozen: they follow this node's own price (the federation is
+ *  peers' morphit_native readings), and a quiet market is not a broken one. */
+export const FROZEN_WATCH_EXEMPT: ReadonlySet<string> = new Set(['federated', 'morphit_native']);
 
 /** Plausibility bounds for a BLURT/USD price.  Any upstream
  *  value outside this window is rejected as likely manipulated
@@ -212,6 +267,15 @@ export class CompositeCachedPriceSource implements BlurtPriceSource {
 	/** Whether the last committed external average dropped any source
 	 *  as an outlier (a disagreement signal worth surfacing). */
 	private lastOutlierRejected = false;
+	/** (v1.24.11) The frozen-source watch: each source's last reading. */
+	private readonly watch = new Map<
+		string,
+		{ lastValue: number; firstSeenAt: number; lastChangeAt: number }
+	>();
+	private watchLoaded = false;
+	private readonly frozenAfterMs: number;
+	/** (v1.24.11) What the last refresh did with each primary source. */
+	private readonly readingStatus = new Map<string, BlendReading['status']>();
 
 	constructor(private readonly config: CompositePriceSourceConfig) {
 		if (config.staticFloor <= 0) {
@@ -229,6 +293,7 @@ export class CompositeCachedPriceSource implements BlurtPriceSource {
 		this.plausibleMin = config.plausibleMin ?? PRICE_PLAUSIBLE_MIN_USD;
 		this.plausibleMax = config.plausibleMax ?? PRICE_PLAUSIBLE_MAX_USD;
 		this.outlierTolerance = config.outlierTolerance ?? CRYPTO_OUTLIER_TOLERANCE_DEFAULT;
+		this.frozenAfterMs = config.frozenAfterMs ?? FROZEN_AFTER_MS_DEFAULT;
 		this.extStats = new Map(
 			[...(config.primaryBlend ?? []), ...(config.primaryUpstreams ?? []), ...config.upstreams].map(
 				(u) => [u.name, { lastOkAt: null, lastTriedAt: null, okLastCycle: false, lastValue: null }]
@@ -300,12 +365,19 @@ export class CompositeCachedPriceSource implements BlurtPriceSource {
 	 *  Public for tests that want deterministic control. */
 	async refreshOnce(): Promise<void> {
 		const now = this.now();
+		await this.loadSourceState();
+		for (const u of [
+			...(this.config.primaryBlend ?? []),
+			...(this.config.primaryUpstreams ?? [])
+		]) {
+			this.readingStatus.set(u.name, 'down');
+		}
 
 		// ── Primary blend: asked together, the plausible answers averaged
-		//    (for BLURT, Blurt's own feed and Cexius). ──
+		//    (v1.24.0 to v1.24.10, BLURT's: Blurt's own feed and Cexius). ──
 		const blend = this.config.primaryBlend ?? [];
 		if (blend.length > 0) {
-			let answered = await this.askAll(blend, now, 'primary');
+			let answered = this.unfrozen(await this.askAll(blend, now, 'primary'), now);
 			if (answered.length > 1) {
 				const lo = Math.min(...answered.map((a) => a.value));
 				const hi = Math.max(...answered.map((a) => a.value));
@@ -314,6 +386,7 @@ export class CompositeCachedPriceSource implements BlurtPriceSource {
 						kept: answered[0]!.name,
 						values: answered.map((a) => `${a.name}=${a.value}`).join(' ')
 					});
+					for (const a of answered.slice(1)) this.readingStatus.set(a.name, 'far_apart');
 					answered = answered.slice(0, 1);
 				}
 			}
@@ -327,6 +400,7 @@ export class CompositeCachedPriceSource implements BlurtPriceSource {
 				// on the health view), and the midpoint drops neither.
 				this.lastOutlierRejected = false;
 				const source = answered.length === 1 ? answered[0]!.name : 'primary_avg';
+				for (const a of answered) this.readingStatus.set(a.name, 'used');
 				await this.commit(agg.value, source, now);
 				log.info('refreshed_primary', {
 					source,
@@ -338,45 +412,23 @@ export class CompositeCachedPriceSource implements BlurtPriceSource {
 			}
 		}
 
-		// ── Primary tier: authoritative sources one by one (BTC/XMR: the
-		//    onion pricenodes; on a hidden-only node, then the federation).
-		//    The first plausible reading wins and the external aggregators
-		//    are skipped this cycle; the refresh falls through to the
-		//    average only when every primary is down/implausible. ──
-		for (const up of this.config.primaryUpstreams ?? []) {
-			const stat = this.extStats.get(up.name)!;
-			stat.lastTriedAt = now;
-			let value: number | null;
-			try {
-				value = await up.fetch();
-			} catch (err) {
-				log.warn('primary_threw', { source: up.name }, err);
-				stat.okLastCycle = false;
-				continue;
-			}
-			if (
-				value !== null &&
-				Number.isFinite(value) &&
-				value > 0 &&
-				value >= this.plausibleMin &&
-				value <= this.plausibleMax
-			) {
-				stat.lastOkAt = now;
-				stat.okLastCycle = true;
-				stat.lastValue = value;
+		// ── Primary tier: authoritative sources in order (BLURT: Cexius's
+		//    trades, then api.blurt.blog; BTC/XMR: the onion pricenodes; on a
+		//    hidden-only node, then the federation). All are asked together so
+		//    each one's frozen watch stays current; the first in order with a
+		//    plausible, unfrozen reading wins and the external aggregators are
+		//    skipped this cycle; the refresh falls through to the average only
+		//    when every primary is down, implausible or frozen. ──
+		const primaries = this.config.primaryUpstreams ?? [];
+		if (primaries.length > 0) {
+			const answered = this.unfrozen(await this.askAll(primaries, now, 'primary'), now);
+			const first = answered[0];
+			if (first !== undefined) {
 				this.lastOutlierRejected = false;
-				await this.commit(value, up.name, now);
-				log.info('refreshed_primary', { source: up.name, price: value });
+				this.readingStatus.set(first.name, 'used');
+				await this.commit(first.value, first.name, now);
+				log.info('refreshed_primary', { source: first.name, price: first.value });
 				return;
-			}
-			stat.okLastCycle = false;
-			if (value !== null) {
-				log.warn('primary_bad_or_out_of_range', {
-					source: up.name,
-					value,
-					min: this.plausibleMin,
-					max: this.plausibleMax
-				});
 			}
 		}
 
@@ -385,7 +437,10 @@ export class CompositeCachedPriceSource implements BlurtPriceSource {
 			log.info('external_tier_deferred', { reason: 'primary_pending' });
 			return;
 		}
-		const values = (await this.askAll(this.config.upstreams, now, 'upstream')).map((a) => a.value);
+		const values = this.unfrozen(
+			await this.askAll(this.config.upstreams, now, 'upstream'),
+			now
+		).map((a) => a.value);
 
 		if (values.length > 0) {
 			const agg = aggregateRobust(values, this.outlierTolerance);
@@ -480,6 +535,8 @@ export class CompositeCachedPriceSource implements BlurtPriceSource {
 				stat.lastOkAt = now;
 				stat.okLastCycle = true;
 				stat.lastValue = value;
+				this.observe(up.name, value, now);
+				if (this.readingStatus.has(up.name)) this.readingStatus.set(up.name, 'standby');
 				out.push({ name: up.name, value });
 			} else {
 				stat.okLastCycle = false;
@@ -494,6 +551,92 @@ export class CompositeCachedPriceSource implements BlurtPriceSource {
 			}
 		});
 		return out;
+	}
+
+	/** (v1.24.11) The answers whose source is not frozen, in order; a frozen
+	 *  one is logged and marked. */
+	private unfrozen(
+		answered: Array<{ name: string; value: number }>,
+		now: number
+	): Array<{ name: string; value: number }> {
+		return answered.filter((a) => {
+			if (!this.isFrozen(a.name, now)) return true;
+			const w = this.watch.get(a.name)!;
+			log.warn('primary_frozen', {
+				source: a.name,
+				value: a.value,
+				unchanged_hours: Math.round(((now - w.lastChangeAt) / 3_600_000) * 10) / 10
+			});
+			if (this.readingStatus.has(a.name)) this.readingStatus.set(a.name, 'frozen');
+			return false;
+		});
+	}
+
+	/** (v1.24.11) Frozen: unchanged for `frozenAfterMs`, while another judged
+	 *  source's reading changed after this one's last did. A market where
+	 *  nothing moves freezes nothing; a source that moves again is back. */
+	isFrozen(name: string, now: number = this.now()): boolean {
+		if (FROZEN_WATCH_EXEMPT.has(name)) return false;
+		const w = this.watch.get(name);
+		if (w === undefined || now - w.lastChangeAt < this.frozenAfterMs) return false;
+		for (const [other, o] of this.watch) {
+			if (other !== name && !FROZEN_WATCH_EXEMPT.has(other) && o.lastChangeAt > w.lastChangeAt) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** (v1.24.11) Record a source's plausible reading; saved when it is new or
+	 *  changed. A failing store never stops the refresh. */
+	private observe(name: string, value: number, now: number): void {
+		if (FROZEN_WATCH_EXEMPT.has(name)) return;
+		const w = this.watch.get(name);
+		if (w !== undefined && w.lastValue === value) return;
+		const next =
+			w === undefined
+				? { lastValue: value, firstSeenAt: now, lastChangeAt: now }
+				: { lastValue: value, firstSeenAt: w.firstSeenAt, lastChangeAt: now };
+		this.watch.set(name, next);
+		const store = this.config.sourceState;
+		if (store !== undefined) {
+			void store.save({ source: name, ...next }).catch((err: unknown) => {
+				log.warn('source_state_save_failed', { source: name }, err);
+			});
+		}
+	}
+
+	/** (v1.24.11) Load the watch once, before the first refresh judges. */
+	private async loadSourceState(): Promise<void> {
+		if (this.watchLoaded) return;
+		this.watchLoaded = true;
+		const store = this.config.sourceState;
+		if (store === undefined) return;
+		try {
+			for (const row of await store.load()) {
+				if (!this.watch.has(row.source)) {
+					this.watch.set(row.source, {
+						lastValue: row.lastValue,
+						firstSeenAt: row.firstSeenAt,
+						lastChangeAt: row.lastChangeAt
+					});
+				}
+			}
+		} catch (err) {
+			log.warn('source_state_load_failed', { asset: this.config.asset ?? null }, err);
+		}
+	}
+
+	/** (v1.24.11) Each primary source's last reading and what the last
+	 *  refresh did with it, in order (/v1/listing-fee `blurt_price_readings`). */
+	priceReadings(): BlendReading[] {
+		return [...(this.config.primaryBlend ?? []), ...(this.config.primaryUpstreams ?? [])].map(
+			(u) => ({
+				source: u.name,
+				price: this.extStats.get(u.name)?.lastValue ?? null,
+				status: this.readingStatus.get(u.name) ?? 'down'
+			})
+		);
 	}
 
 	/** Commit a value as the new cached price + run the drift check.
