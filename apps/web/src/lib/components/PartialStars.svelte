@@ -7,8 +7,8 @@
 	 * gold fill to the fraction. The outline stays visible on every star, so an
 	 * empty one still reads as a star.
 	 *
-	 * Colour: gold (amber-400), as the owner asked for this page; it is not the
-	 * emerald of the reputation ★ elsewhere, which marks something else.
+	 * Colour: gold (amber-400). v1.24.12: every star on the site is gold now,
+	 * and the reputation line (RatingChip) draws its five stars with this.
 	 */
 	interface Props {
 		/** 0..5, in thirds (what /v1/witnesses gives). */

@@ -84,7 +84,7 @@ import { fastChatNotifyAllowed } from '$indexer/fastNotifyGate';
 import { reviewCitesFeePaidOrder } from '$indexer/reviewCitation';
 import { wasFastEmitted } from '$indexer/fastEmitLedger';
 import { orderbookEventBus } from '$indexer/orderbookEventBus';
-import { hasVerifiedChat } from '$indexer/chatGates';
+import { hasProvenCounterparty } from '$indexer/chatGates';
 import { enqueueFeedbackPush } from '$indexer/feedbackPushEnqueue';
 import { enqueueChatPush } from '$indexer/chatPushEnqueue';
 import {
@@ -1174,10 +1174,12 @@ export class HeadTailer {
 		// 2. The provable-counterparty bar — ONE shared implementation with the
 		//    durable review gate and order-completion (chatGates), so the fast
 		//    path can never quietly admit what the durable path refuses.
-		return hasVerifiedChat(this.db, {
+		//    With the v1.24.12 transfer proof (from its activation time).
+		return hasProvenCounterparty(this.db, {
 			a: fb.reviewer,
 			b: fb.subject,
-			asOf: createdAt
+			asOf: createdAt,
+			orderPermlink: fb.orderPermlink ?? null
 		});
 	}
 

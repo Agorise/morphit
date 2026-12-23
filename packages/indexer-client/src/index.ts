@@ -760,6 +760,14 @@ export interface FeedbackRecord {
 	readonly subject_reputation?: {
 		readonly count: number;
 		readonly weighted_rating: number | null;
+		/** v1.24.12: the composite score an order card shows. Absent from
+		 *  older indexers (fall back to `weighted_rating`). */
+		readonly reputation_score?: number | null;
+		/** v1.24.12: completed trades, as on an order card. Absent from
+		 *  older indexers. */
+		readonly trade_count?: number;
+		/** v1.24.12: fewer than 4 completed trades (the 🌱 chip). */
+		readonly is_new_trader?: boolean;
 	} | null;
 	/** v1.8.0: the REVIEWER's current reputation —
 	 *  exclusion-filtered + decay-weighted, identical to the headline
@@ -771,6 +779,14 @@ export interface FeedbackRecord {
 	readonly reviewer_reputation?: {
 		readonly count: number;
 		readonly weighted_rating: number | null;
+		/** v1.24.12: the composite score an order card shows. Absent from
+		 *  older indexers (fall back to `weighted_rating`). */
+		readonly reputation_score?: number | null;
+		/** v1.24.12: completed trades, as on an order card. Absent from
+		 *  older indexers. */
+		readonly trade_count?: number;
+		/** v1.24.12: fewer than 4 completed trades (the 🌱 chip). */
+		readonly is_new_trader?: boolean;
 	} | null;
 	/** ADR-0014 verified-chat badge.  True iff the (reviewer,
 	 *  subject) pair satisfied the bidirectional-chat conformance
@@ -785,6 +801,10 @@ export interface FeedbackRecord {
 	 *  Frontends should NOT treat absent as `false` in any
 	 *  prominent way; an unrendered badge is the right UX. */
 	readonly has_verified_chat?: boolean;
+	/** v1.24.12: the review was admitted on a BLURT transfer between the two
+	 *  about the cited order, not a two-way conversation (from the activation
+	 *  time). Absent on older indexers: render no badge. */
+	readonly proven_by_transfer?: boolean;
 	readonly responses: readonly FeedbackResponseRecord[];
 }
 

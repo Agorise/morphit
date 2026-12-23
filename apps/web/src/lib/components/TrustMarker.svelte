@@ -21,6 +21,21 @@
 		if (me) void ensureTrustCircle(me);
 	});
 	const marker = $derived(trustMarkerFor($trustCircle, account));
+
+	/** v1.24.12: the stars inside "You rated them ★★★★☆" are gold, like every
+	 *  star on the site, while the sentence keeps its colour. The sentence is
+	 *  translated with the stars in different places per language, so it is
+	 *  split at a marker standing in for them. */
+	const STARS_AT = '\u0000';
+	const youRated = $derived.by(() => {
+		if (marker === null || marker.kind !== 'you_rated') return null;
+		const text = $_('trust.you_rated', { values: { stars: STARS_AT } }) as string;
+		const at = text.indexOf(STARS_AT);
+		const stars = '★'.repeat(marker.rating) + '☆'.repeat(5 - marker.rating);
+		return at < 0
+			? { before: text, stars, after: '' }
+			: { before: text.slice(0, at), stars, after: text.slice(at + STARS_AT.length) };
+	});
 </script>
 
 {#if marker !== null}
@@ -31,9 +46,8 @@
 		data-testid="trust-marker"
 	>
 		{#if marker.kind === 'you_rated'}
-			{$_('trust.you_rated', {
-				values: { stars: '★'.repeat(marker.rating) + '☆'.repeat(5 - marker.rating) }
-			})}
+			{#if youRated !== null}{youRated.before}<span class="text-amber-400">{youRated.stars}</span
+				>{youRated.after}{/if}
 		{:else if marker.kind === 'traded_before'}
 			{$_('trust.traded_before')}
 		{:else}

@@ -192,9 +192,11 @@ const BANNED: Banned[] = [
 		why: 'nothing is signed by hand in the release UI; CI signs when it holds the key'
 	},
 	{
-		id: 'release-yml-triple-pulse',
-		re: /complete triple-pulse smoke suite/i,
-		why: 'release.yml runs one smoke pass (ci.yml ran three on the same commit)'
+		// v1.24.12: the other way round from before. release.yml runs the three
+		// pulses; ci.yml runs one pulse (three shards) on every push.
+		id: 'ci-yml-triple-pulse',
+		re: /(?:every push|ci\.yml)[^.\n]{0,80}(?:triple-pulse|three pulses)|(?:triple-pulse|three pulses)[^.\n]{0,40}every push/i,
+		why: 'ci.yml runs one smoke pulse (three shards side by side) on every push; the three pulses run in release.yml'
 	},
 	{
 		id: 'custom-rpc-setting',

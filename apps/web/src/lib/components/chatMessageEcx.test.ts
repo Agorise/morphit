@@ -100,3 +100,35 @@ describe('the eCash address card', () => {
 		expect(text).not.toContain('assets.ecx.address_share.warning');
 	});
 });
+
+// v1.24.12: the amount asked stands out above the address. It was a small
+// faded "· 0.0026…" in the header row, and a buyer paid from his own sum.
+describe('the asked amount on an address card', () => {
+	it('is shown big, with its coin, above the address', async () => {
+		const t = await mount({ me: 'alice', peer: 'bob', orderOwner: 'bob', message: card('btc') });
+		const ask = t.querySelector('[data-testid="address-ask-amount"]');
+		expect(ask?.textContent).toContain('chat.address.ask_label');
+		expect(ask?.textContent?.replace(/\s+/g, ' ')).toContain('0.5 BTC');
+		expect(ask?.querySelector('.text-lg')).not.toBeNull();
+		const text = t.textContent ?? '';
+		expect(text.indexOf('chat.address.ask_label')).toBeLessThan(text.indexOf(SAME));
+	});
+
+	it('an address shared without an amount has no ask line', async () => {
+		const t = await mount({
+			me: 'alice',
+			peer: 'bob',
+			orderOwner: 'bob',
+			message: msg({
+				text: encodeAddressPayload({
+					v: 1,
+					kind: 'morphit_addr',
+					method: 'btc',
+					address: SAME,
+					orderPermlink: THREAD
+				})
+			})
+		});
+		expect(t.querySelector('[data-testid="address-ask-amount"]')).toBeNull();
+	});
+});

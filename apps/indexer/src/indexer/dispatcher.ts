@@ -54,6 +54,7 @@ import { consensusV2Active } from '$indexer/consensusActivation';
 import { blockTimeOf } from '$indexer/blockTime';
 import { recordFeePayment } from '$indexer/feePayments';
 import { blurtTransfersOfBlock, recordWaiverTradeTransfers } from '$indexer/waiverTradeTransfers';
+import { recordTradeTransfers } from '$indexer/tradeTransfers';
 
 import profileHandler from '$indexer/handlers/profile';
 import orderHandler from '$indexer/handlers/order';
@@ -782,6 +783,10 @@ export async function applyBlock(
 	// Before the ops, so a review later in this block sees them.
 	const blurtTransfers = blurtTransfersOfBlock(block);
 	await recordWaiverTradeTransfers(client, { blockNum, blockTime, transfers: blurtTransfers });
+	// The same for the transfers that can prove any trade (v78,
+	// tradeTransfers.ts): from the v1.24.12 activation time, a party of the
+	// transfer holds an order older than this block.
+	await recordTradeTransfers(client, { blockNum, blockTime, transfers: blurtTransfers });
 	// Set when an order op applies in this block: its waiver order (if it is
 	// one) may make this block's own transfers evidence — see the post-pass.
 	let orderApplied = false;
@@ -1153,6 +1158,9 @@ export async function applyBlock(
 	// recorded keeps its row (the same transfer is not earlier).
 	if (orderApplied) {
 		await recordWaiverTradeTransfers(client, { blockNum, blockTime, transfers: blurtTransfers });
+		// An order posted in this block makes this block's transfers of its
+		// owner proof too (v78); a transfer the pre-pass recorded stays one row.
+		await recordTradeTransfers(client, { blockNum, blockTime, transfers: blurtTransfers });
 	}
 
 	return {

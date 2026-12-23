@@ -529,19 +529,24 @@
 	 *  surface on Morphit. */
 	const daiNetworkPicked = $derived(method !== 'dai' || daiNetwork !== null);
 
-	/** v1.21.17 — where a crypto-for-crypto seller is paid, the address must
-	 *  be new: a payment to a reused address cannot be told apart from an
-	 *  earlier one (someone else's, or the same one cited in two chats). A
-	 *  Blurt account is exempt: a BLURT payment is checked by who sent it. So
-	 *  are Hive, Steem and BitShares accounts (v1.24.0): the account IS the
-	 *  address, the same in every trade, and a new one costs a fee — the
-	 *  window says how the payment is checked instead (HIVE / STEEM: by the
-	 *  chat, chat.address.reuse_account_checked_body; BTS: in the wallet,
-	 *  chat.address.reuse_account_body). */
-	const reuseBlocked = $derived(
+	/** Where a crypto-for-crypto seller is paid, a fresh address is best: a
+	 *  payment to a reused one is harder to tell apart from an earlier one.
+	 *  v1.21.17 REFUSED a reused address here; v1.24.12 only SUGGESTS a fresh
+	 *  one (the owner: "the suggestion to use a fresh address is great, but do
+	 *  not FORCE the user to use a fresh one"). Sharing it again is safe
+	 *  enough because the chat's payment check still flags a payment mined
+	 *  before the address was shared in this chat ('old') and a transaction
+	 *  already cited for another order ('reused'), and the note asks the seller
+	 *  to check his wallet before sending his side.
+	 *  What remains is a short wait for the local reuse check to answer, so
+	 *  the note is on screen before the address can go. Account-name coins
+	 *  (BLURT, HIVE, STEEM, BTS) skip it: the account IS the address, the same
+	 *  in every trade (v1.24.0), and their own note says how the payment is
+	 *  checked. */
+	const reuseUnchecked = $derived(
 		requireAmount &&
 			!isAccountNameCoin(method) &&
-			(sharedBefore || reuseCheckedFor !== `${method.toUpperCase()}\u0000${trimmedAddress}`)
+			reuseCheckedFor !== `${method.toUpperCase()}\u0000${trimmedAddress}`
 	);
 	/** …and an account-name coin's ask (BLURT, HIVE, STEEM, BTS) carries its
 	 *  memo (see the memo block below). */
@@ -550,7 +555,7 @@
 	);
 	const canSubmit = $derived(
 		addressLooksValid &&
-			!reuseBlocked &&
+			!reuseUnchecked &&
 			!memoMissing &&
 			amountLooksValid &&
 			noteLooksValid &&
@@ -863,16 +868,18 @@
 					</p>
 				{/if}
 			{:else if sharedBefore && !addressErrorKey}
+				<!-- v1.24.12: a suggestion, not a block, so amber rather than red. -->
 				<div
-					class="mt-2 rounded-lg border border-red-400 bg-red-50 p-2 text-xs dark:border-red-600 dark:bg-red-950"
-					role="alert"
+					class="mt-2 rounded-lg border border-amber-400/40 bg-amber-400/5 p-2 text-xs"
+					role="note"
+					data-testid="address-reuse-note"
 				>
-					<div class="font-semibold text-red-900 dark:text-red-100">
-						⚠ {$_('chat.address.reuse_warning_heading')}
+					<div class="font-semibold text-amber-900 dark:text-amber-200">
+						{$_('chat.address.reuse_warning_heading')}
 					</div>
-					<p class="mt-1 text-red-800 dark:text-red-200">
-						{reuseBlocked
-							? $_('chat.address.reuse_blocked_body')
+					<p class="mt-1 text-amber-900 dark:text-amber-200">
+						{requireAmount
+							? $_('chat.address.reuse_suggest_body')
 							: $_('chat.address.reuse_warning_body')}
 					</p>
 				</div>

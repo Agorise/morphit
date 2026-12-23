@@ -36,7 +36,9 @@
  *                 BLURT transfer — stamped at or after the activation time —
  *                 recorded, or a paid order, e.g. completed or verified since),
  *                 and the pair still clears the handler's conversation gate
- *                 (chatGates hasVerifiedChat, reciprocity flag included), both
+ *                 (chatGates hasProvenCounterparty: the conversation, or from
+ *                 the v1.24.12 activation time a BLURT transfer between them
+ *                 about the order; reciprocity flag included), both
  *                 judged at max(activation time, now). The value: the
  *                 activation time for a waiver citation asked about before it,
  *                 else the time of this answer. Absent otherwise. (The
@@ -44,7 +46,11 @@
  *                 here: a refused state means no review of this triple was
  *                 indexed.) A review refused AFTER the activation time — sent
  *                 before the owner completed the order, or before the
- *                 partner's transfer — is offered again too.
+ *                 partner's transfer — is offered again too. (v1.24.12) So
+ *                 is a review refused for its conversation
+ *                 (no_verified_counterparty) when the pair now clears the
+ *                 gate, by a longer conversation or, from the activation time,
+ *                 a BLURT transfer about the order, and its citation holds.
  *   waiting_for_transfer — { from, to }, when the review was refused for its
  *                 citation, cites a first-buy WAIVER order completed naming
  *                 this pair (reviewCitation.ts waiverTradeOfThePair), still
@@ -70,7 +76,7 @@ import type { Database } from '$db/pool';
 import { errorBody, isAccountName } from '$api/shared';
 import { CONSENSUS_V2_ACTIVATION_TIME } from '$indexer/consensusActivation';
 import { reviewCitesFeePaidOrder, waiverTradeOfThePair } from '$indexer/reviewCitation';
-import { hasVerifiedChat } from '$indexer/chatGates';
+import { hasProvenCounterparty } from '$indexer/chatGates';
 
 /** Permlink policy identical to handlers/feedback.ts: ≤32 chars, lowercase
  *  alphanumeric segments joined by single hyphens. */
@@ -101,6 +107,9 @@ export interface FeedbackStatusBody {
  *  handler checks the citation before the conversation, so a review whose
  *  only fault was coming too early is refused with exactly this). */
 const CITATION_REFUSED = 'order_permlink_not_found_or_unverified';
+/** The handler's reason when the pair's conversation (or, from v1.24.12, a
+ *  BLURT transfer about the order) did not prove them counterparties. */
+const CONVERSATION_REFUSED = 'no_verified_counterparty';
 
 /** The refused op's rating and comment, each only when the feedback handler
  *  would accept it as it stands (same rules: integer 1..5; a comment of at
@@ -201,8 +210,28 @@ export function feedbackStatusRoute(
 			// citation becoming valid (payload faults come before it in the
 			// handler, and a resend would repeat them).
 			const citationRefused = row.reject_reason === CITATION_REFUSED && permlink !== undefined;
+			// (v1.24.12) Refused for its conversation: the gate can be cleared
+			// since (a longer chat, or a BLURT transfer about the order).
+			const conversationRefused =
+				row.reject_reason === CONVERSATION_REFUSED && permlink !== undefined;
 			let resendFrom: Date | null = null;
 			let waiting: { from: string; to: string } | null = null;
+			if (conversationRefused) {
+				const citation = await reviewCitesFeePaidOrder(db, {
+					permlink,
+					subject,
+					reviewer,
+					pairBound: true,
+					asOf: resendBlockTime
+				});
+				const proven = await hasProvenCounterparty(db, {
+					a: reviewer,
+					b: subject,
+					asOf: resendBlockTime,
+					orderPermlink: permlink
+				});
+				if (citation !== null && proven) resendFrom = now();
+			}
 			if (citationRefused) {
 				const citation = await reviewCitesFeePaidOrder(db, {
 					permlink,
@@ -214,10 +243,11 @@ export function feedbackStatusRoute(
 				// The handler's next gate, which can change since: the pair's
 				// conversation (≥2 each way over ≥15 min, not flagged for
 				// reciprocity), at the time a resend would be judged.
-				const conversation = await hasVerifiedChat(db, {
+				const conversation = await hasProvenCounterparty(db, {
 					a: reviewer,
 					b: subject,
-					asOf: resendBlockTime
+					asOf: resendBlockTime,
+					orderPermlink: permlink
 				});
 				if (citation !== null && conversation) {
 					// A resend would be accepted. A first-buy waiver citation counts

@@ -34,6 +34,7 @@
 	import { extractLabelPropsFromProfile } from '$lib/indexer/profileProps';
 	import { getReputationReceipt } from '$lib/indexer/client';
 	import NewTraderChip from '$lib/components/NewTraderChip.svelte';
+	import TradeRepCluster from '$lib/components/TradeRepCluster.svelte';
 	import { fetchAccountKeys } from '$blurt/accountKeys';
 	import { resolveOrigin, MORPHIT_INDEXER_ORIGIN } from '$net/config';
 	import StatusLine from '$components/StatusLine.svelte';
@@ -158,6 +159,9 @@
 
 	let subjectPostingKey = $state<string | null>(null);
 	let subjectIsNewTrader = $state(false);
+	/** v1.24.12: the subject's reputation line (stars, reviews, trades), as on
+	 *  an order card; null until known. */
+	let subjectRep = $state<{ trades: number; score: number | null; ratings: number } | null>(null);
 	let subjectFetchSeq = 0;
 	const subjectLabelProps = $derived(extractLabelPropsFromProfile(subjectProfile));
 	$effect(() => {
@@ -166,6 +170,7 @@
 			subjectProfile = null;
 			subjectPostingKey = null;
 			subjectIsNewTrader = false;
+			subjectRep = null;
 			return;
 		}
 		const seq = ++subjectFetchSeq;
@@ -185,17 +190,25 @@
 				// ConversationView. (count_total counts reviews, including ones the
 				// indexer excluded as fraud.)
 				subjectIsNewTrader = rep.ok ? (rep.data.summary.trade_count ?? 0) < 4 : false;
+				subjectRep = rep.ok
+					? {
+							trades: rep.data.summary.trade_count ?? 0,
+							score: rep.data.summary.reputation_score ?? null,
+							ratings: rep.data.summary.count_included
+						}
+					: null;
 			} catch {
 				if (seq !== subjectFetchSeq) return;
 				subjectProfile = null;
 				subjectPostingKey = null;
 				subjectIsNewTrader = false;
+				subjectRep = null;
 			}
 		})();
 	});
 	let rating: 1 | 2 | 3 | 4 | 5 | null = $state(null);
 	/** Star index (1–5) currently hovered/focused, 0 when none. Drives
-	 *  the emerald fill-on-hover preview; never persisted. */
+	 *  the gold fill-on-hover preview; never persisted. */
 	let hoverRating = $state(0);
 	let comment = $state('');
 	let submitting = $state(false);
@@ -611,6 +624,13 @@
 						{#if subjectIsNewTrader}
 							<NewTraderChip />
 						{/if}
+						{#if subjectRep}
+							<TradeRepCluster
+								tradeCount={subjectRep.trades}
+								rating={subjectRep.score}
+								ratingCount={subjectRep.ratings}
+							/>
+						{/if}
 					</div>
 				</div>
 			</div>
@@ -658,8 +678,8 @@
 						onblur={() => (hoverRating = 0)}
 						disabled={submitting}
 						class="h-10 w-10 rounded-xl border-2 bg-transparent text-lg transition active:scale-[0.95] {active
-							? 'border-morphit-emerald text-morphit-emerald'
-							: 'border-ink-200 text-ink-400 hover:border-morphit-emerald hover:text-morphit-emerald dark:border-ink-700 dark:text-ink-500'}"
+							? 'border-amber-400 text-amber-400'
+							: 'border-ink-200 text-ink-400 hover:border-amber-400 hover:text-amber-400 dark:border-ink-700 dark:text-ink-500'}"
 					>
 						{active ? '★' : '☆'}
 					</button>

@@ -3,7 +3,7 @@
  * Pure.
  *
  * "My orders" lists the orders you posted. A trade you made on someone else's
- * order (2026-12-21: a BLURT-for-XMR trade on @hafiz-relay's order) appeared
+ * order (2026-12-21: a BLURT-for-XMR trade on another trader's order) appeared
  * nowhere on it, which read as "the page does not reflect it". This lists
  * them:
  *

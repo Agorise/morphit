@@ -46,9 +46,10 @@ import {
 	askHidden,
 	broadcastCustomJsonOnce,
 	hiddenModeFromArgs,
+	isHidden,
 	prepareNodes
 } from './lib/signOnceBroadcast.ts';
-import { waitForHistoryListing } from './lib/historyListing.ts';
+import { staleNodes, waitForHistoryListing } from './lib/historyListing.ts';
 
 import {
 	buildReleaseCustomJsonOp,
@@ -211,15 +212,29 @@ async function main(): Promise<void> {
 	process.stderr.write(
 		`\nWaiting until the nodes list ${res.trxId} in @${op.required_posting_auths[0]}'s history (up to 5 minutes) …\n`
 	);
+	// Nodes far behind the chain are not waited for, and the hidden nodes need
+	// only a majority (v1.24.12: a .b32.i2p node at block 1 held the v1.24.11
+	// go-ahead for good). Every clearnet node that answers must list it.
+	const stale = staleNodes(res.heads ?? []);
 	const listing = await waitForHistoryListing({
 		nodes,
 		account: op.required_posting_auths[0],
-		trxId: res.trxId
+		trxId: res.trxId,
+		stale,
+		mustList: (url) => !isHidden(url)
 	});
+	if (listing.stale.length > 0) {
+		process.stdout.write(`Not waited for, far behind the chain: ${listing.stale.join(', ')}.\n`);
+	}
 	if (listing.complete) {
 		process.stdout.write(
-			`✓ ${listing.listed.length} node(s) list the release record in @${op.required_posting_auths[0]}'s history. Block 5 can start.\n`
+			`✓ ${listing.listed.length} of ${listing.listed.length + listing.notListed.length} node(s) list the release record in @${op.required_posting_auths[0]}'s history, every clearnet node that answered among them. Block 5 can start.\n`
 		);
+		if (listing.notListed.length > 0) {
+			process.stdout.write(
+				`Still catching up (hidden nodes; upgrades ask every node and wait): ${listing.notListed.join(', ')}.\n`
+			);
+		}
 	} else if (listing.listed.length === 0 && listing.notListed.length === 0) {
 		process.stdout.write(
 			'No node answered the history check from this machine. Before Block 5, check the transaction id above on a block explorer.\n'

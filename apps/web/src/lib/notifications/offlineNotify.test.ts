@@ -431,6 +431,42 @@ describe('the heartbeat', () => {
 		expect(actions()).toEqual(['status', 'here', 'here']);
 	});
 
+	// v1.24.12: a tab in the background is not "here": it must not keep the
+	// relay from sending her notices (the owner got the bubble on the site but
+	// no notes, with a tab of it open).
+	it('a hidden tab sends nothing; showing it again beats at once; stop forgets it', async () => {
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		const listeners = new Set<() => void>();
+		const doc = {
+			visibilityState: 'hidden',
+			addEventListener: (t: string, f: () => void) => t === 'visibilitychange' && listeners.add(f),
+			removeEventListener: (t: string, f: () => void) =>
+				t === 'visibilitychange' && listeners.delete(f)
+		};
+		vi.stubGlobal('document', doc);
+		try {
+			h.answers.status = on;
+			const stop = web.watchOfflinePresence();
+			await expect.poll(() => listeners.size, POLL).toBe(1);
+			vi.advanceTimersByTime(5 * 60_000);
+			await allArrived();
+			expect(actions()).toEqual(['status']);
+			doc.visibilityState = 'visible';
+			for (const f of listeners) f();
+			await expect.poll(actions, POLL).toEqual(['status', 'here']);
+			vi.advanceTimersByTime(60_000);
+			await expect.poll(actions, POLL).toEqual(['status', 'here', 'here']);
+			doc.visibilityState = 'hidden';
+			vi.advanceTimersByTime(3 * 60_000);
+			await allArrived();
+			expect(actions()).toEqual(['status', 'here', 'here']);
+			stop();
+			expect(listeners.size).toBe(0);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
 	it('nothing when no channel is on, or nothing is offered', async () => {
 		h.answers.status = {
 			status: 200,

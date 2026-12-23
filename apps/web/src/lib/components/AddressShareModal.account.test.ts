@@ -97,17 +97,19 @@ describe('AddressShareModal: account-name coins (v1.24.0)', () => {
 			await type(t, 'bobtrader');
 			expect(t.textContent).toContain(note);
 			expect(t.textContent).not.toContain(other);
-			expect(t.textContent).not.toContain('chat.address.reuse_blocked_body');
+			expect(t.textContent).not.toContain('chat.address.reuse_suggest_body');
 			expect(shareButton(t)?.disabled).toBe(false);
 		});
 	}
 
-	it('a coin with fresh addresses is still blocked when the address was shared before', async () => {
+	// v1.24.12: suggested, never forced (the owner: "do not FORCE the user to
+	// use a fresh one"). Was: blocked (v1.21.17).
+	it('a coin with fresh addresses, shared before: a fresh one is suggested, and this one can still go', async () => {
 		const t = await render(['btc']);
 		await type(t, 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq');
-		expect(t.textContent).toContain('chat.address.reuse_blocked_body');
+		expect(t.textContent).toContain('chat.address.reuse_suggest_body');
 		expect(t.textContent).not.toContain('chat.address.reuse_account_body');
-		expect(shareButton(t)?.disabled).toBe(true);
+		expect(shareButton(t)?.disabled).toBe(false);
 	});
 
 	it('v1.24.0 review: a buyer sharing his receiving account (no amount required) gets no seller note', async () => {

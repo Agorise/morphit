@@ -9,7 +9,12 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
-import { historyLists, waitForHistoryListing } from '../../scripts/lib/historyListing';
+import {
+	historyLists,
+	STALE_BEHIND_BLOCKS,
+	staleNodes,
+	waitForHistoryListing
+} from '../../scripts/lib/historyListing';
 
 const TRX = 'ab'.repeat(20);
 const entry = (trx: string) => [7, { trx_id: trx, block: 1, op: ['custom_json', {}] }];
@@ -122,6 +127,109 @@ describe('waiting for the release record to be listed', () => {
 		expect(historyLists([entry(TRX)], TRX)).toBe(true);
 		expect(historyLists([entry('00'.repeat(20))], TRX)).toBe(false);
 		expect(historyLists(null, TRX)).toBe(false);
+	});
+});
+
+describe('v1.24.12: a stale or slow hidden node does not hold the go-ahead', () => {
+	// The v1.24.11 broadcast: 14 of 18 nodes listed it, every clearnet node among
+	// them; one .b32.i2p node was at block 1, three hidden ones lagged or were
+	// silent. "Block 5 can start" never came.
+	const clear = ['https://a', 'https://b'];
+	const hidden = ['http://h1.onion:8091', 'http://h2.b32.i2p:8091', 'http://h3.onion:8091'];
+	const stuck = 'http://stuck.b32.i2p:8091';
+	const isHiddenUrl = (u: string) => /\.(onion|i2p)(:\d+)?(\/|$)/.test(u);
+
+	it('names a node far behind the chain as stale; a node with no head is not stale', () => {
+		const s = staleNodes([
+			{ url: 'https://a', headBlock: 66_415_714 },
+			{ url: 'https://b', headBlock: 66_415_714 - STALE_BEHIND_BLOCKS },
+			{ url: stuck, headBlock: 1 },
+			{ url: 'http://h1.onion:8091', headBlock: null }
+		]);
+		expect([...s]).toEqual([stuck]);
+		expect(staleNodes([])).toEqual(new Set());
+	});
+
+	it('goes ahead when every clearnet node and a majority list it, leaving the stale node out', async () => {
+		const c = clock();
+		const asked: string[] = [];
+		const r = await waitForHistoryListing({
+			nodes: [...clear, ...hidden, stuck],
+			account: 'morphit',
+			trxId: TRX,
+			now: c.now,
+			sleep: c.sleep,
+			log: () => undefined,
+			stale: new Set([stuck]),
+			mustList: (u) => !isHiddenUrl(u),
+			call: async (url) => {
+				asked.push(url);
+				// h3 never lists it; the others do.
+				return url === 'http://h3.onion:8091' ? [entry('cd'.repeat(20))] : [entry(TRX)];
+			}
+		});
+		expect(r.complete).toBe(true);
+		expect(r.stale).toEqual([stuck]);
+		expect(r.notListed).toEqual(['http://h3.onion:8091']);
+		expect(asked).not.toContain(stuck);
+		expect(c.at()).toBe(0);
+	});
+
+	it('still waits for a clearnet node that answered without it', async () => {
+		const c = clock();
+		const r = await waitForHistoryListing({
+			nodes: [...clear, ...hidden],
+			account: 'morphit',
+			trxId: TRX,
+			now: c.now,
+			sleep: c.sleep,
+			log: () => undefined,
+			waitMs: 20_000,
+			mustList: (u) => !isHiddenUrl(u),
+			call: async (url) => (url === 'https://b' ? [entry('cd'.repeat(20))] : [entry(TRX)])
+		});
+		expect(r.complete).toBe(false);
+		expect(r.notListed).toEqual(['https://b']);
+	});
+
+	it('does not go ahead when only a minority of the nodes that answered list it', async () => {
+		const c = clock();
+		const r = await waitForHistoryListing({
+			nodes: ['https://a', ...hidden],
+			account: 'morphit',
+			trxId: TRX,
+			now: c.now,
+			sleep: c.sleep,
+			log: () => undefined,
+			waitMs: 20_000,
+			mustList: (u) => !isHiddenUrl(u),
+			// a lists it; the three hidden nodes answer without it: 1 of 4.
+			call: async (url) => (url === 'https://a' ? [entry(TRX)] : [entry('cd'.repeat(20))])
+		});
+		expect(r.complete).toBe(false);
+	});
+
+	it('without mustList, every node that answers must list it (the old rule)', async () => {
+		const c = clock();
+		const r = await waitForHistoryListing({
+			nodes: [...clear, ...hidden],
+			account: 'morphit',
+			trxId: TRX,
+			now: c.now,
+			sleep: c.sleep,
+			log: () => undefined,
+			waitMs: 20_000,
+			call: async (url) =>
+				url === 'http://h3.onion:8091' ? [entry('cd'.repeat(20))] : [entry(TRX)]
+		});
+		expect(r.complete).toBe(false);
+	});
+
+	it('release-broadcast passes the stale nodes and requires every clearnet node', () => {
+		const src = readFileSync(join(__dirname, '../../scripts/release-broadcast.ts'), 'utf8');
+		expect(src).toMatch(/stale = staleNodes\(res\.heads \?\? \[\]\)/);
+		expect(src).toMatch(/mustList: \(url\) => !isHidden\(url\)/);
+		expect(src).toMatch(/Block 5 can start/);
 	});
 });
 

@@ -213,6 +213,54 @@
       "title": "Vite: Network-exposed development server permits remote code execution",
       "lastReviewed": "2026-12-19",
       "rationale": "Dev/test/build tooling only; never shipped to or run on a node (nodes serve the prebuilt frontend). Needs the Vite DEV server reachable from the network: CI, the release build and every smoke run only `vite build` and vitest, which serve nothing, and no doc tells anyone to start `vite dev`. Since v1.24.9 apps/web's `dev` and `preview` scripts no longer pass `--host`, so a developer's `npm run dev` listens on localhost only. Vite 5.4.21 is the newest 5.x; the fix is vite 6.4.6 (a major, tied to SvelteKit's and vitest's Vite range); patch with that upgrade."
+    },
+    "GHSA-42h4-gpjh-8xhf": {
+      "package": "domutils",
+      "severity": "high",
+      "category": "not-reachable",
+      "title": "domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets()",
+      "lastReviewed": "2026-12-22",
+      "rationale": "Only domutils 3.2.2 under html-to-text (matrix-bot -> matrix-bot-sdk -> html-to-text -> htmlparser2 8) is affected; the sanitize-html copy is overridden to 4.1.2 (fixed, same major; package.json overrides). matrix-bot-sdk calls html-to-text only in MatrixClient's sendHtmlText / sendHtmlNotice / replyHtmlText / replyHtmlNotice, to make the plain body of HTML the bot itself sends; the Morphit alert bot never calls them (it sends its own events with client.sendMessage, apps/matrix-bot/src/matrix.ts), and never parses incoming HTML, so no outside document reaches domutils. No 3.x release has the fix and htmlparser2 8 needs domutils 3 (4.x is ESM-only), so forcing 4.x on it is not safe; a matrix-bot-sdk on htmlparser2 >= 10 is the way out."
+    },
+    "GHSA-qx47-vpjg-465w": {
+      "package": "domutils",
+      "severity": "moderate",
+      "category": "not-reachable",
+      "title": "domutils: Deeply nested documents make find() and findAll() take quadratic time",
+      "lastReviewed": "2026-12-22",
+      "rationale": "Only domutils 3.2.2 under html-to-text (matrix-bot -> matrix-bot-sdk -> html-to-text -> htmlparser2 8) is affected; the sanitize-html copy is overridden to 4.1.2 (fixed, same major; package.json overrides). matrix-bot-sdk calls html-to-text only in MatrixClient's sendHtmlText / sendHtmlNotice / replyHtmlText / replyHtmlNotice, to make the plain body of HTML the bot itself sends; the Morphit alert bot never calls them (it sends its own events with client.sendMessage, apps/matrix-bot/src/matrix.ts), and never parses incoming HTML, so no outside document reaches domutils. No 3.x release has the fix and htmlparser2 8 needs domutils 3 (4.x is ESM-only), so forcing 4.x on it is not safe; a matrix-bot-sdk on htmlparser2 >= 10 is the way out."
+    },
+    "GHSA-f3vc-4w2g-4762": {
+      "package": "domutils",
+      "severity": "moderate",
+      "category": "not-reachable",
+      "title": "domutils: Deeply nested documents overflow the call stack during text extraction",
+      "lastReviewed": "2026-12-22",
+      "rationale": "Only domutils 3.2.2 under html-to-text (matrix-bot -> matrix-bot-sdk -> html-to-text -> htmlparser2 8) is affected; the sanitize-html copy is overridden to 4.1.2 (fixed, same major; package.json overrides). matrix-bot-sdk calls html-to-text only in MatrixClient's sendHtmlText / sendHtmlNotice / replyHtmlText / replyHtmlNotice, to make the plain body of HTML the bot itself sends; the Morphit alert bot never calls them (it sends its own events with client.sendMessage, apps/matrix-bot/src/matrix.ts), and never parses incoming HTML, so no outside document reaches domutils. No 3.x release has the fix and htmlparser2 8 needs domutils 3 (4.x is ESM-only), so forcing 4.x on it is not safe; a matrix-bot-sdk on htmlparser2 >= 10 is the way out."
+    },
+    "GHSA-5pwf-qwq7-cwxj": {
+      "package": "domutils",
+      "severity": "moderate",
+      "category": "not-reachable",
+      "title": "domutils: Deeply nested documents overflow the call stack in findOne(), existsOne() and getElementById()",
+      "lastReviewed": "2026-12-22",
+      "rationale": "Only domutils 3.2.2 under html-to-text (matrix-bot -> matrix-bot-sdk -> html-to-text -> htmlparser2 8) is affected; the sanitize-html copy is overridden to 4.1.2 (fixed, same major; package.json overrides). matrix-bot-sdk calls html-to-text only in MatrixClient's sendHtmlText / sendHtmlNotice / replyHtmlText / replyHtmlNotice, to make the plain body of HTML the bot itself sends; the Morphit alert bot never calls them (it sends its own events with client.sendMessage, apps/matrix-bot/src/matrix.ts), and never parses incoming HTML, so no outside document reaches domutils. No 3.x release has the fix and htmlparser2 8 needs domutils 3 (4.x is ESM-only), so forcing 4.x on it is not safe; a matrix-bot-sdk on htmlparser2 >= 10 is the way out."
+    },
+    "GHSA-pvqx-4ghw-x6gp": {
+      "package": "domutils",
+      "severity": "moderate",
+      "category": "not-reachable",
+      "title": "domutils: Comparing the positions of deeply nested nodes takes quadratic time",
+      "lastReviewed": "2026-12-22",
+      "rationale": "Only domutils 3.2.2 under html-to-text (matrix-bot -> matrix-bot-sdk -> html-to-text -> htmlparser2 8) is affected; the sanitize-html copy is overridden to 4.1.2 (fixed, same major; package.json overrides). matrix-bot-sdk calls html-to-text only in MatrixClient's sendHtmlText / sendHtmlNotice / replyHtmlText / replyHtmlNotice, to make the plain body of HTML the bot itself sends; the Morphit alert bot never calls them (it sends its own events with client.sendMessage, apps/matrix-bot/src/matrix.ts), and never parses incoming HTML, so no outside document reaches domutils. No 3.x release has the fix and htmlparser2 8 needs domutils 3 (4.x is ESM-only), so forcing 4.x on it is not safe; a matrix-bot-sdk on htmlparser2 >= 10 is the way out."
+    },
+    "GHSA-67qx-9g9r-35qr": {
+      "package": "domutils",
+      "severity": "high",
+      "category": "not-reachable",
+      "title": "domutils: Nested feed items multiply media objects in getFeed()",
+      "lastReviewed": "2026-12-22",
+      "rationale": "Only domutils 3.2.2 under html-to-text (matrix-bot -> matrix-bot-sdk -> html-to-text -> htmlparser2 8) is affected; the sanitize-html copy is overridden to 4.1.2 (fixed, same major; package.json overrides). matrix-bot-sdk calls html-to-text only in MatrixClient's sendHtmlText / sendHtmlNotice / replyHtmlText / replyHtmlNotice, to make the plain body of HTML the bot itself sends; the Morphit alert bot never calls them (it sends its own events with client.sendMessage, apps/matrix-bot/src/matrix.ts), and never parses incoming HTML, so no outside document reaches domutils. No 3.x release has the fix and htmlparser2 8 needs domutils 3 (4.x is ESM-only), so forcing 4.x on it is not safe; a matrix-bot-sdk on htmlparser2 >= 10 is the way out."
     }
   }
 }

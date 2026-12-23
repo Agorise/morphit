@@ -632,6 +632,24 @@ All feedback received by `:account`.
   preceded the review. New reviews without one are rejected
   (`no_verified_counterparty`), so only older rows can show
   `false`.
+- `proven_by_transfer: true` (v1.24.12) means the review was admitted by
+  a BLURT transfer between the two instead of the chat rule: from
+  2027-01-05T00:00:00Z (the v1.24.12 consensus activation time, by block
+  time), when the pair talked about the cited order in the chat (at least
+  one message tagged with it) but not enough for the chat rule, at least
+  50.000 BLURT sent between them in one transfer, either way, stamped at
+  or after the order was posted and no later than the review, proves the
+  trade, unless the pair is flagged for reciprocity. The same proof
+  admits the partner name on `morphit_order_complete_v1`. Such a row
+  shows `has_verified_chat: false`.
+- `reviewer_reputation` (here) and `subject_reputation` (on
+  `/feedback-given`) are the other person's reputation line, so a review
+  list can show it beside their name: `count` (reviews counted for the
+  score), `weighted_rating` (the raw time-decayed average) and, since
+  v1.24.12, `reputation_score`, `trade_count` and `is_new_trader`, the
+  same numbers that person's order cards carry (one query, the same joins
+  and score function as `/v1/orderbook`). Older indexers send only `count`
+  and `weighted_rating`.
 
 #### `GET /v1/accounts/:account/trades`
 
@@ -784,7 +802,12 @@ With `state: "refused"` only:
   has the substantiated conversation a review needs (not flagged for
   reciprocity). The value is the time from which a resend counts: the
   activation time (`"2026-11-01T00:00:00.000Z"`) for a review refused before
-  it, else the time of the answer. Absent otherwise.
+  it, else the time of the answer. Since v1.24.12 also for a review refused
+  with `no_verified_counterparty` that cites an order: once the order admits
+  a review from this pair and the pair now has the conversation a review
+  needs (or, from 2027-01-05T00:00:00Z, a BLURT transfer between them that
+  proves the trade; see below), `resend_from` is the time of the answer.
+  Absent otherwise.
 - `waiting_for_transfer` — `{ "from": <partner>, "to": <owner> }` when the
   review was refused with `order_permlink_not_found_or_unverified`, cites a
   first-buy waiver order completed naming this pair, the pair has the

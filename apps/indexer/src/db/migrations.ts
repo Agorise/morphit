@@ -1566,6 +1566,67 @@ CREATE TABLE IF NOT EXISTS price_source_state (
 COMMENT ON TABLE price_source_state IS
     'Each price source''s last reading and when it last changed (v77): the frozen-source watch. Local, never in a snapshot.';
 `
+	},
+	{
+		version: 78,
+		description:
+			'trade_transfers (v1.24.12): every BLURT transfer of at least 50.000 BLURT between two accounts, one of which holds an order posted at or before it, stamped at or after CONSENSUS_V4_ACTIVATION_TIME — proof of a trade beside the two-way conversation. indexer_state.trade_evidence_through_block (tradeEvidenceGuard.ts). Additive.',
+		sql: `
+-- ─── v78: trade_transfers — a BLURT transfer as proof of a trade (v1.24.12) ───
+-- (indexer/tradeTransfers.ts, chatGates.ts hasProvenCounterparty.) From
+-- CONSENSUS_V4_ACTIVATION_TIME a partner named on a completed order, and a
+-- review, are admitted when the two moved BLURT between them after the order
+-- was posted and talked about that order, as well as after a two-way
+-- conversation. One row per transfer of at least 50.000 BLURT between two
+-- different accounts, either of which holds an order posted at or before the
+-- transfer's block, in a block stamped at or after the activation time.
+-- Recorded live by the dispatcher, only from that time, so a node replaying
+-- the chain from genesis and one that upgraded before it hold the same rows.
+-- Chain-derived: travels in snapshots, spot-checked against the chain after a
+-- restore.
+CREATE TABLE IF NOT EXISTS trade_transfers (
+    block_num BIGINT NOT NULL,
+    trx_in_block INT NOT NULL,
+    op_in_trx INT NOT NULL,
+    block_time TIMESTAMPTZ NOT NULL,
+    trx_id TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    recipient TEXT NOT NULL,
+    amount_blurt NUMERIC(18, 3) NOT NULL CHECK (amount_blurt > 0),
+    PRIMARY KEY (block_num, trx_in_block, op_in_trx),
+    CHECK (sender <> recipient)
+);
+-- The proof asks: a transfer between this pair, either way, in a time window.
+CREATE INDEX IF NOT EXISTS trade_transfers_pair_idx
+    ON trade_transfers (sender, recipient, block_time);
+COMMENT ON TABLE trade_transfers IS
+    'BLURT transfers of at least 50.000 between two accounts, one holding an order posted at or before it, stamped at or after the v1.24.12 activation time: proof of a trade (v78).';
+-- The last block applied by a version that records trade_transfers; in step
+-- with last_applied_block while it is (tradeEvidenceGuard.ts). NULL on a node
+-- that has not started this version yet.
+ALTER TABLE indexer_state ADD COLUMN IF NOT EXISTS trade_evidence_through_block BIGINT;
+COMMENT ON COLUMN indexer_state.trade_evidence_through_block IS
+    'Last block applied by a version that records trade_transfers (v78).';
+-- Which proof admitted a review: has_verified_chat is the two-way
+-- conversation (its badge says so); proven_by_transfer is a BLURT transfer
+-- between the two about the cited order (v78). A review admitted on the
+-- transfer alone has has_verified_chat FALSE, so neither badge claims what
+-- did not happen.
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS proven_by_transfer BOOLEAN NOT NULL DEFAULT FALSE;
+COMMENT ON COLUMN feedback.proven_by_transfer IS
+    'The review was admitted on a BLURT transfer between the two about the cited order, not a two-way conversation (v78).';
+`,
+		// Not in schema.sql: it concerns rows. As v70's step: after an older
+		// snapshot (before v78) is restored over a database that already had the
+		// table, this node's own rows would outlive the restore. They are
+		// emptied; the blocks after the snapshot are applied again and record
+		// their rows again.
+		dataSteps: [
+			{
+				label: 'trade-transfer evidence left from before a restore cleared',
+				sql: `TRUNCATE trade_transfers`
+			}
+		]
 	}
 ];
 

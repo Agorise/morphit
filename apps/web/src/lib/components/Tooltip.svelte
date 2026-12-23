@@ -21,8 +21,11 @@
 		 *  wrapper still owns open/close, so the explainer surfaces on hover
 		 *  (desktop) or focus-on-tap (mobile). The caller's element keeps its
 		 *  own click handler (e.g. an asset block that selects on tap). When
-		 *  omitted, the default ⓘ icon button renders (existing behavior). */
-		trigger?: Snippet;
+		 *  omitted, the default ⓘ icon button renders (existing behavior).
+		 *  v1.24.12: the snippet receives `toggle`, so a custom trigger can pin
+		 *  the tooltip open on a tap as the default button does (a phone has
+		 *  no hover, and iOS does not focus a tapped button). */
+		trigger?: Snippet<[() => void]>;
 		/** delay, in ms, before a POINTER hover opens the tooltip.
 		 *  0 (default) = open immediately (existing behavior). When > 0, the
 		 *  tooltip only opens if the pointer stays over the trigger for this
@@ -347,7 +350,7 @@
 	onkeydown={onKeydown}
 >
 	{#if trigger}
-		{@render trigger()}
+		{@render trigger(toggle)}
 	{:else}
 		<button
 			type="button"

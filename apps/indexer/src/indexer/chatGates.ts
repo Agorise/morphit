@@ -8,6 +8,7 @@
  * both hang off these), so there is exactly ONE implementation.
  */
 import type pg from 'pg';
+import { CONSENSUS_V4_ACTIVATION_TIME, consensusV4Active } from '$indexer/consensusActivation';
 import { reciprocityEverHeld } from '$indexer/signals';
 
 /** The minimal db surface both `Database` (pool.ts) and `pg.PoolClient`
@@ -201,6 +202,88 @@ export async function hasVerifiedChat(
 	// is not ring evidence; only trades whose two reviews both come from the
 	// v1.23.5 activation time on count as proven (signalVerdicts.ts), so before
 	// that time the verdict is exactly the old one.
+	return !(await reciprocityEverHeld(db, {
+		a: args.a,
+		b: args.b,
+		asOf: args.asOf,
+		ignoreProven: true
+	}));
+}
+
+/**
+ * (v1.24.12) The trade proven by a BLURT transfer, as an SQL condition: the
+ * order `permlink` is held by one of the two accounts; a transfer between them
+ * (either way) of at least the minimum is recorded (tradeTransfers.ts) in a
+ * block no earlier than the order's and no later than `asOf`, and stamped at
+ * or after the activation time; and they exchanged at least one message
+ * tagged with that order up to `asOf`. The tag ties the transfer to this
+ * order's conversation; the transfer is what proves the trade. `a`, `b`,
+ * `permlink` and `asOf` are SQL expressions (placeholders or columns), so the
+ * gate below and the partner list (api/orderCounterparties.ts) read one
+ * condition.
+ */
+export function transferProvesTradeSql(
+	a: string,
+	b: string,
+	permlink: string,
+	asOf: string
+): string {
+	return `EXISTS (
+	  SELECT 1 FROM orders tp_o
+	   WHERE tp_o.permlink = ${permlink}
+	     AND tp_o.account IN (${a}, ${b})
+	     AND EXISTS (
+	           SELECT 1 FROM trade_transfers tp_t
+	            WHERE ((tp_t.sender = ${a} AND tp_t.recipient = ${b})
+	                OR (tp_t.sender = ${b} AND tp_t.recipient = ${a}))
+	              AND tp_t.block_time >= tp_o.created_at
+	              AND tp_t.block_time >= '${CONSENSUS_V4_ACTIVATION_TIME}'::timestamptz
+	              AND tp_t.block_time <= ${asOf})
+	     AND EXISTS (
+	           SELECT 1 FROM chat_messages tp_m
+	            WHERE tp_m.order_permlink = ${permlink}
+	              AND tp_m.created_at <= ${asOf}
+	              AND ((tp_m.sender = ${a} AND tp_m.recipient = ${b})
+	                OR (tp_m.sender = ${b} AND tp_m.recipient = ${a}))))`;
+}
+
+/**
+ * (v1.24.12) The PROVABLE-COUNTERPARTY bar with the trade's own evidence: a
+ * verified conversation (hasVerifiedChat), or — for ops in blocks stamped at
+ * or after CONSENSUS_V4_ACTIVATION_TIME, when the op names an order — a BLURT
+ * transfer between the two about that order (transferProvesTradeSql), and the
+ * pair has never shown the suspicious-reciprocity pattern up to `asOf`.
+ *
+ * It gates what hasVerifiedChat gated: the partner a completion names
+ * (handlers/orderComplete.ts), a review (handlers/feedback.ts), the fast
+ * notification of a review (headTailer.ts) and the review status
+ * (api/feedbackStatus.ts) — ONE implementation, so none can admit what
+ * another refuses. Before the activation time the verdict is exactly
+ * hasVerifiedChat's.
+ */
+export async function hasProvenCounterparty(
+	db: ChatGateDb,
+	args: { a: string; b: string; asOf: Date; orderPermlink: string | null }
+): Promise<boolean> {
+	if (args.a === args.b) return false;
+	if (await hasVerifiedChat(db, args)) return true;
+	return transferProvesCounterparty(db, args);
+}
+
+/** The transfer half of hasProvenCounterparty, on its own: for a review, which
+ *  stores whether its conversation or a transfer admitted it (the profile
+ *  shows a badge for each, and neither may claim what did not happen). */
+export async function transferProvesCounterparty(
+	db: ChatGateDb,
+	args: { a: string; b: string; asOf: Date; orderPermlink: string | null }
+): Promise<boolean> {
+	if (args.a === args.b) return false;
+	if (args.orderPermlink === null || !consensusV4Active(args.asOf)) return false;
+	const res = await db.query<{ proven: boolean }>(
+		`SELECT ${transferProvesTradeSql('$1', '$2', '$3', '$4::timestamptz')} AS proven`,
+		[args.a, args.b, args.orderPermlink, args.asOf]
+	);
+	if (res.rows[0]?.proven !== true) return false;
 	return !(await reciprocityEverHeld(db, {
 		a: args.a,
 		b: args.b,

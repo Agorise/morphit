@@ -209,6 +209,8 @@ export async function truncateAll(fx: IntegrationFixture): Promise<void> {
 		'relay_pending_transfers',
 		'releases',
 		'suspicious_reciprocity',
+		// v78: the BLURT transfers that prove a trade (v1.24.12).
+		'trade_transfers',
 		// v70: the BLURT legs that prove a first-buy waiver trade.
 		'waiver_trade_transfers',
 		'witness_fee_history'

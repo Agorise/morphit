@@ -30,6 +30,13 @@
  *     row is the pair's EARLIEST transfer is not checked (that needs the
  *     account history): a real but later transfer can only make a review
  *     refused, never admit one.
+ *   - trade_transfers (v78): the same, row by row (a transfer at its recorded
+ *     position, of its amount, at its block time — here at or after the
+ *     v1.24.12 activation time), and one of its two accounts must hold an
+ *     order posted at or before it. A row admits partner names and reviews
+ *     (chatGates.ts hasProvenCounterparty), so a planted one is what this
+ *     looks for. Whether every qualifying transfer has its row is not checked:
+ *     a missing row can only make a name or a review refused, never admit one.
  *
  * Verdict (oplogVerdict): any mismatch → 'quarantine'; fewer than
  * MIN_VERIFIED_FRACTION of the sample actually checked (chain unreachable) →
@@ -41,7 +48,7 @@ import { transactionIdOf } from '$blurt/snapshotOpTrust';
 import { blockTimeOf } from '$indexer/blockTime';
 import { parseBlurtMilli } from '$indexer/fee';
 import { WAIVER_TRADE_MIN_TRANSFER_BLURT } from '$indexer/waiverTradeTransfers';
-import { consensusV2Active } from '$indexer/consensusActivation';
+import { consensusV2Active, consensusV4Active } from '$indexer/consensusActivation';
 import {
 	newestShare,
 	oplogVerdict,
@@ -188,6 +195,22 @@ export function verifyWaiverRowAgainstBlock(
 	}
 	return { ok: true };
 }
+/** Is a trade_transfers row (v78) the transfer at its recorded position in
+ *  `block`? The waiver row's check, plus: stamped at or after the v1.24.12
+ *  activation time, the only rows ever recorded (tradeTransfers.ts). PURE;
+ *  fails closed. (Whether a party holds an order is the caller's question.) */
+export function verifyTradeRowAgainstBlock(
+	row: WaiverRow,
+	block: unknown
+): { ok: true } | { ok: false; reason: string } {
+	const m = verifyWaiverRowAgainstBlock(row, block);
+	if (!m.ok) return m;
+	if (!consensusV4Active(row.block_time)) {
+		return { ok: false, reason: 'stamped before the v1.24.12 activation time' };
+	}
+	return { ok: true };
+}
+
 const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 export async function checkSnapshotAgainstChain(
@@ -410,6 +433,75 @@ export async function checkSnapshotAgainstChain(
 		if (!m.ok) failures.push(`${where}: ${m.reason}`);
 		else if ((owner.rowCount ?? 0) === 0)
 			failures.push(`${where}: the recipient holds no waiver order posted by then`);
+		else verified++;
+	}
+
+	// ── trade_transfers (v78): each sampled row is that transfer, agreed ──
+	// Only when the RESTORED schema is at v78, for the reason given above for
+	// v70: an older snapshot over a v78 database leaves this node's own rows.
+	const hasTrade = await db.query<{ t: string | null }>(
+		`SELECT to_regclass('trade_transfers')::text AS t`
+	);
+	const restoredAtV78 =
+		hasTrade.rows[0]?.t != null &&
+		((await db.query(`SELECT 1 FROM schema_migrations WHERE version = 78`)).rowCount ?? 0) > 0;
+	if (hasTrade.rows[0]?.t != null && !restoredAtV78) {
+		say(
+			'  trade_transfers: not sampled (the snapshot predates schema v78; the table is emptied when v78 runs)'
+		);
+	}
+	const tradeCount = !restoredAtV78
+		? 0
+		: Number(
+				(await db.query<{ n: string }>(`SELECT COUNT(*)::text AS n FROM trade_transfers`)).rows[0]
+					?.n ?? '0'
+			);
+	const tradePicks = randomDistinctIndices(tradeCount, derivedSample, randomInt);
+	let nthTrade = 0;
+	for (const i of tradePicks) {
+		const w = (
+			await db.query<WaiverRow>(
+				`SELECT recipient, sender, block_num::text, trx_in_block, op_in_trx, block_time,
+				        trx_id, amount_blurt::text
+				   FROM trade_transfers
+				  ORDER BY trade_transfers.block_num, trx_in_block, op_in_trx OFFSET $1 LIMIT 1`,
+				[i]
+			)
+		).rows[0];
+		if (!w) continue;
+		sampled++;
+		progress(`trade transfer ${++nthTrade} of ${tradePicks.length}`);
+		const n = Number(w.block_num);
+		let block: unknown = null;
+		if (deps.chain.condenserAgreed && deps.chain.trustedQuorumSize) {
+			try {
+				const agreed = await deps.chain.condenserAgreed<unknown>(
+					'get_block',
+					[n],
+					(b) => waiverRowBlockKey(w, b),
+					deps.chain.trustedQuorumSize()
+				);
+				if (agreed === null) say(`  ? block ${n}: the RPC operators did not agree on it`);
+				block = agreed?.value ?? null;
+			} catch (e) {
+				say(`  ? block ${n}: could not be read: ${errMsg(e)}`);
+			}
+		} else {
+			block = await fetchBlock(n);
+		}
+		if (!block) {
+			unreachable++;
+			continue;
+		}
+		const m = verifyTradeRowAgainstBlock(w, block);
+		const party = await db.query(
+			`SELECT 1 FROM orders WHERE account IN ($1, $2) AND created_at <= $3 LIMIT 1`,
+			[w.sender, w.recipient, w.block_time]
+		);
+		const where = `trade_transfers row ${w.sender} → ${w.recipient} (block ${n})`;
+		if (!m.ok) failures.push(`${where}: ${m.reason}`);
+		else if ((party.rowCount ?? 0) === 0)
+			failures.push(`${where}: neither account holds an order posted by then`);
 		else verified++;
 	}
 

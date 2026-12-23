@@ -505,7 +505,6 @@ apps/web/src/lib/components/PaymentFilterSelect.svelte
 apps/web/src/lib/components/PowerModal.svelte
 apps/web/src/lib/components/PrioritiesSection.svelte
 apps/web/src/lib/components/QrPanel.svelte
-apps/web/src/lib/components/RatingChip.svelte
 apps/web/src/lib/components/RecipientQrScanner.svelte
 apps/web/src/lib/components/RequireLiveSession.svelte
 apps/web/src/lib/components/RssFeedPicker.svelte

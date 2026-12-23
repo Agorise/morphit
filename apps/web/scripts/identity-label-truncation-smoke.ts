@@ -97,7 +97,7 @@ check(
 );
 check(
 	'12 the stars never shrink',
-	/<span class="flex-none text-morphit-emerald" aria-hidden="true"/.test(page),
+	/<span class="flex-none text-amber-400" aria-hidden="true"/.test(page),
 	'flex-none is what hands the leftover width to the comment'
 );
 check(

@@ -15,12 +15,13 @@
 #   5. integration     — the indexer integration suite (vitest)
 #      against a REAL Postgres 16, so cross-table SQL + migration
 #      regressions surface in CI instead of only in manual runs.
-#   6. run-smokes      — the full smoke suite, triple-pulsed for flakes
-#      (one pulse per job: `smokes`, `smokes-pulse-2`, `smokes-pulse-3`,
-#      each after the one before)
+#   6. run-smokes      — one pulse of the full smoke suite, as three
+#      shards side by side (the `smokes` job's matrix), after the
+#      integration tests. The three pulses that catch flakes run in
+#      release.yml, on the tagged commit.
 #
 # If any gate fails, the run fails.  Gates 1–5 run in parallel;
-# the smokes gate is the longest-running and effectively serial.
+# the smokes gate is the longest-running and waits for integration.
 # The web-check job intentionally runs `svelte-kit sync &&
 # svelte-check` directly (not via run-smokes →
 # workspace-typecheck-smoke) so the protection is legible in
@@ -332,32 +333,46 @@ jobs:
         run: ansible-lint --offline --strict playbook.yml
 
   smokes:
-    name: Smoke suite (run-smokes.sh, pulse 1 of 3)
-    # After the integration tests, never beside them: the runner runs two jobs
-    # at a time, and a few integration tests hold a wall-clock bound (a window
-    # of chat blocks applied in under half the serial time, a reputation page
-    # under 600 ms). Beside a smoke pulse the runner ran one of them nine times
-    # slower than a quiet machine and failed it (2026-11-09). The four checks
-    # that share the runner with the integration tests take about a minute.
+    name: Smoke suite (run-smokes.sh, shard ${{ matrix.shard }} of 3)
+    # After the integration tests, never beside them: a few integration tests
+    # hold a wall-clock bound (a window of chat blocks applied in under half
+    # the serial time). Beside a smoke pulse the runner ran one of them nine
+    # times slower than a quiet machine and failed it (2026-11-09). The four
+    # checks that share the runner with the integration tests take about a
+    # minute.
     needs: integration
     runs-on: ubuntu-24.04
-    # The suite runs three times to catch flakes, one pulse per job: pulse 1
-    # here, pulse 2 in `smokes-pulse-2`, pulse 3 in `smokes-pulse-3`, each
-    # after the one before (`needs`, so no two share the runner). One pulse
-    # took about 20 minutes on this runner when the three ran in one job; by
-    # 2026-10-17 a pulse took 32 minutes and pulse 3 was stopped by the
-    # 90-minute ceiling, so pulse 3 moved to its own job. On 2026-11-30 a pulse
-    # took 44 minutes (44m21s) and pulse 2 was stopped by it, so pulse 2 moved
-    # too. One pulse a job leaves about twice its time. The per-smoke 240s
+    # v1.24.12: ONE pulse of the suite on every push, as three shards side by
+    # side (MORPHIT_SMOKE_SHARD=i/3, one job each; the runner runs three jobs
+    # at once). Until then a push ran three whole pulses one after another
+    # (`needs`), about 48 minutes each: 2 h 40 min a push, while the server
+    # sat mostly idle. The three pulses that catch flakes now run in
+    # release.yml, on the tagged commit, before anything is published.
+    # Shard 1 runs the three toolchain smokes one after another
+    # (vitest-must-pass, about 20 minutes on this runner; workspace-typecheck,
+    # about 1.6 GB; web-build, about 3.1 GB): the three jobs share about
+    # 4.8 GB, and two of those side by side would not fit. The rest, all
+    # light, is dealt between shards 2 and 3 (scripts/run-smokes.sh,
+    # smoke_shard_for). Every smoke prints one line with its seconds, so a
+    # shard that grows can be rebalanced from its log. The per-smoke 240 s
     # timeout caps any single hung smoke; this job-level ceiling caps the whole
     # job in case a non-smoke step (npm ci, build, ansible-lint install) hangs.
-    # 90 is the ceiling ci-workflow-hardening-smoke allows; if one pulse
-    # outgrows half of it, split the smoke list across jobs, never raise the cap.
+    # 90 is the ceiling ci-workflow-hardening-smoke allows; if a shard outgrows
+    # half of it, add a shard, never raise the cap.
     timeout-minutes: 90
-    # The container executor gives V8 a ~2 GB default old-space heap; the memory
-    # stress smoke (orderbook-provisional-removal-memory) allocates near that and
-    # OOM'd on the CI container (it has more headroom locally). Raise the heap for
-    # every smoke subprocess in this job so a legitimate memory test doesn't crash.
+    strategy:
+      # Every shard runs to its end when another fails: one push shows every
+      # failure, not only the first shard's.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    # The container executor gives V8 a ~2 GB default old-space heap, and a
+    # smoke OOM'd at it on the CI container. (This comment used to name
+    # orderbook-provisional-removal-memory-smoke; its "memory" is the
+    # orderbook's memory of removed orders, and it peaks at about 100 MB. The
+    # big ones are the toolchain smokes: web-build about 3.1 GB,
+    # workspace-typecheck about 1.6 GB, all three in shard 1.)
+    # Raise the heap for every smoke subprocess so a legitimate one doesn't crash.
     env:
       NODE_OPTIONS: --max-old-space-size=3072
     # A few smokes drive REAL Postgres (the relay's drainer no-double-pay and
@@ -433,204 +448,10 @@ jobs:
         # will keep this list and the smokes in sync.
         run: npm run build -w apps/mcp-server
 
-      - name: Run smokes (pulse 1 of 3)
-        # The first run of the suite (about 44 minutes on this runner); pulses
-        # 2 and 3 run in their own jobs after it.
+      - name: Run smokes (shard ${{ matrix.shard }} of 3)
+        # One shard of one pulse; the other two shards run beside it.
         env:
           # The `postgres` service sidecar (declared above), reachable by name.
           TEST_DATABASE_URL: postgres://morphit_test:test@postgres:5432/morphit_test
-        run: |
-          echo "=== Pulse 1 ==="
-          bash scripts/run-smokes.sh
-
-  smokes-pulse-2:
-    name: Smoke suite (run-smokes.sh, pulse 2 of 3)
-    # Only after pulse 1 passed, and never beside it on the runner.
-    needs: smokes
-    runs-on: ubuntu-24.04
-    # The second pulse of the suite (see the smokes job): about 46 minutes with
-    # its setup, under the same 90-minute ceiling.
-    timeout-minutes: 90
-    # The container executor gives V8 a ~2 GB default old-space heap; the memory
-    # stress smoke (orderbook-provisional-removal-memory) allocates near that and
-    # OOM'd on the CI container (it has more headroom locally). Raise the heap for
-    # every smoke subprocess in this job so a legitimate memory test doesn't crash.
-    env:
-      NODE_OPTIONS: --max-old-space-size=3072
-    # A few smokes drive REAL Postgres (the relay's drainer no-double-pay and
-    # adversarial-RPC smokes). Without a database they print a skip line and no
-    # `✓ all N` line, which run-smokes.sh counts as a failure — on purpose: a
-    # guard that silently skips in CI is a guard that never runs. Same sidecar
-    # as the integration job; each smoke works in its own schema and drops it.
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: morphit_test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: morphit_test
-        options: >-
-          --health-cmd "pg_isready -U morphit_test -d morphit_test"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 20
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Check the umask is 022, and drop group/other write from the checkout
-        # The checkout above ran under the runner's umask, which may be 000.
-        run: |
-          [ "$(umask)" = 0022 ] || { echo "::error::this step runs with umask $(umask), not 0022: defaults.run.shell did not apply" >&2; exit 1; }
-          chmod -R go-w .
-
-      - name: Install Node.js 22 LTS
-        uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4.0.3
-        with:
-          node-version: 22
-
-      - name: Install build tools
-        run: |
-          # see the ansible-lint job: plain apt-get as root in the
-          # node:20-bookworm container (no sudo, no source-list overrides).
-          for i in 1 2 3; do
-            apt-get update -qq && break
-            echo "apt-get update attempt $i failed; retrying in 5s..."
-            sleep 5
-          done
-          apt-get install -y --no-install-recommends \
-            build-essential python3
-
-      - name: Install workspace dependencies (with the Matrix bot's native add-ons)
-        # No install scripts run. The matrix-bot smokes load two native add-ons;
-        # they are put in place and checked against pinned SHA-256s
-        # (scripts/fetch-matrix-bot-natives.mjs, the pins Ansible installs use).
-        run: |
-          set -eu
-          npm ci --ignore-scripts --no-audit --no-fund
-          node scripts/fetch-matrix-bot-natives.mjs .
-
-      - name: Install ansible-lint (for ansible-lint-smoke; pinned, hash-checked)
-        run: |
-          apt-get install -y --no-install-recommends \
-            python3-pip
-          pip3 install --break-system-packages --quiet --require-hashes \
-            -r .forgejo/ansible-lint-requirements.txt
-
-      - name: Build workspaces that ship compiled artifacts
-        # `apps/mcp-server` is the only workspace whose `bin`
-        # points into `dist/` and therefore needs `tsc -p
-        # tsconfig.build.json` to run before its smoke spawns
-        # `node dist/main.js`.  The smoke is self-healing as of
-        # (will lazy-build if missing), but doing the
-        # build here makes the failure mode legible — a build
-        # break surfaces as this step failing, not as a
-        # mystery hang inside the smoke runner.
-        #
-        # If a future workspace adds a similar dist-bin, add
-        # it here and the matching `spawn-dist-prebuild-coverage-smoke`
-        # will keep this list and the smokes in sync.
-        run: npm run build -w apps/mcp-server
-
-      - name: Run smokes (pulse 2 of 3)
-        # The second run of the suite, to catch flakes.
-        env:
-          # The `postgres` service sidecar (declared above), reachable by name.
-          TEST_DATABASE_URL: postgres://morphit_test:test@postgres:5432/morphit_test
-        run: |
-          echo "=== Pulse 2 ==="
-          bash scripts/run-smokes.sh
-
-  smokes-pulse-3:
-    name: Smoke suite (run-smokes.sh, pulse 3 of 3)
-    # Only after pulse 2 passed, and never beside it on the runner.
-    needs: smokes-pulse-2
-    runs-on: ubuntu-24.04
-    # The third pulse of the suite (see the smokes job): about 46 minutes with
-    # its setup, under the same 90-minute ceiling.
-    timeout-minutes: 90
-    # The container executor gives V8 a ~2 GB default old-space heap; the memory
-    # stress smoke (orderbook-provisional-removal-memory) allocates near that and
-    # OOM'd on the CI container (it has more headroom locally). Raise the heap for
-    # every smoke subprocess in this job so a legitimate memory test doesn't crash.
-    env:
-      NODE_OPTIONS: --max-old-space-size=3072
-    # A few smokes drive REAL Postgres (the relay's drainer no-double-pay and
-    # adversarial-RPC smokes). Without a database they print a skip line and no
-    # `✓ all N` line, which run-smokes.sh counts as a failure — on purpose: a
-    # guard that silently skips in CI is a guard that never runs. Same sidecar
-    # as the integration job; each smoke works in its own schema and drops it.
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: morphit_test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: morphit_test
-        options: >-
-          --health-cmd "pg_isready -U morphit_test -d morphit_test"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 20
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Check the umask is 022, and drop group/other write from the checkout
-        # The checkout above ran under the runner's umask, which may be 000.
-        run: |
-          [ "$(umask)" = 0022 ] || { echo "::error::this step runs with umask $(umask), not 0022: defaults.run.shell did not apply" >&2; exit 1; }
-          chmod -R go-w .
-
-      - name: Install Node.js 22 LTS
-        uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4.0.3
-        with:
-          node-version: 22
-
-      - name: Install build tools
-        run: |
-          # see the ansible-lint job: plain apt-get as root in the
-          # node:20-bookworm container (no sudo, no source-list overrides).
-          for i in 1 2 3; do
-            apt-get update -qq && break
-            echo "apt-get update attempt $i failed; retrying in 5s..."
-            sleep 5
-          done
-          apt-get install -y --no-install-recommends \
-            build-essential python3
-
-      - name: Install workspace dependencies (with the Matrix bot's native add-ons)
-        # No install scripts run. The matrix-bot smokes load two native add-ons;
-        # they are put in place and checked against pinned SHA-256s
-        # (scripts/fetch-matrix-bot-natives.mjs, the pins Ansible installs use).
-        run: |
-          set -eu
-          npm ci --ignore-scripts --no-audit --no-fund
-          node scripts/fetch-matrix-bot-natives.mjs .
-
-      - name: Install ansible-lint (for ansible-lint-smoke; pinned, hash-checked)
-        run: |
-          apt-get install -y --no-install-recommends \
-            python3-pip
-          pip3 install --break-system-packages --quiet --require-hashes \
-            -r .forgejo/ansible-lint-requirements.txt
-
-      - name: Build workspaces that ship compiled artifacts
-        # `apps/mcp-server` is the only workspace whose `bin`
-        # points into `dist/` and therefore needs `tsc -p
-        # tsconfig.build.json` to run before its smoke spawns
-        # `node dist/main.js`.  The smoke is self-healing as of
-        # (will lazy-build if missing), but doing the
-        # build here makes the failure mode legible — a build
-        # break surfaces as this step failing, not as a
-        # mystery hang inside the smoke runner.
-        #
-        # If a future workspace adds a similar dist-bin, add
-        # it here and the matching `spawn-dist-prebuild-coverage-smoke`
-        # will keep this list and the smokes in sync.
-        run: npm run build -w apps/mcp-server
-
-      - name: Run smokes (pulse 3 of 3)
-        # The third run of the suite, to catch flakes.
-        env:
-          # The `postgres` service sidecar (declared above), reachable by name.
-          TEST_DATABASE_URL: postgres://morphit_test:test@postgres:5432/morphit_test
-        run: |
-          echo "=== Pulse 3 ==="
-          bash scripts/run-smokes.sh
+          MORPHIT_SMOKE_SHARD: ${{ matrix.shard }}/3
+        run: bash scripts/run-smokes.sh

@@ -377,22 +377,49 @@ export async function openNoticeLink(token: string): Promise<NoticeLinkResult> {
 }
 
 let presenceTimer: ReturnType<typeof setInterval> | null = null;
+let presenceOnVisible: (() => void) | null = null;
 
-/** While she has the site open and offline notices on: once a minute. */
+/** Whether she can see the site: the page is showing, not a tab in the
+ *  background or a minimised window. No document (a test, a worker): yes. */
+function siteShowing(): boolean {
+	const doc = (globalThis as { document?: { visibilityState?: string } }).document;
+	return doc?.visibilityState === undefined || doc.visibilityState === 'visible';
+}
+
+/** While she is LOOKING at the site with offline notices on: once a minute.
+ *
+ *  v1.24.12: only while the page is showing. Before, every open signed-in tab
+ *  beat, in the background too, so a tab left open somewhere told the relay
+ *  "she is here" all day and every notice was skipped as one she could see
+ *  arrive (the owner: "im getting the bubble over my avatar, but no offline
+ *  notifications"). Now a hidden tab stays quiet: the relay forgets her after
+ *  three minutes (PRESENCE_MS) and the notices go out; coming back to the tab
+ *  beats at once. */
 export function startOfflinePresence(): () => void {
 	if (presenceTimer !== null) return stopOfflinePresence;
 	const beat = (): void => {
+		if (!siteShowing()) return;
 		if (!get(liveIdentity)?.posting.privateKey) return;
 		void signed('here', {}).catch(() => undefined);
 	};
 	beat();
 	presenceTimer = setInterval(beat, 60_000);
+	const doc = (globalThis as { document?: Document }).document;
+	if (doc?.addEventListener) {
+		presenceOnVisible = () => {
+			if (siteShowing()) beat();
+		};
+		doc.addEventListener('visibilitychange', presenceOnVisible);
+	}
 	return stopOfflinePresence;
 }
 
 export function stopOfflinePresence(): void {
 	if (presenceTimer !== null) clearInterval(presenceTimer);
 	presenceTimer = null;
+	const doc = (globalThis as { document?: Document }).document;
+	if (presenceOnVisible !== null) doc?.removeEventListener?.('visibilitychange', presenceOnVisible);
+	presenceOnVisible = null;
 }
 
 /** On app start: begin the heartbeat only if she has a channel on — unless

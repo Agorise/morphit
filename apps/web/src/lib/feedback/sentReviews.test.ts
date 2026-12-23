@@ -18,6 +18,7 @@ import {
 	_resetSentReviewsForTests,
 	FIRST_TRADE_PROOF_FROM,
 	NEEDS_TRANSFER_RECHECK_MS,
+	refusalWhy,
 	rememberSentReview,
 	reviewRefOf,
 	SENT_REVIEW_LOST_AFTER_MS,
@@ -161,6 +162,13 @@ describe('sentReviewVerdict', () => {
 			sent: null
 		});
 	});
+	it('v1.24.12: why a refusal happened, as the reviewer is told it', () => {
+		expect(refusalWhy('no_verified_counterparty')).toBe('conversation');
+		expect(refusalWhy('order_permlink_not_found_or_unverified')).toBe('order');
+		expect(refusalWhy('duplicate_feedback')).toBe('duplicate');
+		for (const r of ['rating_out_of_range', 'comment_too_long', 'self_review', '', 'unknown'])
+			expect(refusalWhy(r)).toBe('other');
+	});
 	it('refused otherwise: refused, with its reason', () => {
 		expect(
 			sentReviewVerdict({ state: 'refused', reason: 'no_verified_counterparty' }, now)
@@ -233,6 +241,44 @@ describe('watchSentReview', () => {
 		expect(get(w)).toMatchObject({ kind: 'needs_transfer' });
 		await vi.advanceTimersByTimeAsync(NEEDS_TRANSFER_RECHECK_MS);
 		expect(get(w)).toMatchObject({ kind: 'resend' });
+		stop();
+	});
+
+	it('v1.24.12: refused for the conversation or the order, asked again now and then, and "resend" once it is cleared', async () => {
+		for (const reason of ['no_verified_counterparty', 'order_permlink_not_found_or_unverified']) {
+			vi.useFakeTimers();
+			vi.setSystemTime(new Date('2027-01-06T00:00:00Z'));
+			answers.length = 0;
+			answers.push(
+				ok({ state: 'refused', reason }),
+				ok({ state: 'refused', reason, resend_from: '2027-01-06T00:05:00Z' })
+			);
+			const w = watchSentReview({
+				reviewer: 'bob',
+				subject: 'alice',
+				order_permlink: `order-${reason.length}`
+			});
+			const stop = w.subscribe(() => {});
+			await vi.advanceTimersByTimeAsync(0);
+			expect(get(w)).toMatchObject({ kind: 'refused', reason });
+			await vi.advanceTimersByTimeAsync(NEEDS_TRANSFER_RECHECK_MS);
+			expect(get(w)).toMatchObject({ kind: 'resend' });
+			stop();
+			vi.useRealTimers();
+		}
+	});
+
+	it('v1.24.12: a duplicate or a malformed review is not asked about again', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2027-01-06T00:00:00Z'));
+		answers.push(ok({ state: 'refused', reason: 'duplicate_feedback' }));
+		const w = watchSentReview({ reviewer: 'bob', subject: 'alice', order_permlink: 'order-dup' });
+		const stop = w.subscribe(() => {});
+		await vi.advanceTimersByTimeAsync(0);
+		expect(get(w)).toMatchObject({ kind: 'refused', reason: 'duplicate_feedback' });
+		const asked = asks.length;
+		await vi.advanceTimersByTimeAsync(NEEDS_TRANSFER_RECHECK_MS * 3);
+		expect(asks.length).toBe(asked);
 		stop();
 	});
 

@@ -12,6 +12,15 @@
  * wait for it; this wait is what keeps the upgraders already installed (which
  * believe the first answer) from refusing.
  *
+ * v1.24.12: the v1.24.11 wait never said "Block 5 can start". 14 of 18 nodes
+ * listed the record, every clearnet node among them; one .b32.i2p node was at
+ * block 1 (not synced: it can never list it), and three slow or silent hidden
+ * nodes had not. Waiting for every node let one stale node hold the go-ahead
+ * for good. Now the nodes far behind the chain are left out and named
+ * (`stale`), and the go-ahead needs every clearnet node that answers and a
+ * majority of all that answer (`mustList`); the hidden ones still behind are
+ * named. Upgrades since v1.21.4 ask every node themselves and wait.
+ *
  * Every dependency is injectable (test/scripts/historyListing.test.ts).
  */
 
@@ -29,8 +38,29 @@ export interface ListingResult {
 	readonly notListed: string[];
 	/** Nodes that never answered. */
 	readonly silent: string[];
-	/** True when every node that answered lists it (and at least one answered). */
+	/** Nodes left out of the wait: far behind the chain (see `stale`). */
+	readonly stale: string[];
+	/** True when at least one node lists it, every node that must list it and
+	 *  answered does, and (with `mustList`) a majority of those that answered. */
 	readonly complete: boolean;
+}
+
+/** A node more than this many blocks behind the highest head (about five
+ *  minutes of blocks, the whole wait) cannot be expected to list the record. */
+export const STALE_BEHIND_BLOCKS = 100;
+
+/** The nodes whose head block is more than STALE_BEHIND_BLOCKS behind the
+ *  highest head; a node with no head (no answer) is not stale, just silent. */
+export function staleNodes(
+	heads: ReadonlyArray<{ readonly url: string; readonly headBlock: number | null }>
+): Set<string> {
+	const known = heads.filter((h) => typeof h.headBlock === 'number') as Array<{
+		url: string;
+		headBlock: number;
+	}>;
+	if (known.length === 0) return new Set();
+	const top = Math.max(...known.map((h) => h.headBlock));
+	return new Set(known.filter((h) => top - h.headBlock > STALE_BEHIND_BLOCKS).map((h) => h.url));
 }
 
 /** Does this history answer hold transaction `trxId`? */
@@ -77,6 +107,11 @@ export async function waitForHistoryListing(opts: {
 	readonly sleep?: (ms: number) => Promise<void>;
 	readonly now?: () => number;
 	readonly log?: (line: string) => void;
+	/** Nodes not waited for (far behind the chain); see staleNodes(). */
+	readonly stale?: ReadonlySet<string>;
+	/** The nodes that must list it when they answer; the rest need only a
+	 *  majority of all that answered with them. Unset: every node must. */
+	readonly mustList?: (url: string) => boolean;
 }): Promise<ListingResult> {
 	const call = opts.call ?? fetchNodeCall;
 	const now = opts.now ?? Date.now;
@@ -88,10 +123,19 @@ export async function waitForHistoryListing(opts: {
 	// A node's history never un-lists an op: one that listed it once has it,
 	// even if it stops answering afterwards.
 	const everListed = new Set<string>();
-	let last: ListingResult = { listed: [], notListed: [], silent: [...opts.nodes], complete: false };
+	const staleSet = opts.stale ?? new Set<string>();
+	const stale = opts.nodes.filter((u) => staleSet.has(u));
+	const waited = opts.nodes.filter((u) => !staleSet.has(u));
+	let last: ListingResult = {
+		listed: [],
+		notListed: [],
+		silent: [...waited],
+		stale,
+		complete: false
+	};
 	for (let round = 1; ; round++) {
 		const answers = await Promise.all(
-			opts.nodes.map(async (url) => {
+			waited.map(async (url) => {
 				try {
 					return {
 						url,
@@ -109,13 +153,19 @@ export async function waitForHistoryListing(opts: {
 			if (a.lists !== null) everAnswered.add(a.url);
 			if (a.lists === true) everListed.add(a.url);
 		}
-		const listed = opts.nodes.filter((u) => everListed.has(u));
+		const listed = waited.filter((u) => everListed.has(u));
 		// A node that answered without it, and has not listed it since, is still
 		// waited for even when it is quiet this round: it may be the one a
 		// server's indexer reads from.
-		const notListed = opts.nodes.filter((u) => everAnswered.has(u) && !everListed.has(u));
-		const silent = opts.nodes.filter((u) => !everAnswered.has(u));
-		last = { listed, notListed, silent, complete: listed.length > 0 && notListed.length === 0 };
+		const notListed = waited.filter((u) => everAnswered.has(u) && !everListed.has(u));
+		const silent = waited.filter((u) => !everAnswered.has(u));
+		const must = opts.mustList;
+		const complete =
+			listed.length > 0 &&
+			(must === undefined
+				? notListed.length === 0
+				: !notListed.some(must) && listed.length * 2 > listed.length + notListed.length);
+		last = { listed, notListed, silent, stale, complete };
 		if (last.complete) return last;
 		log(
 			`  round ${round}: ${listed.length} of ${listed.length + notListed.length} node(s) list it in @${opts.account}'s history …`

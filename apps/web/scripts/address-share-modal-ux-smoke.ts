@@ -135,8 +135,13 @@ if (/e\.stopPropagation\(\)/.test(flatSelect)) {
 		);
 	}
 	if (
-		/const reuseBlocked = \$derived\(\s*requireAmount &&\s*!isAccountNameCoin\(method\) &&\s*\(sharedBefore \|\| reuseCheckedFor !== /.test(modal) &&
-		/addressLooksValid &&\s*!reuseBlocked &&/.test(modal) &&
+		// v1.24.12: a reused address is SUGGESTED against, never refused (the
+		// owner's call); the share still waits for the reuse check to answer,
+		// so the suggestion is on screen before the address can go.
+		/const reuseUnchecked = \$derived\(\s*requireAmount &&\s*!isAccountNameCoin\(method\) &&\s*reuseCheckedFor !== /.test(modal) &&
+		!/sharedBefore \|\| reuseCheckedFor/.test(modal) &&
+		/addressLooksValid &&\s*!reuseUnchecked &&/.test(modal) &&
+		/requireAmount\s*\?\s*\$_\('chat\.address\.reuse_suggest_body'\)/.test(modal) &&
 		// v1.24.0: only the coins whose address IS an account are exempt.
 		(payload.match(/const ACCOUNT_NAME_COIN[^{]*\{([^}]*)\}/)?.[1] ?? '')
 			.split(',')
@@ -146,16 +151,16 @@ if (/e\.stopPropagation\(\)/.test(flatSelect)) {
 			.sort()
 			.join(',') === 'blurt,bts,hive,steem'
 	) {
-		ok('where a crypto-for-crypto seller is paid, a reused address is refused, and none is shared before the reuse check answers (accounts — BLURT, HIVE, STEEM, BTS — are exempt)');
+		ok('where a crypto-for-crypto seller is paid, a reused address gets a fresh-address suggestion but is not refused, and none is shared before the reuse check answers (accounts — BLURT, HIVE, STEEM, BTS — are exempt)');
 	} else {
 		bad(
 			'payment check',
-			'a reused address can be shared to be paid for a crypto-for-crypto trade — an earlier payment to it, or the same payment cited in two chats, would pass.'
+			'a reused payment address is either refused (the owner asked for a suggestion, not a block) or shared before the reuse check answers, so the suggestion may never show.'
 		);
 	}
 	// v1.24.0: every account-name coin's ask (BLURT, HIVE, STEEM, BTS) — the
 	// account is the same in every trade, so the memo is what ties a payment.
-	if (/const memoMissing = \$derived\(\s*requireAmount && isAccountNameCoin\(method\) && \(!useMemo \|\| memo === ''\)\s*\)/.test(modal) && /!reuseBlocked &&\s*!memoMissing &&/.test(modal)) {
+	if (/const memoMissing = \$derived\(\s*requireAmount && isAccountNameCoin\(method\) && \(!useMemo \|\| memo === ''\)\s*\)/.test(modal) && /!reuseUnchecked &&\s*!memoMissing &&/.test(modal)) {
 		ok("a crypto-for-crypto seller's ask in an account-name coin (BLURT, HIVE, STEEM, BTS) keeps its memo");
 	} else {
 		bad('payment check', "an account-name coin's ask can be shared without its memo — any earlier transfer into the account would then pass.");

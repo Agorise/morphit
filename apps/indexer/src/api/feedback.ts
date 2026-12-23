@@ -21,6 +21,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import type { Database } from '$db/pool';
+import { accountReputations, NO_REPUTATION } from '$api/accountReputation';
 import { decodeCursor, encodeCursor, errorBody, isAccountName } from '$api/shared';
 import {
 	countedFeedbackFrom,
@@ -76,6 +77,9 @@ interface FeedbackRow {
 	created_at: Date;
 	source_trx_id: string;
 	has_verified_chat: boolean;
+	/** v1.24.12: admitted on a BLURT transfer about the cited order, not a
+	 *  two-way conversation (its own badge). */
+	proven_by_transfer: boolean;
 	/** (D1/D2): the cited order's OWNER (subject or reviewer),
 	 *  so the frontend links "View the order" to the right account. */
 	order_account: string | null;
@@ -303,7 +307,7 @@ export function feedbackByAccountRoute(db: Database): Hono {
 
 		const fbSql = `SELECT id::text, reviewer, subject, rating, comment,
 			        order_permlink, created_at, source_trx_id,
-			        has_verified_chat,
+			        has_verified_chat, proven_by_transfer,
 			        -- cp471: the cited order may belong to
 			        -- the subject OR the reviewer (intake cp420). The
 			        -- "View the order" link must target the order's real
@@ -370,26 +374,9 @@ export function feedbackByAccountRoute(db: Database): Hono {
 		// page's distinct reviewers so the card costs ZERO extra round trips
 		// (a per-reviewer fetch would be up to DEFAULT_LIMIT requests from a
 		// single profile view).
-		const reviewerReputation = new Map<
-			string,
-			{ count: number; weighted_rating: number | null }
-		>();
-		if (reviewers.length > 0) {
-			const repResult = await db.query<{ subject: string; c: number; r: string | null }>(
-				`SELECT fb.subject, COUNT(*)::int AS c,
-				        ${weightedRatingSql('fb.rating', 'fb.created_at', '', 'fb.k')}::text AS r
-				   FROM ${countedFeedbackFrom('f0.subject = ANY($1::text[])')}
-${FEEDBACK_EXCLUSIONS_SQL}
-				  GROUP BY fb.subject`,
-				[reviewers]
-			);
-			for (const row of repResult.rows) {
-				reviewerReputation.set(row.subject, {
-					count: row.c,
-					weighted_rating: row.r === null ? null : parseFloat(row.r)
-				});
-			}
-		}
+		// v1.24.12: the same numbers an order card shows (composite score,
+		// reviews, completed trades) — see accountReputation.ts.
+		const reviewerReputation = await accountReputations(db, reviewers);
 
 		// ─── Responses for this page's feedback ids ───────────────
 		const ids = rows.map((r) => parseInt(r.id, 10));
@@ -456,10 +443,7 @@ ${FEEDBACK_EXCLUSIONS_SQL}
 				 *  card render "★ 4.97 (12)" next to the reviewer, mirroring
 				 *  the feedback-given card's subject_reputation. null-rating
 				 *  when count is 0. */
-				reviewer_reputation: reviewerReputation.get(r.reviewer) ?? {
-					count: 0,
-					weighted_rating: null
-				},
+				reviewer_reputation: reviewerReputation.get(r.reviewer) ?? NO_REPUTATION,
 				/** ADR-0014 verified-chat badge.  True iff the
 				 *  (reviewer, subject) pair satisfied the
 				 *  bidirectional-chat conformance at the time the
@@ -470,6 +454,7 @@ ${FEEDBACK_EXCLUSIONS_SQL}
 				 *  identity — only that a real-looking conversation
 				 *  preceded the review. */
 				has_verified_chat: r.has_verified_chat === true,
+				proven_by_transfer: r.proven_by_transfer === true,
 				responses: responses.map((x) => ({
 					responder: x.responder,
 					comment: x.comment,
@@ -526,7 +511,7 @@ ${FEEDBACK_EXCLUSIONS_SQL}
 
 		const fbSql = `SELECT id::text, reviewer, subject, rating, comment,
 			        order_permlink, created_at, source_trx_id,
-			        has_verified_chat,
+			        has_verified_chat, proven_by_transfer,
 			        -- cp471: same owner rule as the received
 			        -- list — the cited order may belong to EITHER party, so
 			        -- the "View the order" link needs the real owner.
@@ -602,23 +587,8 @@ ${FEEDBACK_EXCLUSIONS_SQL}
 		// local copy — so this number can't drift from the headline
 		// rating on the subject's own profile (the whole reason that
 		// SQL lives in reputationJoin.ts).
-		const subjectReputation = new Map<string, { count: number; weighted_rating: number | null }>();
-		if (subjects.length > 0) {
-			const repResult = await db.query<{ subject: string; c: number; r: string | null }>(
-				`SELECT fb.subject, COUNT(*)::int AS c,
-				        ${weightedRatingSql('fb.rating', 'fb.created_at', '', 'fb.k')}::text AS r
-				   FROM ${countedFeedbackFrom('f0.subject = ANY($1::text[])')}
-${FEEDBACK_EXCLUSIONS_SQL}
-				  GROUP BY fb.subject`,
-				[subjects]
-			);
-			for (const row of repResult.rows) {
-				subjectReputation.set(row.subject, {
-					count: row.c,
-					weighted_rating: row.r === null ? null : parseFloat(row.r)
-				});
-			}
-		}
+		// v1.24.12: the same numbers an order card shows — see accountReputation.ts.
+		const subjectReputation = await accountReputations(db, subjects);
 
 		const items = rows.map((r) => {
 			const fid = parseInt(r.id, 10);
@@ -644,13 +614,14 @@ ${FEEDBACK_EXCLUSIONS_SQL}
 				 *  (exclusion-filtered + decay-weighted, same as their own
 				 *  profile headline). null when they have no counting
 				 *  feedback yet. */
-				subject_reputation: subjectReputation.get(r.subject) ?? { count: 0, weighted_rating: null },
+				subject_reputation: subjectReputation.get(r.subject) ?? NO_REPUTATION,
 				/** ADR-0014 verified-chat badge — see the matching
 				 *  projection in the /feedback route above for full
 				 *  semantics.  Same column, same meaning; mirrored
 				 *  here so the feedback-given list renders the same
 				 *  badge treatment. */
 				has_verified_chat: r.has_verified_chat === true,
+				proven_by_transfer: r.proven_by_transfer === true,
 				responses: responses.map((x) => ({
 					responder: x.responder,
 					comment: x.comment,

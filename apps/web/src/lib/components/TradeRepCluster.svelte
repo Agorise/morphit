@@ -1,5 +1,11 @@
 <!--
-	TradeRepCluster — "★5.00 (34) · 1 trade" as ONE unbreakable chunk.
+	TradeRepCluster — "★★★★★ 5.00 (34) · 1 trade" as ONE unbreakable chunk.
+
+	v1.24.12: the stars are five gold stars filled to the score (RatingChip),
+	and the review count and the trade count each explain themselves in a
+	tooltip (hover on a computer, tap on a phone). This is THE reputation line:
+	order cards, the order page, the chat header, the profile and its review
+	lists all draw it through this component (reputation-line-smoke).
 
 	v1.7.5: the rating pill now comes FIRST and the trade count
 	sits to its right at text-xs, matching the pill. The count is ICU-pluralised
@@ -32,6 +38,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import RatingChip from '$components/RatingChip.svelte';
+	import Tooltip from '$components/Tooltip.svelte';
 	import { formatCountCompact } from '$lib/i18n/formatters';
 
 	interface Props {
@@ -61,11 +68,8 @@
 	 *  Polish and Russian have FOUR forms (1 / 2-4 / 5-21 / fractions), so
 	 *  "singular vs plural" isn't a distinction those languages actually make.
 	 *  The locale file states each language's own rules. */
-	const tradesText = $derived(
-		$_('orderbook.card.trades_only', {
-			values: { n: tradeCount, count: formatCountCompact(tradeCount) }
-		}) as string
-	);
+	const tradeValues = $derived({ n: tradeCount, count: formatCountCompact(tradeCount) });
+	const tradesText = $derived($_('orderbook.card.trades_only', { values: tradeValues }) as string);
 </script>
 
 {#if showTrades || showRating}
@@ -87,7 +91,21 @@
 			<!-- v1.7.5 — text-xs, matching the rating pill beside it.
 			     This span had no size of its own, so it inherited the card's larger
 			     body text and read a size bigger than the pill it sits against. -->
-			<span class="text-xs">{tradesText}</span>
+			<Tooltip textKey="reputation.trades_tip" textValues={tradeValues}>
+				{#snippet trigger(toggle)}
+					<button
+						type="button"
+						data-testid="rep-trade-count"
+						class="relative z-10 cursor-help rounded text-xs hover:text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:hover:text-ink-100"
+						aria-label={$_('reputation.trades_tip', { values: tradeValues }) as string}
+						onclick={(e) => {
+							e.preventDefault();
+							e.stopPropagation();
+							toggle();
+						}}>{tradesText}</button
+					>
+				{/snippet}
+			</Tooltip>
 		{/if}
 	</span>
 {/if}

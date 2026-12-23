@@ -126,6 +126,9 @@
 		sentReviewFor,
 		sentReviewsTick,
 		reviewRefOf,
+		refusalWhy,
+		NOT_COUNTED_TEXT,
+		TRADE_TRANSFER_PROOF_FROM,
 		watchSentReview,
 		type SentReviewVerdict
 	} from '$lib/feedback/sentReviews';
@@ -3467,7 +3470,7 @@
 					{#if tradeDone.rating !== null}
 						<span
 							role="img"
-							class="tracking-wider text-morphit-emerald"
+							class="tracking-wider text-amber-400"
 							aria-label={$_('chat.trade_done.stars_aria', {
 								values: { n: tradeDone.rating }
 							}) as string}>{starGlyphs(tradeDone.rating)}</span
@@ -3520,7 +3523,7 @@
 					{$_('chat.trade_done.owner_says_done', { values: { peer } })}
 					<span
 						role="img"
-						class="tracking-wider text-morphit-emerald"
+						class="tracking-wider text-amber-400"
 						aria-label={$_('chat.trade_done.stars_aria', {
 							values: { n: tradeDone.rating }
 						}) as string}>{starGlyphs(tradeDone.rating)}</span
@@ -3691,7 +3694,15 @@
 					     the peer's job. tester3 owned the order and reviewed
 					     from here, which is exactly why it sat "Live" forever. -->
 					{#if reviewVerdict.kind === 'resend'}
-						<p class="mb-1 text-xs text-ink-600 dark:text-ink-300" data-testid="chat-review-resend">
+						<!-- v1.24.12: a box, not a small grey line. The card comes back
+						     filled in with the stars and words already sent, and the owner,
+						     reading past the line, took it for the old card shown again by
+						     mistake ("am i just forgetting … or is this a bug"). -->
+						<p
+							class="mx-2 mb-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-sm font-semibold text-ink-800 dark:bg-amber-950/30 dark:text-ink-100"
+							role="status"
+							data-testid="chat-review-resend"
+						>
 							{$_('chat.feedback.resend_now', { values: { peer } })}
 						</p>
 					{/if}
@@ -3732,6 +3743,11 @@
 					{:else if reviewNotCounted.kind === 'later'}
 						{$_('chat.feedback.not_counted_later', {
 							values: { peer, date: formatDayMonthTime(reviewNotCounted.from) }
+						})}
+					{:else if reviewNotCounted.kind === 'refused' && refusalWhy(reviewNotCounted.reason) !== 'other'}
+						<!-- v1.24.12: say why, and what would make it count. -->
+						{$_(NOT_COUNTED_TEXT[refusalWhy(reviewNotCounted.reason) as 'conversation'].chat, {
+							values: { peer, date: formatDayMonthTime(TRADE_TRANSFER_PROOF_FROM) }
 						})}
 					{:else}
 						{$_('chat.feedback.not_counted', { values: { peer } })}

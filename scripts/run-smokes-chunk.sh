@@ -44,7 +44,7 @@ SMOKE_TIMEOUT="${MORPHIT_SMOKE_TIMEOUT:-240}"
 SLOW_SMOKE_TIMEOUT="${MORPHIT_SLOW_SMOKE_TIMEOUT:-2400}"
 smoke_timeout_for() {
 	case "$1" in
-	vitest-must-pass-smoke | workspace-typecheck-smoke | web-build-smoke | bunkerweb-no-phone-home-smoke | kubo-no-phone-home-smoke)
+	vitest-must-pass-smoke | workspace-typecheck-smoke | web-build-smoke | bunkerweb-no-phone-home-smoke | bunkerweb16-migration-smoke | kubo-no-phone-home-smoke)
 		if [ "$SLOW_SMOKE_TIMEOUT" -gt "$SMOKE_TIMEOUT" ]; then echo "$SLOW_SMOKE_TIMEOUT"; else echo "$SMOKE_TIMEOUT"; fi
 		;;
 	*) echo "$SMOKE_TIMEOUT" ;;
@@ -63,16 +63,20 @@ for entry in "${SMOKES[@]}"; do
   # own so $blurt/$indexer resolve to WEB, not the indexer. Mirror run-smokes.sh
   # exactly; hardcoding the repo-root config mis-resolves those per-app aliases.
   if [ -f "$repo/$dir/tsconfig.smoke.json" ]; then CFG="$repo/$dir/tsconfig.smoke.json"; else CFG="$repo/tsconfig.smoke.json"; fi
+  # One line per smoke with its seconds, as run-smokes.sh prints.
+  t0=$SECONDS
   if (cd "$repo/$dir" && timeout --signal=TERM --kill-after=5 "$(smoke_timeout_for "$name")" "$TSX" --tsconfig "$CFG" "scripts/$name.ts" >"$SMOKE_OUT" 2>&1); then
+    took=$((SECONDS-t0))
     # Anchor count extraction at ^✓ all N (see run-smokes.sh): a greedy
     # `.*all ` matches the "all " inside assemble-INSTALL / local-INSTALL
     # and captures empty, mis-reporting those two as "no canonical line".
     n=$(grep "^✓ all" "$SMOKE_OUT" | sed "s/^✓ all \([0-9]*\).*/\1/")
     if [ -z "$n" ] || [ "$n" -eq 0 ] 2>/dev/null; then
-      failed=$((failed+1)); echo "  ✗ [$idx] $name (no canonical line)"; tail -4 "$SMOKE_OUT" | sed 's/^/      /'
-    else total=$((total+n)); fi
+      failed=$((failed+1)); echo "  ✗ [$idx] $name (${took} s; no canonical line)"; tail -4 "$SMOKE_OUT" | sed 's/^/      /'
+    else total=$((total+n)); echo "  ✓ [$idx] $name ($n scenarios, ${took} s)"; fi
   else
-    failed=$((failed+1)); echo "  ✗ [$idx] $name"; tail -10 "$SMOKE_OUT" | sed 's/^/      /'
+    took=$((SECONDS-t0))
+    failed=$((failed+1)); echo "  ✗ [$idx] $name (${took} s)"; tail -10 "$SMOKE_OUT" | sed 's/^/      /'
     # The whole output, kept: the tail above often misses which part failed
     # (v1.21.14 review: a vitest-must-pass failure under load could not be traced).
     keep="${MORPHIT_SMOKE_FAIL_DIR:-${TMPDIR:-/tmp}}/morphit-smoke-fail-$name.log"

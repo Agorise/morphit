@@ -15,8 +15,14 @@ vi.mock(
 );
 vi.mock('svelte-i18n', async (orig) => ({
 	...((await orig()) as object),
+	// trust.you_rated is formatted as the real message is ("You rated them
+	// {stars}"), so the stars land inside the sentence (v1.24.12 colours them).
 	_: readable((k: string, o?: { values?: Record<string, unknown> }) =>
-		o?.values ? `${k}${JSON.stringify(o.values)}` : k
+		k === 'trust.you_rated'
+			? `You rated them ${String(o?.values?.stars)}!`
+			: o?.values
+				? `${k}${JSON.stringify(o.values)}`
+				: k
 	),
 	locale: readable('en')
 }));
@@ -59,7 +65,10 @@ async function render(account: string) {
 
 describe('TrustMarker', () => {
 	it('stars I gave; amber when poor; vouched by people I trust', async () => {
-		expect((await render('alice')).textContent).toContain('trust.you_rated{"stars":"★★★★★"}');
+		const alice = await render('alice');
+		expect(alice.textContent).toBe('You rated them ★★★★★!');
+		// v1.24.12: the stars are gold inside the sentence, in place.
+		expect(alice.querySelector('span.text-amber-400')?.textContent).toBe('★★★★★');
 		const carol = await render('carol');
 		expect(carol.className).toContain('amber');
 		expect((await render('frank')).textContent).toContain('trust.vouched{"n":1}');

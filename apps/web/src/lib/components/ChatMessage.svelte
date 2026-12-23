@@ -992,9 +992,6 @@
 							     from a hand-written list arrived as a "BLURT address". -->
 							{$_(`chat.address.pill_method_${p.method}`)}
 						{/if}
-						{#if p.amount}
-							<span class="font-mono">· {p.amount}</span>
-						{/if}
 						<!-- PayJoin badge.  Renders when the
 						     seller's payload carries a PayJoin (BIP-78)
 						     endpoint and the asset is BTC.  Tells the
@@ -1014,6 +1011,19 @@
 							</span>
 						{/if}
 					</div>
+					{#if p.amount}
+						<!-- v1.24.12: the amount asked, big, above the address. It was a
+						     small faded "· 0.0026…" in the header row, and a buyer paid
+						     from his own sum instead ("the thing to pay Monero in the chat
+						     did not show the amount"). -->
+						<div data-testid="address-ask-amount">
+							<div class="text-xs font-semibold opacity-80">{$_('chat.address.ask_label')}</div>
+							<div class="font-mono text-lg font-bold leading-tight">
+								{p.amount}
+								{p.method.toUpperCase()}
+							</div>
+						</div>
+					{/if}
 					<div class="flex items-start gap-2">
 						<code
 							class="flex-1 break-all rounded-md bg-black/10 px-2 py-1.5 font-mono text-xs dark:bg-black/30"

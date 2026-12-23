@@ -138,7 +138,7 @@ check(
 	);
 	// A short name followed by a year with no dash: refused on
 	// morphit.io before v1.24.9 (`sws2009` read as `sws2` + `009`).
-	for (const n of ['sws2009', 'bob1990', 'ken1975']) {
+	for (const n of ['sws2009', 'bob1990', 'ann1975']) {
 		check(
 			`legitimate: \`${n}\` passes both layers`,
 			simulate(n, '203.0.113.0/24', det) === 'passed'

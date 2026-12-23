@@ -38,6 +38,7 @@ import { Hono } from 'hono';
 
 import type { Database } from '$db/pool';
 import { errorBody, isAccountName } from '$api/shared';
+import { transferProvesTradeSql } from '$indexer/chatGates';
 
 // /my/orders wants a manageable candidate list, so it omits ?limit and gets
 // the default. The settlement auto-reply sender (settledElsewhere.ts) passes a
@@ -64,7 +65,9 @@ interface CounterpartyRow {
  * recomputes the EXACT handler gate over all messages between owner and peer:
  * ≥2 each way, ≥15-min span, and not a flagged suspicious-reciprocity pair
  * (== has_verified_chat). The LATERAL runs the same conformance the feedback
- * handler does. Self (sender = owner) is excluded defensively.
+ * handler does. (v1.24.12) Or the pair moved BLURT about this order
+ * (transferProvesTradeSql, the condition the handlers read): such a partner
+ * can be named and reviewed from the activation time on. Self (sender = owner) is excluded defensively.
  * `permlinkPredicate` selects the order(s) on chat_messages.order_permlink.
  */
 function counterpartiesSql(permlinkPredicate: string): string {
@@ -73,9 +76,14 @@ function counterpartiesSql(permlinkPredicate: string): string {
 				cp.permlink,
 				cp.peer,
 				(
-					conf.from_owner >= 2
-					AND conf.from_peer >= 2
-					AND conf.span_seconds >= 900
+					(
+						(conf.from_owner >= 2 AND conf.from_peer >= 2 AND conf.span_seconds >= 900)
+						-- v1.24.12: or a BLURT transfer between them about this
+						-- order (the handlers' own condition, chatGates.ts), over
+						-- everything recorded so far (no clock read: every row
+						-- is a block already applied).
+						OR ${transferProvesTradeSql('$1::text', 'cp.peer', 'cp.permlink', "'infinity'::timestamptz")}
+					)
 					AND NOT EXISTS (
 						SELECT 1 FROM suspicious_reciprocity sr
 						 WHERE sr.account_a = LEAST($1::text, cp.peer)

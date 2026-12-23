@@ -56,8 +56,9 @@ check(
 	)
 );
 check(
-	'a fresh node starts in step (both markers)',
-	/INSERT INTO indexer_state \(id, last_applied_block, chain_id, waiver_evidence_through_block,\s*repeat_trades_through_block\)\s*VALUES \(\$1, \$2, \$3, \$2, \$2\)/.test(
+	// v1.24.12: and the trade-evidence marker (BLURT transfers as trade proof).
+	'a fresh node starts in step (all three markers)',
+	/INSERT INTO indexer_state \(id, last_applied_block, chain_id, waiver_evidence_through_block,\s*repeat_trades_through_block, trade_evidence_through_block\)\s*VALUES \(\$1, \$2, \$3, \$2, \$2, \$2\)/.test(
 		poller
 	)
 );

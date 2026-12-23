@@ -81,7 +81,7 @@ export function candidateNodes(opts: {
 	];
 }
 
-const isHidden = (url: string): boolean => /\.(onion|i2p)(:\d+)?(\/|$)/i.test(url);
+export const isHidden = (url: string): boolean => /\.(onion|i2p)(:\d+)?(\/|$)/i.test(url);
 const isOnion = (url: string): boolean => /\.onion(:\d+)?(\/|$)/i.test(url);
 const isI2p = (url: string): boolean => /\.i2p(:\d+)?(\/|$)/i.test(url);
 
@@ -568,6 +568,10 @@ export interface BroadcastResult {
 	/** Another node that has the transaction in block `blockNum`; null when no
 	 *  second node could confirm it (check a block explorer before announcing). */
 	readonly confirmedBy: string | null;
+	/** (v1.24.12) Each node's head block from the check before signing (null:
+	 *  no answer). The wait for the history listing leaves out the nodes far
+	 *  behind the chain: one at block 1 can never list the record. */
+	readonly heads?: ReadonlyArray<{ readonly url: string; readonly headBlock: number | null }>;
 }
 
 /** What `condenser_api.get_block` says about one block (null: no such block yet). */
@@ -1043,7 +1047,11 @@ export async function broadcastCustomJsonOnce(
 			`  ${h.ok ? '✓' : '✗'} ${h.url}  ${h.ok ? `block ${h.headBlock}, ${h.ms} ms` : (h.reason ?? 'no answer')}\n`
 		);
 	}
-	return signOnceAndBroadcast([['custom_json', opData]] as never, key, ranked);
+	const res = await signOnceAndBroadcast([['custom_json', opData]] as never, key, ranked);
+	return {
+		...res,
+		heads: ranked.map((h) => ({ url: h.url, headBlock: h.ok ? h.headBlock : null }))
+	};
 }
 
 /**

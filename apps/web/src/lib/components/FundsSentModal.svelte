@@ -590,6 +590,18 @@
 			{#if payHint}
 				<p class="mt-1 text-xs text-morphit-teal dark:text-morphit-emerald">{payHint}</p>
 			{/if}
+			{#if initialAmount !== '' && trimmedAmount === initialAmount}
+				<!-- v1.24.12: the field starts with what @peer ASKED. A buyer who
+				     sent another amount posted the asked one as what he sent,
+				     without noticing ("I did not notice it until I had done the
+				     transaction and posted the TXID and key"). -->
+				<p
+					class="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300"
+					data-testid="funds-sent-amount-is-ask"
+				>
+					{$_('chat.funds_sent.amount_is_ask', { values: { peer } })}
+				</p>
+			{/if}
 			{#if !amountParse.ok && amountParse.reason === 'ambiguous' && amountParse.readings}
 				<p class="mt-1 text-xs text-red-600 dark:text-red-400">
 					{$_('common.amount_input.ambiguous', {

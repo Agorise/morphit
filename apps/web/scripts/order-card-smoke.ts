@@ -230,15 +230,15 @@ for (const lf of localeFiles) {
 		only.includes('{count}'),
 		only
 	);
-	// v1.7.5 — the score's accessible name moved to the SHARED RatingChip, which
-	// announces via `orderbook.order.rating_aria`. Assert it where it now lives, so
-	// screen-reader coverage stays pinned rather than silently dropped along with
-	// the key it used to use.
+	// v1.7.5 — the score's accessible name moved to the SHARED RatingChip.
+	// v1.24.12 — it announces via `reputation.stars_aria` (the pill's
+	// `orderbook.order.rating_aria` said "from N completed trades" about a
+	// count of REVIEWS, and went with the pill). Pinned where it now lives.
 	const ratingAria = (
 		JSON.parse(readFileSync(join(LOCALES_DIR, lf), 'utf8')) as {
-			orderbook?: { order?: Record<string, string> };
+			reputation?: Record<string, string>;
 		}
-	).orderbook?.order?.['rating_aria'] ?? '';
+	).reputation?.['stars_aria'] ?? '';
 	check(`20.${loc} the shared rating aria keeps {rating}`, ratingAria.includes('{rating}'), ratingAria);
 }
 
@@ -273,15 +273,19 @@ check('23 the tooltip says posted, not updated', /orderbook\.order\.posted_ago/.
 check('24 zero trades renders nothing at all', /const showTrades = \$derived\(tradeCount > 0\);/.test(cluster));
 check(
 	'25 the plural selector gets the RAW count, not the compacted string',
-	/values: \{ n: tradeCount, count: formatCountCompact\(tradeCount\) \}/.test(cluster),
+	/\{ n: tradeCount, count: formatCountCompact\(tradeCount\) \}/.test(cluster),
 	'formatCountCompact yields "1.2K"; a string never matches an ICU plural rule'
 );
 
 // rating pill FIRST, trade count to its right at the pill's size.
 const ratingIdx = cluster.indexOf('<RatingChip count={ratingCount} {rating} />');
-const tradesIdx = cluster.indexOf('<span class="text-xs">{tradesText}</span>');
-check('26 the rating pill renders before the trade count', ratingIdx > 0 && tradesIdx > ratingIdx);
-check('27 the trade count matches the pill\'s text-xs', tradesIdx > 0);
+// v1.24.12: the trade count is a tooltip trigger now ("41 trades" explains itself).
+const tradesIdx = cluster.indexOf('}}>{tradesText}</button');
+check('26 the stars render before the trade count', ratingIdx > 0 && tradesIdx > ratingIdx);
+check(
+	'27 the trade count matches the stars\' text-xs',
+	/class="relative z-10 cursor-help rounded text-xs/.test(cluster) && tradesIdx > 0
+);
 check(
 	'28 the cluster is still ONE unbreakable chunk',
 	/inline-flex flex-none items-center gap-1\.5 whitespace-nowrap/.test(cluster),
@@ -292,9 +296,12 @@ check(
 	!/class="opacity-70">\(\{count\}\)/.test(ratingChip),
 	'measured: the pill already matches the Expires pill; this was the one real dimming'
 );
+// v1.24.12: the owner picked five gold stars with no pill ("option A"), so
+// the v1.7.5 emerald pill is gone on purpose (reputation-line-smoke pins the
+// new look: PartialStars, the tooltips, no green star anywhere).
 check(
-	'30 the rating pill keeps the Expires pill\'s emerald + ring',
-	/bg-morphit-emerald\/10/.test(ratingChip) && /ring-1 ring-morphit-emerald\/30/.test(ratingChip)
+	'30 the rating is five gold stars, not the old emerald pill',
+	/<PartialStars\b/.test(ratingChip) && !/bg-morphit-emerald\/10/.test(ratingChip)
 );
 
 // Every locale must pluralise — not just English.
@@ -308,4 +315,10 @@ for (const lf of localeFiles) {
 	check(`32.${loc} trades_only still shows the count`, only.includes('{count}'), only);
 }
 
+// v1.24.12: this second section's failures used to print ✗ and still end in
+// "all passed" (only the first section's count could fail the run).
+if (failed > 0) {
+	console.log(`\u2717 ${failed}/${total} order-card scenarios failed`);
+	process.exit(1);
+}
 console.log(`\u2713 all ${total} order-card scenarios passed`);

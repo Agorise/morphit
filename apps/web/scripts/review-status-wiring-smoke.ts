@@ -65,7 +65,16 @@ check(
 );
 check(
 	'the chat says when a review did not count',
-	/\{:else if reviewNotCounted\}[\s\S]{0,600}chat\.feedback\.not_counted_later[\s\S]{0,300}chat\.feedback\.not_counted'/.test(
+	/\{:else if reviewNotCounted\}[\s\S]{0,600}chat\.feedback\.not_counted_later[\s\S]{0,700}chat\.feedback\.not_counted'/.test(
+		chat
+	)
+);
+// v1.24.12: and why — the conversation, the order, or a second review of the
+// same trade — each in its own words, named in full (NOT_COUNTED_TEXT) so the
+// dead-key gate sees them.
+check(
+	'the chat says why a review did not count',
+	/\{:else if reviewNotCounted\.kind === 'refused' && refusalWhy\(reviewNotCounted\.reason\) !== 'other'\}[\s\S]{0,200}NOT_COUNTED_TEXT\[refusalWhy\(reviewNotCounted\.reason\)[^\]]*\]\.chat/.test(
 		chat
 	)
 );

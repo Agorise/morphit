@@ -167,7 +167,7 @@ describe('classifyHighValueName', () => {
 			// The run of trailing digits is what counts: `sws2009` ends in
 			// FOUR digits, so it is a name plus a year, not `sws2` + `009`.
 			// Refused on morphit.io (2026-12-19) before this was fixed.
-			for (const n of ['sws2009', 'bob1990', 'ken1975', 'max2024', 'jo2000', 'abc12345']) {
+			for (const n of ['sws2009', 'bob1990', 'ann1975', 'max2024', 'jo2000', 'abc12345']) {
 				expect(classifyHighValueName(n), n).toBe(null);
 			}
 		});

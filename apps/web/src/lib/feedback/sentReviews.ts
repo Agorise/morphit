@@ -20,7 +20,10 @@
  *   - refused, and the instance says the same review would now be accepted
  *     (`resend_from`): from that time the review form again, with what was
  *     written (before it, "not counted yet — from <day>");
- *   - refused otherwise → "not counted", no prompt (sending it again would be
+ *   - refused otherwise → "not counted", saying why (v1.24.12, refusalWhy);
+ *     a refusal for the conversation or the order is asked about again now
+ *     and then, since BLURT sent about the order or the order completed can
+ *     clear it; anything else gets no prompt (sending it again would be
  *     refused the same way).
  */
 import { readable, writable, type Readable } from 'svelte/store';
@@ -228,6 +231,57 @@ export interface ReviewStatusAnswer {
  *  (the indexer's CONSENSUS_V2_ACTIVATION_TIME): the BLURT transfer that
  *  proves the trade must be on or after it. */
 export const FIRST_TRADE_PROOF_FROM = '2026-11-01T00:00:00Z';
+/** (v1.24.12) The consensus activation time from which a BLURT transfer
+ *  between the two, after the order was posted, proves their trade when their
+ *  chat is too short (the indexer's CONSENSUS_V4_ACTIVATION_TIME;
+ *  consensus-activation-web-parity-smoke keeps the two equal). */
+export const TRADE_TRANSFER_PROOF_FROM = '2027-01-05T00:00:00Z';
+
+/**
+ * (v1.24.12) Why a refused review did not count, as the reviewer is told it:
+ *   - 'conversation': the chain does not show the two traded
+ *     (no_verified_counterparty) — a conversation of 2 messages each way over
+ *     15 minutes, or (from TRADE_TRANSFER_PROOF_FROM) BLURT sent between them
+ *     about the order, would;
+ *   - 'order': the order it names is not a trade between the two yet
+ *     (order_permlink_not_found_or_unverified);
+ *   - 'duplicate': this trade was reviewed already; the first review counts;
+ *   - 'other': anything else (a malformed review: sending it again from the
+ *     form fixes it).
+ * The indexer's reason is the part before any ':' (api/feedbackStatus.ts
+ * publicReason).
+ */
+export type RefusalWhy = 'conversation' | 'order' | 'duplicate' | 'other';
+/** The texts for each reason a review did not count, named in full so the
+ *  i18n dead-key gate sees them used (a name built at run time is invisible
+ *  to it). Chat (under the review) and profile (the "given" list). */
+export const NOT_COUNTED_TEXT: Record<
+	Exclude<RefusalWhy, 'other'>,
+	{ chat: string; profile: string }
+> = {
+	conversation: {
+		chat: 'chat.feedback.not_counted_conversation',
+		profile: 'profile.given_not_counted_conversation'
+	},
+	order: { chat: 'chat.feedback.not_counted_order', profile: 'profile.given_not_counted_order' },
+	duplicate: {
+		chat: 'chat.feedback.not_counted_duplicate',
+		profile: 'profile.given_not_counted_duplicate'
+	}
+};
+export function refusalWhy(reason: string): RefusalWhy {
+	switch (reason) {
+		case 'no_verified_counterparty':
+			return 'conversation';
+		case 'order_permlink_not_found_or_unverified':
+			return 'order';
+		case 'duplicate_feedback':
+			return 'duplicate';
+		default:
+			return 'other';
+	}
+}
+
 /** How often a review waiting for that transfer is asked about again. */
 export const NEEDS_TRANSFER_RECHECK_MS = 10 * 60_000;
 
@@ -363,8 +417,16 @@ export function watchSentReview(r: ReviewRef): Readable<SentReviewVerdict> {
 					wait > MAX_TIMER_MS
 						? setTimeout(() => void tick(), MAX_TIMER_MS)
 						: setTimeout(() => set({ kind: 'resend', sent: v.sent }), wait);
-			} else if (v.kind === 'needs_transfer') {
+			} else if (
+				v.kind === 'needs_transfer' ||
+				(v.kind === 'refused' &&
+					(refusalWhy(v.reason) === 'conversation' || refusalWhy(v.reason) === 'order'))
+			) {
 				// The transfer may come at any time: look again now and then.
+				// (v1.24.12) So may what clears a review refused for the pair's
+				// conversation (a longer chat, BLURT sent about the order) or for
+				// its order (completed naming the reviewer): the instance then
+				// answers resend_from, and the form comes back.
 				timer = setTimeout(() => void tick(), NEEDS_TRANSFER_RECHECK_MS);
 			} else if (v.kind === 'pending' && r.trx_id !== undefined) {
 				if (Date.now() - started < SENT_REVIEW_RECHECK_FOR_MS) {

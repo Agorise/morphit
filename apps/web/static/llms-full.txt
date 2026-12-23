@@ -409,6 +409,8 @@ In three ways:
 • **Orders cost money.** Each order has a small listing fee. Paid in BLURT, the fee climbs fast from your 4th order that is open or posted in the last 24 hours. Fake orders get expensive.
 • **Suspicious patterns don't count.** The indexer looks for accounts that seem to be the same person, such as two accounts swapping 5-star reviews or a group of new accounts ganging up on someone. Their reviews are marked 'Not counted toward the rating', and a pair already caught swapping reviews can't post new ones.
 
+**From 5 January 2027, a BLURT transfer is proof too.** When the chat about an order is shorter than that, BLURT sent between the two after the order was posted (at least 50 BLURT in one transfer) proves the trade, as long as they talked about that order in the chat. A quick trade can then be reviewed, and its partner named.
+
 ---
 
 ## Can someone use fake accounts to give themselves a good reputation?
@@ -440,6 +442,8 @@ They can try, but it's slow, it costs money, and it tends to show. Here's what s
 **The honest part.** No open system can make faking impossible without asking for ID, and Morphit never will. What it can do is make faking slow, costly and easy to spot, so being a real, honest trader is always the easier path. With someone new: check for the 🌱, read their reviews, and start small.
 
 For the details, see 'How does Morphit stop fake reviews?'.
+
+**From 5 January 2027, a BLURT transfer is proof too.** When the chat about an order is shorter than that, BLURT sent between the two after the order was posted (at least 50 BLURT in one transfer) proves the trade, as long as they talked about that order in the chat. A quick trade can then be reviewed, and its partner named.
 
 ---
 
@@ -1387,6 +1391,8 @@ New accounts carry a 🌱 badge until they have 4 completed trades. That's norma
 
 Anyone can check your score: each site publishes a public reputation receipt (for the technically curious: `/v1/accounts/<name>/reputation-receipt`) that lists every review about you, whether it counted, and why not if it didn't.
 
+**From 5 January 2027, a BLURT transfer is proof too.** When the chat about an order is shorter than that, BLURT sent between the two after the order was posted (at least 50 BLURT in one transfer) proves the trade, as long as they talked about that order in the chat. A quick trade can then be reviewed, and its partner named.
+
 ---
 
 ## How do I leave feedback after a trade?
@@ -1402,6 +1408,8 @@ When the trade is done, you can review the other person from two places:
 Choose 1 to 5 stars, add a comment if you like (up to 256 characters), and submit. If it's your own order, this also marks it complete and takes it off the orderbook.
 
 You can only review someone you really talked with: at least 2 messages each way, spread over at least 15 minutes. The review is signed with your posting key, so there's no password prompt. Morphit charges nothing for it; Blurt takes its usual tiny network fee from your liquid BLURT. It shows on their profile in about a minute.
+
+**From 5 January 2027, a BLURT transfer is proof too.** When the chat about an order is shorter than that, BLURT sent between the two after the order was posted (at least 50 BLURT in one transfer) proves the trade, as long as they talked about that order in the chat. A quick trade can then be reviewed, and its partner named.
 
 ---
 
@@ -1738,7 +1746,7 @@ A small green check on a review. It means the reviewer and the trader really tal
 • spread over at least 15 minutes,
 • and the two haven't been caught swapping top reviews with each other.
 
-Today every new review needs this — a review without such a chat is refused — so all new reviews carry the badge. Some older reviews don't.
+Most reviews need this chat, so most carry the badge. From 5 January 2027 a review can rest on a BLURT transfer between the two about the order instead (at least 50 BLURT, after the order was posted); it then carries a **BLURT transfer** badge instead. Some older reviews carry neither.
 
 **What it doesn't prove:** that the two accounts are different people. One patient person with two accounts can chat with themselves.
 

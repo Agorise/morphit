@@ -1198,11 +1198,9 @@
 									     pixel; `items-center` (not baseline) so the stars sit level
 									     with the "37m ago" text to their right, as the maintainer asked. -->
 									<div class="flex items-center gap-2 text-xs text-ink-500 dark:text-ink-400">
-											<!-- t155: stars are EMERALD, not amber. Requirement:
-											     standardise on the green stars used for
-											     reviews. This row was the last
-											     amber ★★★★★ outside the emerald convention. -->
-											<span class="flex-none text-morphit-emerald" aria-hidden="true"
+											<!-- v1.24.12: every star on the site is gold (the owner
+											     asked for no green stars; t155 had made them all green). -->
+											<span class="flex-none text-amber-400" aria-hidden="true"
 												>{'★'.repeat(fb.record.rating)}{'☆'.repeat(5 - fb.record.rating)}</span
 											>
 											<!-- The stars are decorative above; this carries the meaning

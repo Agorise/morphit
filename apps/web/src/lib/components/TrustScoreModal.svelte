@@ -19,6 +19,9 @@
 	import { t } from '$lib/i18n';
 	import { formatRating } from '$lib/i18n/formatters';
 	import { portal } from '$lib/ui/portal';
+	import { locale } from 'svelte-i18n';
+	import { isRtlLocale } from '$i18n/locales';
+	import PartialStars from '$components/PartialStars.svelte';
 
 	interface Props {
 		/** The trust score shown in the pill that was clicked. */
@@ -105,6 +108,15 @@
 			<h2 id="trust-score-heading" class="whitespace-normal font-display text-lg font-bold">
 				{$t('trust_score.heading', { values: { score: shown } })}
 			</h2>
+			<!-- v1.24.12: the same five gold stars as the line that was tapped. -->
+			<div class="mt-2">
+				<PartialStars
+					value={score}
+					size={20}
+					rtl={isRtlLocale($locale)}
+					label={$t('reputation.stars_aria', { values: { rating: shown } }) as string}
+				/>
+			</div>
 
 			<!-- `whitespace-normal` is belt-and-suspenders: the
 			     portal already re-parents this to <body> so nowrap is no longer

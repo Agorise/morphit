@@ -1,6 +1,6 @@
 /**
  * v1.24.11 — "My orders" also lists trades made on other people's orders
- * (2026-12-21: a BLURT-for-XMR trade on @hafiz-relay's order showed nowhere).
+ * (2026-12-21: a BLURT-for-XMR trade on another trader's order showed nowhere).
  */
 import { describe, expect, it } from 'vitest';
 import type { OrderRecord } from '@morphit/indexer-client';
@@ -8,7 +8,7 @@ import type { TradeState } from '$lib/trades/tradeStatusPure';
 
 import { takenTradeHref, takenTradesOf } from './takenTrades';
 
-const ME = 'kencode';
+const ME = 'alice';
 const order = (account: string, permlink: string, status: string, counterparty: string | null) =>
 	({ account, permlink, status, completed_counterparty: counterparty }) as unknown as OrderRecord;
 const state = (owner: string, permlink: string, extra: Partial<TradeState>) =>
@@ -28,17 +28,17 @@ describe('takenTradesOf', () => {
 	it('a trade on someone else’s order with receipts, not marked complete yet: in progress', () => {
 		const t = takenTradesOf(
 			[],
-			map(state('hafiz-relay', 'order-npz', { receiptFromMe: true, receiptFromPeer: true })),
+			map(state('frank-relay', 'order-q1w', { receiptFromMe: true, receiptFromPeer: true })),
 			ME
 		);
 		expect(t).toEqual([
-			{ owner: 'hafiz-relay', permlink: 'order-npz', order: null, state: 'paid' }
+			{ owner: 'frank-relay', permlink: 'order-q1w', order: null, state: 'paid' }
 		]);
 	});
 	it('completed naming me: completed; my own orders and others’ trades are not listed', () => {
 		const t = takenTradesOf(
 			[
-				order('hafiz-relay', 'a', 'completed', ME),
+				order('frank-relay', 'a', 'completed', ME),
 				order(ME, 'mine', 'completed', 'bob'),
 				order('carol', 'b', 'completed', 'dave')
 			],
@@ -46,21 +46,21 @@ describe('takenTradesOf', () => {
 			ME
 		);
 		expect(t.map((x) => [x.owner, x.permlink, x.state])).toEqual([
-			['hafiz-relay', 'a', 'completed']
+			['frank-relay', 'a', 'completed']
 		]);
 	});
 	it('once completed, the in-progress entry is not listed twice; in-progress ones come first', () => {
 		const t = takenTradesOf(
-			[order('hafiz-relay', 'a', 'completed', ME)],
+			[order('frank-relay', 'a', 'completed', ME)],
 			map(
-				state('hafiz-relay', 'a', { receiptFromMe: true }),
+				state('frank-relay', 'a', { receiptFromMe: true }),
 				state('erin', 'c', { receiptFromPeer: true })
 			),
 			ME
 		);
 		expect(t.map((x) => [x.owner, x.state])).toEqual([
 			['erin', 'paid'],
-			['hafiz-relay', 'completed']
+			['frank-relay', 'completed']
 		]);
 	});
 	it('no receipt yet (only an address shared), or my own order: not listed', () => {
@@ -80,8 +80,8 @@ describe('takenTradesOf', () => {
 describe('takenTradeHref', () => {
 	const lp = (p: string) => `/en${p}`;
 	it('the chat about the order, the permlink encoded', () => {
-		expect(takenTradeHref({ owner: 'hafiz-relay', permlink: 'order-npz246jx2v3u' }, lp)).toBe(
-			'/en/chat/hafiz-relay?order=order-npz246jx2v3u'
+		expect(takenTradeHref({ owner: 'frank-relay', permlink: 'order-q1w2e3r4t5y6' }, lp)).toBe(
+			'/en/chat/frank-relay?order=order-q1w2e3r4t5y6'
 		);
 		expect(takenTradeHref({ owner: 'carol', permlink: 'a&b=c' }, lp)).toBe(
 			'/en/chat/carol?order=a%26b%3Dc'

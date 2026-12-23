@@ -124,7 +124,10 @@ const MIGRATIONS_TS = join(REPO_ROOT, 'apps', 'indexer', 'src', 'db', 'migration
 // v1.24.11: 76 → 77. v77 = price_source_state (the frozen-source watch's
 // memory, local), in BOTH schema.sql (banner at the end) and MIGRATIONS[] —
 // checked.
-const SCHEMA_HEAD_VERSION = 77;
+// v1.24.12: 77 → 78. v78 = trade_transfers (a BLURT transfer between the
+// parties of an order proves their trade, from CONSENSUS_V4_ACTIVATION_TIME),
+// indexer_state.trade_evidence_through_block, feedback.proven_by_transfer.
+const SCHEMA_HEAD_VERSION = 78;
 /** Highest version covered by MIGRATIONS[] (max of `version` or any
  *  `subsumesVersions[]` entry).  Bump only when a new MIGRATIONS
  *  entry lands.  bumped 27 → 35 when
@@ -150,7 +153,8 @@ const SCHEMA_HEAD_VERSION = 77;
 // v1.24.6: 74 → 75, in lockstep with SCHEMA_HEAD_VERSION above.
 // v1.24.10: 75 → 76, in lockstep with SCHEMA_HEAD_VERSION above.
 // v1.24.11: 76 → 77, in lockstep with SCHEMA_HEAD_VERSION above.
-const MIGRATIONS_COVERAGE_HIGH = 77;
+// v1.24.12: 77 → 78, in lockstep with SCHEMA_HEAD_VERSION above.
+const MIGRATIONS_COVERAGE_HIGH = 78;
 
 interface ScenarioResult {
 	readonly name: string;

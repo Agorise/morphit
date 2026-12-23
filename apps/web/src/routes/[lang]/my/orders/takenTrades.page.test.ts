@@ -33,20 +33,20 @@ vi.mock('svelte-i18n', async (orig) => ({
 }));
 vi.mock('$stores/identity', async (orig) => ({
 	...((await orig()) as object),
-	identity: readable({ account: 'kencode' }),
+	identity: readable({ account: 'alice' }),
 	isUnlocked: readable(true),
 	isPairedReadOnly: readable(false),
 	hasAnySession: readable(true)
 }));
 vi.mock('$blurt/ops/profile', async (orig) => ({
 	...((await orig()) as object),
-	getUserBlurtAccount: () => 'kencode'
+	getUserBlurtAccount: () => 'alice'
 }));
 
 const calls: Record<string, number> = {};
 const called = (n: string) => (calls[n] = (calls[n] ?? 0) + 1);
 const mine = {
-	account: 'kencode',
+	account: 'alice',
 	permlink: 'order-mine',
 	side: 'sell',
 	asset: 'BTC',
@@ -70,7 +70,7 @@ vi.mock('$lib/indexer/client', async (orig) => ({
 	...((await orig()) as object),
 	getAccountOrderPages: async () => ({ items: [mine], complete: true }),
 	getOrdersByAccount: async () => ({ ok: true, data: { items: [mine] } }),
-	getOrderCounterpartyLists: async () => ({ ok: true, data: { owner: 'kencode', lists: {} } }),
+	getOrderCounterpartyLists: async () => ({ ok: true, data: { owner: 'alice', lists: {} } }),
 	getAccountTrades: async () => {
 		called('getAccountTrades');
 		return {
@@ -82,7 +82,7 @@ vi.mock('$lib/indexer/client', async (orig) => ({
 						account: 'carol',
 						permlink: 'order-done',
 						status: 'completed',
-						completed_counterparty: 'kencode'
+						completed_counterparty: 'alice'
 					},
 					{ ...mine, status: 'completed', completed_counterparty: 'bob' }
 				]
@@ -111,9 +111,9 @@ describe('My orders: trades on other people’s orders (v1.24.11)', () => {
 		const { recordFundsSent, clearAllTradeStates } = await import('$lib/trades/tradeStatus');
 		clearAllTradeStates();
 		recordFundsSent({
-			orderOwner: 'hafiz-relay',
-			orderPermlink: 'order-npz246jx2v3u',
-			peer: 'hafiz-relay',
+			orderOwner: 'frank-relay',
+			orderPermlink: 'order-q1w2e3r4t5y6',
+			peer: 'frank-relay',
 			method: 'blurt',
 			txid: 'a'.repeat(40),
 			direction: 'outgoing'
@@ -132,9 +132,9 @@ describe('My orders: trades on other people’s orders (v1.24.11)', () => {
 		);
 		const rows = [...target.querySelectorAll('[data-testid="my-orders-taken-row"]')];
 		expect(rows[0]!.textContent).toContain('my_orders.taken.waiting');
-		expect(rows[0]!.textContent).toContain('hafiz-relay');
+		expect(rows[0]!.textContent).toContain('frank-relay');
 		expect(rows[0]!.querySelector('a')!.getAttribute('href')).toBe(
-			'/en/chat/hafiz-relay?order=order-npz246jx2v3u'
+			'/en/chat/frank-relay?order=order-q1w2e3r4t5y6'
 		);
 		expect(rows[1]!.textContent).toContain('my_orders.taken.completed');
 		expect(rows[1]!.textContent).toContain('carol');

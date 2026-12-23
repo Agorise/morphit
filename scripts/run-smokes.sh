@@ -8,8 +8,9 @@ umask 022
 # ─── Alert repeat-suppression OFF for the whole suite ────────────────
 # emit() suppresses an identical (module, event, payload) for 6h, which is right
 # for a sidecar on a timer and WRONG for a test suite: smokes drive monitors and
-# assert on the events they emit, and CI runs the suite three times in a row
-# ("triple-pulse") specifically to catch state leaking between runs. With dedup
+# assert on the events they emit, and the suite is run three times in a row
+# ("triple-pulse", in release.yml since v1.24.12) specifically to catch state
+# leaking between runs. With dedup
 # on, pulse 1 emitted and wrote state, then pulse 2 emitted nothing and the
 # assertion read that as "the error branch never fired" — a false failure about
 # monitor logic, caused entirely by alert cadence.
@@ -769,6 +770,9 @@ SMOKES=(
 	".:smoke-runner-count-extraction-smoke"
 	".:audit-allowlist-smoke"
 	".:smoke-runner-env-parity-smoke"
+	".:smoke-runner-shards-smoke"
+	".:consensus-activation-web-parity-smoke"
+	".:reputation-line-smoke"
 	"apps/web:profile-persistent-cache-smoke"
 	"apps/ops-cli:install-operator-tag-smoke"
 	"apps/ops-cli:waf-broadcast-probe-smoke"
@@ -873,15 +877,64 @@ smoke_timeout_for() {
 	*) echo "$SMOKE_TIMEOUT" ;;
 	esac
 }
+# ─── Shards (v1.24.12) ─────────────────────────────────────────────────
+# MORPHIT_SMOKE_SHARD=i/n runs shard i of n; unset, the whole list (1/1). CI
+# runs the three shards of a pulse side by side, one job each, so a push waits
+# for the longest shard and not for the whole list.
+#
+# The three toolchain smokes have shard 1 to themselves, one after another:
+# vitest-must-pass (every workspace's unit tests; about 20 minutes of a
+# 47-minute pulse on the CI runner, 2026-12-22), workspace-typecheck (a peak
+# of about 1.6 GB across its processes) and web-build (vite build, about
+# 3.1 GB; measured 2026-12-22). The runner gives its three jobs about 4.8 GB
+# between them: two of these side by side, in two shards, would not fit, and
+# one after another they never meet. Everything else is light and is dealt to
+# the shards after the first in turn, in list order, so a new smoke needs no
+# assignment (a new toolchain-sized smoke belongs in the case below). With
+# n = 1 every smoke runs; with n = 2 shard 2 runs all but the three.
+# smoke-runner-shards-smoke checks that the shards of every n from 1 to 4
+# cover the list exactly once.
+SHARD_SPEC="${MORPHIT_SMOKE_SHARD:-1/1}"
+if [[ ! "$SHARD_SPEC" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
+	echo "ERROR: MORPHIT_SMOKE_SHARD must be i/n with 1 <= i <= n (got '$SHARD_SPEC')." >&2
+	exit 2
+fi
+SHARD_I="${BASH_REMATCH[1]}"
+SHARD_N="${BASH_REMATCH[2]}"
+# Sets `shard` to the shard (1..n) of the smoke `name`. `turn` counts the
+# smokes dealt in turn so far, so call it once per smoke, in list order, and
+# not in a subshell (it would lose the count).
+turn=0
+smoke_shard_for() {
+	local name="$1" n="$2"
+	if [ "$n" -eq 1 ]; then
+		shard=1
+		return
+	fi
+	case "$name" in
+	vitest-must-pass-smoke | workspace-typecheck-smoke | web-build-smoke) shard=1 ;;
+	*)
+		shard=$((2 + turn % (n - 1)))
+		turn=$((turn + 1))
+		;;
+	esac
+}
+
 total=0
 failed=0
+ran=0
+started=$SECONDS
 # Per-invocation tempfile prevents concurrent runs from racing on
 # the same /tmp/smoke.out and producing transient miscounts.
 SMOKE_OUT="$(mktemp -t morphit-smoke.XXXXXX.out)"
 trap 'rm -f "$SMOKE_OUT"' EXIT
+if [ "$SHARD_N" -gt 1 ]; then echo "Shard $SHARD_I of $SHARD_N"; fi
 for entry in "${SMOKES[@]}"; do
 	dir="${entry%:*}"
 	name="${entry##*:}"
+	smoke_shard_for "$name" "$SHARD_N"
+	[ "$shard" -eq "$SHARD_I" ] || continue
+	ran=$((ran + 1))
 	path="$repo/$dir/scripts/$name.ts"
 	if [ ! -f "$path" ]; then
 		echo "  ✗ $name (file missing: $path)"
@@ -936,7 +989,12 @@ for entry in "${SMOKES[@]}"; do
 	# distinguishable from smoke's own non-zero exits.
 	SMOKE_TIMEOUT="${MORPHIT_SMOKE_TIMEOUT:-240}"
 	this_timeout="$(smoke_timeout_for "$name")"
+	# One line per smoke, passed or failed, with the seconds it took: a pulse
+	# that printed only failures was two silent stretches of 20 and 26 minutes
+	# on the CI runner, and nobody could tell which smokes were slow.
+	t0=$SECONDS
 	if (cd "$repo/$dir" && timeout --signal=TERM --kill-after=5 "$this_timeout" "$TSX" "${TSX_ARGS[@]}" "scripts/$name.ts" >"$SMOKE_OUT" 2>&1); then
+		took=$((SECONDS - t0))
 		# Smokes MUST emit a canonical `✓ all N ...` line so this runner
 		# can tally scenarios.  Without that line, the smoke is treated as
 		# a runner failure rather than silently counted as 0 — see J-1
@@ -952,19 +1010,21 @@ for entry in "${SMOKES[@]}"; do
 		n=$(grep "^✓ all" "$SMOKE_OUT" | sed "s/^✓ all \([0-9]*\).*/\1/")
 		if [ -z "$n" ] || [ "$n" -eq 0 ] 2>/dev/null; then
 			failed=$((failed + 1))
-			echo "  ✗ $name (passed runner but emitted no canonical '^✓ all N …' line — fix the smoke to print it)"
+			echo "  ✗ $name (${took} s; passed runner but emitted no canonical '^✓ all N …' line — fix the smoke to print it)"
 			tail -30 "$SMOKE_OUT" | sed 's/^/      /'
 			continue
 		fi
 		total=$((total + n))
+		echo "  ✓ $name ($n scenarios, ${took} s)"
 	else
 		exit_code=$?
+		took=$((SECONDS - t0))
 		failed=$((failed + 1))
 		# Distinguish timeout (124/137) from smoke-emitted non-zero.
 		if [ "$exit_code" -eq 124 ] || [ "$exit_code" -eq 137 ]; then
 			echo "  ✗ $name (HUNG — killed after ${this_timeout}s; the bug class scripts/spawn-dist-prebuild-coverage-smoke.ts guards)"
 		else
-			echo "  ✗ $name (exit $exit_code)"
+			echo "  ✗ $name (exit $exit_code, ${took} s)"
 		fi
 		tail -30 "$SMOKE_OUT" | sed 's/^/      /'
 		# The whole output, kept (as run-smokes-chunk.sh does).
@@ -975,7 +1035,11 @@ done
 
 echo
 echo "──────────────────────────────────────────────────────"
-echo "Total: $total scenarios passed, $failed runners failed"
+echo "Total: $total scenarios passed, $failed runners failed ($ran smokes in $((SECONDS - started)) s, shard $SHARD_I of $SHARD_N)"
+if [ "$ran" -eq 0 ]; then
+	echo "ERROR: shard $SHARD_I of $SHARD_N has no smokes." >&2
+	exit 1
+fi
 if [ "$failed" -ne 0 ]; then
 	exit 1
 fi

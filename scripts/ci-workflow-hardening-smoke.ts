@@ -417,8 +417,8 @@ for (const wf of workflowFiles) {
  * (MORPHIT_AUDIT_GATE_MODE=report): a HIGH advisory published AFTER ci.yml
  * passed the commit is printed as a warning instead of failing the release.
  * That is only safe if ci.yml stays strict. Rule: no ci.yml line sets it, and
- * release.yml sets it exactly once, to `report`, on the step that runs
- * run-smokes.sh.
+ * release.yml sets it to `report` on every step that runs run-smokes.sh (one
+ * per pulse job since v1.24.12) and nowhere else.
  */
 {
 	const name = 'the npm-audit report mode is set only in release.yml, never in ci.yml';
@@ -432,17 +432,24 @@ for (const wf of workflowFiles) {
 	);
 	const rel = code('release.yml');
 	const sets = [...rel.matchAll(/MORPHIT_AUDIT_GATE_MODE:\s*(\S+)/g)];
-	const onSmokeStep =
-		/MORPHIT_AUDIT_GATE_MODE:\s*report\s*\n\s*run:\s*bash scripts\/run-smokes\.sh/.test(rel);
+	const smokeRuns = [...rel.matchAll(/^\s*run:\s*bash scripts\/run-smokes\.sh\b/gm)].length;
+	const onSmokeSteps = [
+		...rel.matchAll(/MORPHIT_AUDIT_GATE_MODE:\s*report\s*\n\s*run:\s*bash scripts\/run-smokes\.sh/g)
+	].length;
 	if (others.length > 0) {
 		fail(
 			name,
 			`${others.join(', ')} sets MORPHIT_AUDIT_GATE_MODE — ci.yml must gate every push strictly`
 		);
-	} else if (sets.length !== 1 || sets[0]![1] !== 'report' || !onSmokeStep) {
+	} else if (
+		smokeRuns === 0 ||
+		sets.length !== smokeRuns ||
+		sets.some((m) => m[1] !== 'report') ||
+		onSmokeSteps !== smokeRuns
+	) {
 		fail(
 			name,
-			'release.yml must set `MORPHIT_AUDIT_GATE_MODE: report` exactly once, as the last env line of the step that runs `bash scripts/run-smokes.sh`'
+			`release.yml must set \`MORPHIT_AUDIT_GATE_MODE: report\` as the last env line of every step that runs \`bash scripts/run-smokes.sh\`, and nowhere else (${sets.length} set, ${onSmokeSteps} on the ${smokeRuns} smoke step(s))`
 		);
 	} else {
 		pass(name);
@@ -505,16 +512,21 @@ for (const file of workflowFiles) {
 		: fail(name, 'a packer lost --mode=go-w');
 }
 
-/* ---------------- invariant: one smoke pulse per job ----------------
+/* ---------------- invariant: one pulse per push, three per release, in shards ----------------
  *
  * (v1.24.9) A pulse of the smoke suite took 44 minutes on the CI runner on
  * 2026-11-30, and the job that ran two of them was stopped by the 90-minute
- * ceiling halfway through the second. The release job ran one pulse and then
- * built and published, which would have passed its own 60 minutes. So every
- * job that runs run-smokes.sh runs it once, not in a loop; ci.yml keeps three
- * pulses, each in a job after the one before (`needs`, so no two share the
- * runner); and in release.yml the pulse runs in its own job, which the job
- * that publishes the release needs.
+ * ceiling halfway through the second. So a job that runs run-smokes.sh runs it
+ * once, never in a loop.
+ *
+ * (v1.24.12) ci.yml ran three such pulses one after another on every push,
+ * about 2 h 40 min a push. Now: ci.yml runs ONE pulse, as three shards side
+ * by side (one job, a `shard: [1, 2, 3]` matrix, MORPHIT_SMOKE_SHARD
+ * `${{ matrix.shard }}/3`); release.yml runs the three pulses, each the same
+ * three shards, each pulse after the one before (`needs`), and the job that
+ * publishes the release needs the last. Every smoke job lets its shards run
+ * to the end when one fails (`fail-fast: false`), and the matrix and the
+ * shard count it passes agree, so no shard of the list goes unrun.
  */
 {
 	const executed = (body: string): string[] => body.split('\n').filter((l) => !/^\s*#/.test(l));
@@ -535,7 +547,7 @@ for (const file of workflowFiles) {
 			: [];
 	};
 	const smokeJobs = allJobs.filter((j) => runsSmokes(j) > 0);
-	const name1 = 'every job that runs run-smokes.sh runs it once (one pulse a job)';
+	const name1 = 'every job that runs run-smokes.sh runs it once (one shard of one pulse a job)';
 	// The step that runs it, from its `- ` line to the next step's.
 	const smokeStep = (j: ParsedJob): string[] => {
 		const lines = executed(bodyOf(j));
@@ -546,8 +558,11 @@ for (const file of workflowFiles) {
 		while (to < lines.length && !/^ {6}- /.test(lines[to]!) && !/^ {2}\S/.test(lines[to]!)) to++;
 		return lines.slice(from, to);
 	};
+	// A loop on its own lines, or on the `run:` line itself
+	// (`run: for p in 1 2; do bash scripts/run-smokes.sh; done`).
+	const loopRe = /(?:^\s*|\brun:\s*|[;&|]\s*)(?:for|while|until)\b/;
 	const looped = smokeJobs.filter(
-		(j) => runsSmokes(j) !== 1 || smokeStep(j).some((l) => /^\s*(for|while|until)\b/.test(l))
+		(j) => runsSmokes(j) !== 1 || smokeStep(j).some((l) => loopRe.test(l))
 	);
 	if (smokeJobs.length === 0) fail(name1, 'no job runs scripts/run-smokes.sh');
 	else if (looped.length > 0)
@@ -557,34 +572,76 @@ for (const file of workflowFiles) {
 		);
 	else pass(`${name1} (${smokeJobs.length} jobs)`);
 
-	const name2 = 'ci.yml runs three pulses, each in a job after the one before';
+	// The shards a job runs: its matrix's `shard:` list and the n it passes.
+	const name4 = 'every smoke job runs every shard of its pulse, side by side, to the end';
+	const shardProblems: string[] = [];
+	for (const j of smokeJobs) {
+		const body = executed(bodyOf(j)).join('\n');
+		const list = /^ {8}shard:\s*\[([^\]]*)\]\s*$/m.exec(body)?.[1];
+		const shards = list ? list.split(',').map((x) => Number(x.trim())) : [];
+		const spec = /MORPHIT_SMOKE_SHARD:\s*\$\{\{\s*matrix\.shard\s*\}\}\/(\d+)\s*$/m.exec(body);
+		const n = spec ? Number(spec[1]) : 0;
+		const where = `${j.workflow}::${j.name}`;
+		if (shards.length === 0) shardProblems.push(`${where}: no \`shard: [...]\` matrix`);
+		else if (n < 2 || shards.length !== n || shards.some((x, i) => x !== i + 1))
+			shardProblems.push(
+				`${where}: matrix [${shards.join(', ')}] does not run shards 1..${n} of MORPHIT_SMOKE_SHARD ${spec ? `…/${n}` : '(not set from matrix.shard)'}`
+			);
+		if (!/^ {6}fail-fast:\s*false\s*$/m.test(body))
+			shardProblems.push(
+				`${where}: no \`fail-fast: false\` (one failing shard would stop the others)`
+			);
+		if (!/^ {4}timeout-minutes:\s*90\s*$/m.test(body))
+			shardProblems.push(`${where}: its ceiling is not the 90 minutes a shard job keeps`);
+	}
+	if (shardProblems.length === 0) pass(`${name4} (${smokeJobs.length} jobs)`);
+	else fail(name4, shardProblems.join('; '));
+
+	const name2 =
+		'ci.yml runs one pulse on every push: one job, its shards side by side, after integration';
 	const ci = smokeJobs.filter((j) => j.workflow.endsWith('ci.yml'));
-	const chained = ci.filter((j) => ci.some((o) => needsOf(j).includes(o.name))).length;
-	if (ci.length !== 3) fail(name2, `ci.yml has ${ci.length} smoke job(s), not 3`);
-	else if (chained !== 2)
-		fail(name2, `${chained} of the later two smoke jobs need an earlier one; two share the runner`);
+	if (ci.length !== 1) fail(name2, `ci.yml has ${ci.length} smoke job(s), not 1`);
+	else if (!needsOf(ci[0]!).includes('integration'))
+		fail(
+			name2,
+			`${ci[0]!.name} does not need integration: its shards would run beside the integration tests' wall-clock bounds`
+		);
 	else pass(name2);
 
-	const name3 = 'release.yml runs its pulse in its own job, which the publishing job needs';
+	const name3 =
+		'release.yml runs three pulses, each after the one before, and the publishing job needs the last';
 	const relJobs = allJobs.filter((j) => j.workflow.endsWith('release.yml'));
 	const relSmoke = relJobs.filter((j) => runsSmokes(j) > 0);
 	const publisher = relJobs.find((j) => /- name: Publish Forgejo release/.test(bodyOf(j)));
-	if (relSmoke.length !== 1 || publisher === undefined)
+	// Pulses in order: the one that needs no other smoke job first.
+	const order: ParsedJob[] = [];
+	let next = relSmoke.find((j) => !relSmoke.some((o) => needsOf(j).includes(o.name)));
+	while (next !== undefined && !order.includes(next)) {
+		order.push(next);
+		const cur: ParsedJob = next;
+		next = relSmoke.find((j) => needsOf(j).includes(cur.name));
+	}
+	if (relSmoke.length !== 3 || publisher === undefined)
 		fail(
 			name3,
-			`${relSmoke.length} smoke job(s); publishing job ${publisher ? 'found' : 'missing'}`
+			`${relSmoke.length} smoke job(s), not 3; publishing job ${publisher ? 'found' : 'missing'}`
 		);
-	else if (relSmoke[0] === publisher)
+	else if (relSmoke.includes(publisher))
 		fail(
 			name3,
-			'the job that publishes the release also runs the smoke pulse, and the two do not fit its timeout'
+			'the job that publishes the release also runs a smoke pulse, and the two do not fit its timeout'
 		);
-	else if (!needsOf(publisher).includes(relSmoke[0]!.name))
+	else if (order.length !== 3)
 		fail(
 			name3,
-			`${publisher.name} does not need ${relSmoke[0]!.name}: it would publish before the smokes passed`
+			`the pulses are not a chain (${order.map((j) => j.name).join(' → ')}): two would share the runner`
 		);
-	else pass(name3);
+	else if (!needsOf(publisher).includes(order[2]!.name))
+		fail(
+			name3,
+			`${publisher.name} does not need ${order[2]!.name}: it would publish before the last pulse passed`
+		);
+	else pass(`${name3} (${order.map((j) => j.name).join(' → ')} → ${publisher.name})`);
 }
 
 let failed = 0;

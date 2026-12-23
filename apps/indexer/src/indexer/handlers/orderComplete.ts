@@ -73,7 +73,7 @@
 import type pg from 'pg';
 import type { Handler, HandlerResult, OpContext } from '$indexer/handler-contract';
 import { validateOrderPermlink } from '$indexer/permlink';
-import { hasVerifiedChat } from '$indexer/chatGates';
+import { hasProvenCounterparty } from '$indexer/chatGates';
 import { raiseTradeSignals } from '$indexer/signals';
 import { inSavepoint } from '$indexer/savepoint';
 import { rewalkPairsOfTrade } from '$indexer/reputation/repeatTrades';
@@ -127,12 +127,15 @@ const handle: Handler = async (ctx: OpContext, client: pg.PoolClient): Promise<H
 			return { ok: false, reason: 'counterparty_invalid' };
 		}
 		if (rawCp === ctx.signer) return { ok: false, reason: 'counterparty_is_self' };
-		// accept the name ONLY with provable conversation evidence.
+		// accept the name ONLY with provable evidence: a verified conversation,
+		// or (v1.24.12, from CONSENSUS_V4_ACTIVATION_TIME) a BLURT transfer
+		// between the two about this order (chatGates.ts hasProvenCounterparty).
 		// Bounded to this op's block time so a replay can't see its own future.
-		const proven = await hasVerifiedChat(client, {
+		const proven = await hasProvenCounterparty(client, {
 			a: ctx.signer,
 			b: rawCp,
-			asOf: ctx.blockTime
+			asOf: ctx.blockTime,
+			orderPermlink: permlink
 		});
 		counterparty = proven ? rawCp : null;
 	}

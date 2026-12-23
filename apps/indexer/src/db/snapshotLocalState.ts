@@ -132,6 +132,10 @@ export const CHAIN_DERIVED_TABLES: readonly string[] = [
 	// v76 (ADR-0055 M1): each trader's partner counts, worked out from
 	// feedback and orders every 10 minutes. Rebuilt by the first pass after a
 	// restore either way; carried so the line shows straight away.
+	// v78: the BLURT transfers that prove a trade from the v1.24.12 activation
+	// time. Chain-derived like the waiver evidence; spot-checked against the
+	// chain after a restore (snapshotChainCheck.ts).
+	'trade_transfers',
 	'trader_partners',
 	'user_settings',
 	// v70: the BLURT legs that prove a first-buy waiver trade (a review may

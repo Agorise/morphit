@@ -31,13 +31,16 @@
 
 	import { onDestroy, untrack } from 'svelte';
 	import {
+		refusalWhy,
+		NOT_COUNTED_TEXT,
 		sentReviewsBy,
 		sentReviewsTick,
+		TRADE_TRANSFER_PROOF_FROM,
 		watchSentReview,
 		type SentReview,
 		type SentReviewVerdict
 	} from '$lib/feedback/sentReviews';
-	import { _ } from 'svelte-i18n';
+	import { _, locale } from 'svelte-i18n';
 	import { page } from '$app/stores';
 
 	import Head from '$components/Head.svelte';
@@ -53,7 +56,10 @@
 		notePictureMissing,
 		pictureKnownMissing
 	} from '$lib/avatar/blurtPicture';
-	import RatingChip from '$components/RatingChip.svelte';
+	import TradeRepCluster from '$components/TradeRepCluster.svelte';
+	import NewTraderChip from '$components/NewTraderChip.svelte';
+	import PartialStars from '$components/PartialStars.svelte';
+	import { isRtlLocale } from '$i18n/locales';
 	import AltNetworkIcon from '$components/AltNetworkIcon.svelte';
 	import { validateNostrUrlForRender } from '$utils/nostrUrl';
 	import { validateWebUrlForRender } from '$utils/webUrl';
@@ -162,6 +168,10 @@
 	/** v1.24.10 (ADR-0055 M1): independent trading partners — "Traded with N
 	 *  different people" (null: unknown or an older indexer). */
 	let independentPartners = $state<number | null>(null);
+	/** v1.24.12: the profile owner's reputation line under the name, from the
+	 *  same receipt as the chat header: completed trades and counted reviews. */
+	let profileTrades = $state<number | null>(null);
+	let profileRatings = $state(0);
 	/** The number shown large at the top of the reputation card. Prefers the
 	 *  composite score (what order cards and chat show) and falls back to the raw
 	 *  weighted average when no score is available — so the card never renders
@@ -472,6 +482,8 @@
 		if (r.ok) {
 			reputationScore = r.data.summary.reputation_score ?? null;
 			independentPartners = r.data.summary.independent_partners ?? null;
+			profileTrades = r.data.summary.trade_count ?? 0;
+			profileRatings = r.data.summary.count_included;
 		} else {
 			// Non-fatal: the hero falls back to the raw weighted average.
 			console.warn('[profile] reputation receipt load failed:', r.message);
@@ -506,6 +518,8 @@
 			feedback = null;
 			reputationScore = null;
 			independentPartners = null;
+			profileTrades = null;
+			profileRatings = 0;
 			feedbackItems = [];
 			feedbackNextCursor = null;
 			feedbackError = '';
@@ -870,6 +884,20 @@
 		<h1 dir="auto" class="font-display text-3xl font-extrabold">
 			{effectiveDisplayName}
 		</h1>
+		{#if profileTrades !== null}
+			<!-- v1.24.12: the same reputation line as on order cards and in the
+			     chat header (🌱, five gold stars, reviews, trades). -->
+			<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="profile-rep-line">
+				{#if profileTrades < 4}
+					<NewTraderChip />
+				{/if}
+				<TradeRepCluster
+					tradeCount={profileTrades}
+					rating={reputationScore}
+					ratingCount={profileRatings}
+				/>
+			</div>
+		{/if}
 		{#if shortBio}
 			<p dir="auto" class="mt-3 max-w-prose text-pretty text-ink-600 dark:text-ink-300">
 				{shortBio}
@@ -944,8 +972,17 @@
 					<span class="font-display text-4xl font-extrabold">
 						{formatRating(headlineRating)}
 					</span>
-					<span aria-hidden="true" class="text-morphit-emerald">
-						{starString(Math.round(headlineRating) as 1 | 2 | 3 | 4 | 5)}
+					<!-- v1.24.12: five gold stars filled to the exact score, as on the
+					     reputation line (was a green ★ row rounded to whole stars). -->
+					<span class="mt-1">
+						<PartialStars
+							value={headlineRating}
+							size={18}
+							rtl={isRtlLocale($locale)}
+							label={$_('reputation.stars_aria', {
+								values: { rating: formatRating(headlineRating) }
+							}) as string}
+						/>
 					</span>
 					{#if !headlineIsComposite}
 						<!-- Names the metric so a raw average is never mistaken for,
@@ -986,7 +1023,7 @@
 								class="relative h-2 flex-1 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-800"
 							>
 								<div
-									class="absolute left-0 top-0 h-full bg-morphit-emerald"
+									class="absolute left-0 top-0 h-full bg-amber-400"
 									style:width={barWidthPct(count)}
 								></div>
 							</div>
@@ -1265,10 +1302,17 @@
 									weight="semibold"
 									avatarSize={36}
 								/>
-								{#if fb.reviewer_reputation && fb.reviewer_reputation.count > 0}
-									<RatingChip
-										count={fb.reviewer_reputation.count}
-										rating={fb.reviewer_reputation.weighted_rating}
+								{#if fb.reviewer_reputation}
+									<!-- v1.24.12: the same reputation line as an order card. The
+									     composite score, with the raw average from an older indexer. -->
+									{#if fb.reviewer_reputation.is_new_trader}
+										<NewTraderChip />
+									{/if}
+									<TradeRepCluster
+										tradeCount={fb.reviewer_reputation.trade_count ?? 0}
+										rating={fb.reviewer_reputation.reputation_score ??
+											fb.reviewer_reputation.weighted_rating}
+										ratingCount={fb.reviewer_reputation.count}
 									/>
 								{/if}
 							</div>
@@ -1288,7 +1332,7 @@
 							<span class="text-ink-600 dark:text-ink-300">
 								{$_('profile.received_rated')}
 							</span>
-							<span class="text-morphit-emerald" aria-hidden="true">
+							<span class="text-amber-400" aria-hidden="true">
 								{starString(fb.rating)}
 							</span>
 							{#if fb.has_verified_chat}
@@ -1312,6 +1356,28 @@
 										/>
 									</svg>
 									{$_('feedback.verified_chat_badge.label')}
+								</a>
+							{/if}
+							{#if fb.proven_by_transfer}
+								<!-- v1.24.12: admitted on a BLURT transfer between the two about the
+								     cited order (the chat was too short to verify). Does NOT prove
+								     distinct identity either — see the linked FAQ. -->
+								<a
+									href={lp('/faq#verified_chat_badge')}
+									class="inline-flex items-center gap-1 rounded-full border border-morphit-emerald/40 bg-morphit-emerald/5 px-2 py-0.5 text-xs text-morphit-emerald hover:bg-morphit-emerald/10 dark:border-morphit-emerald/50 dark:bg-morphit-emerald/10 dark:hover:bg-morphit-emerald/20"
+									title={$_('feedback.transfer_proof_badge.tooltip') as string}
+								>
+									<svg viewBox="0 0 16 16" class="h-3 w-3" fill="currentColor" aria-hidden="true">
+										<path
+											d="M3 8l3 3 7-7"
+											stroke="currentColor"
+											stroke-width="2"
+											fill="none"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+										/>
+									</svg>
+									{$_('feedback.transfer_proof_badge.label')}
 								</a>
 							{/if}
 						</div>
@@ -1483,7 +1549,7 @@
 								<span class="text-ink-600 dark:text-ink-300">
 									{$_('profile.given_rated', { values: { account: r.subject } })}
 								</span>
-								<span class="text-morphit-emerald" aria-hidden="true">{starString(r.rating)}</span>
+								<span class="text-amber-400" aria-hidden="true">{starString(r.rating)}</span>
 							</div>
 							{#if r.comment}
 								<p class="whitespace-pre-wrap text-sm text-ink-700 dark:text-ink-200">
@@ -1502,6 +1568,11 @@
 								{:else if v?.kind === 'later'}
 									{$_('profile.given_not_counted_later', {
 										values: { date: formatDayMonthTime(v.from) }
+									})}
+								{:else if v?.kind === 'refused' && refusalWhy(v.reason) !== 'other'}
+									<!-- v1.24.12: say why, and what would make it count. -->
+									{$_(NOT_COUNTED_TEXT[refusalWhy(v.reason) as 'conversation'].profile, {
+										values: { date: formatDayMonthTime(TRADE_TRANSFER_PROOF_FROM) }
 									})}
 								{:else if v?.kind === 'refused'}
 									{$_('profile.given_not_counted')}
@@ -1553,10 +1624,17 @@
 									weight="semibold"
 									avatarSize={36}
 								/>
-								{#if fb.subject_reputation && fb.subject_reputation.count > 0}
-									<RatingChip
-										count={fb.subject_reputation.count}
-										rating={fb.subject_reputation.weighted_rating}
+								{#if fb.subject_reputation}
+									<!-- v1.24.12: the same reputation line as an order card. The
+									     composite score, with the raw average from an older indexer. -->
+									{#if fb.subject_reputation.is_new_trader}
+										<NewTraderChip />
+									{/if}
+									<TradeRepCluster
+										tradeCount={fb.subject_reputation.trade_count ?? 0}
+										rating={fb.subject_reputation.reputation_score ??
+											fb.subject_reputation.weighted_rating}
+										ratingCount={fb.subject_reputation.count}
 									/>
 								{/if}
 							</div>
@@ -1576,7 +1654,7 @@
 							<span class="text-ink-600 dark:text-ink-300">
 								{$_('profile.given_rated', { values: { account: fb.subject } })}
 							</span>
-							<span class="text-morphit-emerald" aria-hidden="true">
+							<span class="text-amber-400" aria-hidden="true">
 								{starString(fb.rating)}
 							</span>
 							{#if fb.has_verified_chat}
@@ -1596,6 +1674,28 @@
 										/>
 									</svg>
 									{$_('feedback.verified_chat_badge.label')}
+								</a>
+							{/if}
+							{#if fb.proven_by_transfer}
+								<!-- v1.24.12: admitted on a BLURT transfer between the two about the
+								     cited order (the chat was too short to verify). Does NOT prove
+								     distinct identity either — see the linked FAQ. -->
+								<a
+									href={lp('/faq#verified_chat_badge')}
+									class="inline-flex items-center gap-1 rounded-full border border-morphit-emerald/40 bg-morphit-emerald/5 px-2 py-0.5 text-xs text-morphit-emerald hover:bg-morphit-emerald/10 dark:border-morphit-emerald/50 dark:bg-morphit-emerald/10 dark:hover:bg-morphit-emerald/20"
+									title={$_('feedback.transfer_proof_badge.tooltip') as string}
+								>
+									<svg viewBox="0 0 16 16" class="h-3 w-3" fill="currentColor" aria-hidden="true">
+										<path
+											d="M3 8l3 3 7-7"
+											stroke="currentColor"
+											stroke-width="2"
+											fill="none"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+										/>
+									</svg>
+									{$_('feedback.transfer_proof_badge.label')}
 								</a>
 							{/if}
 						</div>

@@ -6768,6 +6768,20 @@ those reviews. An indexer that an older release ran past that time refuses to
 start on v1.23.5 (`repeat_trades_gap`) until it is re-indexed from before it
 or restored from a snapshot, the same as the waiver-evidence guard.
 
+From **2027-01-05 00:00 UTC** (the v1.24.12 activation time, by block time) a
+BLURT transfer can prove a trade: when the two have talked about the order in
+the chat but not enough for the chat rule (2 messages each way, 15 minutes or
+more apart), at least 50 BLURT sent between them in one transfer, after the
+order was posted, admits the partner name on completion and the review. The
+indexer records such transfers (`trade_transfers`, migration v78) as it applies
+each block, so **every indexer must run v1.24.12 or later before then**, or it
+will refuse partner names and reviews the others accept. An indexer that an
+older release ran past that time refuses to start on v1.24.12
+(`trade_evidence_gap`, `TradeEvidenceGapError`); its message gives the two ways
+on: `sudo morphit-ops fast-sync` from a snapshot made by v1.24.12 or later, or
+the reset (§46), which replays the chain with this version and so records the
+transfers.
+
 ### If the money didn't arrive
 
 The 90% is a transfer inside the user's fee transaction, so if it

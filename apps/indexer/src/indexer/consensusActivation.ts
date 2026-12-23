@@ -41,3 +41,26 @@ export function consensusV2Active(blockTime: Date): boolean {
  * announce it). Same rules as above: compare block timestamps only.
  */
 export const CONSENSUS_V3_ACTIVATION_TIME = '2026-11-22T00:00:00Z';
+
+/**
+ * v1.24.12: when a BLURT transfer between the two parties of an order starts
+ * to count as proof that they traded (tradeTransfers.ts, chatGates.ts
+ * hasProvenCounterparty), beside the two-way conversation: a quick trade with
+ * a short chat (two messages, a few minutes) can name its partner and earn its
+ * reviews. It ACCEPTS partner names and reviews the old rule refused, so it
+ * applies only to ops in blocks stamped at or after this time, and only
+ * transfers stamped from then on are recorded. Every indexer must run v1.24.12
+ * or later before the chain reaches it (the release notes announce it;
+ * tradeEvidenceGuard.ts stops a node that applied later blocks without it).
+ * Same rules as above: compare block timestamps only.
+ */
+export const CONSENSUS_V4_ACTIVATION_TIME = '2027-01-05T00:00:00Z';
+
+const V4_MS = Date.parse(CONSENSUS_V4_ACTIVATION_TIME);
+
+/** True when ops in a block with timestamp `blockTime` may be admitted by a
+ *  BLURT transfer between the parties. An unreadable time is never activated. */
+export function consensusV4Active(blockTime: Date): boolean {
+	const t = blockTime.getTime();
+	return Number.isFinite(t) && t >= V4_MS;
+}

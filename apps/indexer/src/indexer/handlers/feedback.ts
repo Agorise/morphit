@@ -42,7 +42,10 @@ import { logger } from '$log';
 import { enqueueFeedbackPush } from '$indexer/feedbackPushEnqueue';
 import { inSavepoint } from '$indexer/savepoint';
 import { raiseReviewSignals } from '$indexer/signals';
-import { hasVerifiedChat as verifiedChatGate } from '$indexer/chatGates';
+import {
+	hasVerifiedChat as verifiedChatGate,
+	transferProvesCounterparty
+} from '$indexer/chatGates';
 import { reviewCitationOf, type ReviewCitation } from '$indexer/reviewCitation';
 import { rewalkPairsOfTrade } from '$indexer/reputation/repeatTrades';
 import { consensusV2Active } from '$indexer/consensusActivation';
@@ -254,7 +257,24 @@ const handle: Handler = async (ctx: OpContext, client: pg.PoolClient): Promise<H
 	// reputation is conversation-backed). Historical pre-gate rows may
 	// still be false; the column + the profile's verified-chat share
 	// stay meaningful across that boundary.
-	if (!hasVerifiedChat) {
+	//
+	// v1.24.12 (from CONSENSUS_V4_ACTIVATION_TIME): or a BLURT transfer between
+	// the two, after the cited order was posted, with at least one message
+	// about that order between them (chatGates.ts hasProvenCounterparty; ONE
+	// implementation with the partner name, the fast path and the status). A
+	// quick honest trade with a short chat moved real BLURT on chain; that is
+	// stronger evidence of the trade than a long chat. The review then records
+	// which proof admitted it: has_verified_chat stays what the badge says (a
+	// conversation), and proven_by_transfer gets its own badge.
+	const provenByTransfer =
+		!hasVerifiedChat &&
+		(await transferProvesCounterparty(client, {
+			a: ctx.signer,
+			b: subject,
+			asOf: ctx.blockTime,
+			orderPermlink
+		}));
+	if (!hasVerifiedChat && !provenByTransfer) {
 		return { ok: false, reason: 'no_verified_counterparty' };
 	}
 
@@ -263,8 +283,8 @@ const handle: Handler = async (ctx: OpContext, client: pg.PoolClient): Promise<H
 			`INSERT INTO feedback (
 				reviewer, subject, rating, comment, order_permlink,
 				created_at, source_trx_id, has_verified_chat,
-				order_account
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+				order_account, proven_by_transfer
+			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 			[
 				ctx.signer,
 				subject,
@@ -274,7 +294,8 @@ const handle: Handler = async (ctx: OpContext, client: pg.PoolClient): Promise<H
 				ctx.blockTime,
 				ctx.trxId,
 				hasVerifiedChat,
-				orderAccount
+				orderAccount,
+				provenByTransfer
 			]
 		);
 	} catch (err) {
