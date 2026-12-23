@@ -280,6 +280,21 @@ line of their own; the go-ahead comes when every clearnet node and a majority of
   per-smoke 240 s limit and the 90-minute job limit are kept. `release.yml`: three pulses in a
   row, each the 3-shard matrix; the release waits for the third.
 - New `smoke-runner-shards-smoke`; `ci-workflow-hardening-smoke` rewritten for the layout.
+- **Each job starts its own PostgreSQL** (`scripts/ci-local-postgres.sh`, new): no more `postgres`
+  service sidecars. The runner puts every job on one shared Docker network and names each service
+  container by its key, so the integration job and the three shards each started a `postgres`
+  there, and every connection reached any of the four (the first sharded push failed in all three
+  shards: relations vanished, role settings changed mid-test). The script installs the current
+  16.x server and client from the PGDG repository (its key checked by fingerprint), makes a
+  UTF-8 / C.UTF-8 cluster, and pins the name `postgres` to it in the job's `/etc/hosts`, checked
+  before use. `ci-workflow-hardening-smoke`: no job may declare a postgres service; every job that
+  runs the suite starts its own database first; the integration job installs psql 16 through the
+  script.
+- The lint gate in two smokes (`lint-gate-smoke`: prettier, over the governed files dealt between
+  up to four processes; new `lint-gate-eslint-smoke`): together they passed the 240 s a smoke may
+  take on the busy runner.
+- The settings card's SimpleX test waits for its QR picture on real time (the library loads from
+  disk), not on event-loop turns.
 - `order-by-text-alias-smoke` caught the snapshot check sorting `trade_transfers` by its text
   copy of `block_num`; it names the table's column now.
 

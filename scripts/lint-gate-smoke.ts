@@ -24,15 +24,16 @@
  *       · every file ON the list must still exist and still be unformatted —
  *         so formatting one means deleting its line, and the list only shrinks.
  *
- *   - eslint for the web app, errors only. It had three: two disable-comments
- *     naming a rule the config does not load, and one useless escape.
- *     Warnings are not gated; 453 of them are a separate decision.
+ *   - eslint for the web app, errors only: lint-gate-eslint-smoke.ts since
+ *     v1.24.12 (apart, each half has the 240 s a smoke may take; together they
+ *     ran out of it on a busy CI runner).
  *
  * Slow for a smoke (prettier over ~1,600 files is most of a minute), and in
  * the battery anyway: a check nobody runs is not a check.
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { availableParallelism } from 'node:os';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -87,26 +88,46 @@ function governedFiles(): Set<string> {
 	);
 }
 
-/** Governed files prettier would change. */
-function unformattedFiles(): Set<string> {
-	let stdout = '';
-	try {
-		stdout = execFileSync(BIN('prettier'), ['--list-different', ...GOVERNED], {
-			cwd: REPO,
-			encoding: 'utf8',
-			maxBuffer: 64 * 1024 * 1024
-		});
-	} catch (err) {
-		// Exit 1 is prettier's "some files differ", with the list on stdout.
-		// Anything else is prettier failing to run, which must not read as clean.
-		const e = err as { status?: number; stdout?: string; stderr?: string };
-		if (e.status !== 1) {
-			throw new Error(`prettier did not run (exit ${e.status}): ${String(e.stderr).slice(0, 300)}`);
-		}
-		stdout = e.stdout ?? '';
-	}
+/**
+ * Governed files prettier would change. (v1.24.12) The governed list, dealt
+ * between up to four prettier processes side by side: one process over ~2,900
+ * files took most of the 240 s a smoke may take on a CI runner busy with other
+ * jobs. Every governed file is in exactly one part.
+ */
+async function unformattedFiles(files: ReadonlySet<string>): Promise<Set<string>> {
+	const all = [...files].sort();
+	const k = Math.max(1, Math.min(4, availableParallelism()));
+	const parts = Array.from({ length: k }, (_, i) => all.filter((_f, j) => j % k === i)).filter(
+		(p) => p.length > 0
+	);
+	const outs = await Promise.all(
+		parts.map(
+			(part) =>
+				new Promise<string>((resolve, reject) => {
+					execFile(
+						BIN('prettier'),
+						['--list-different', ...part],
+						{ cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+						(err, stdout, stderr) => {
+							if (err === null) return resolve(stdout);
+							// Exit 1 is prettier's "some files differ", with the list on
+							// stdout. Anything else is prettier failing to run, which
+							// must not read as clean.
+							const code = (err as { code?: unknown }).code;
+							if (code === 1) return resolve(stdout);
+							reject(
+								new Error(
+									`prettier did not run (exit ${String(code)}): ${String(stderr).slice(0, 300)}`
+								)
+							);
+						}
+					);
+				})
+		)
+	);
 	return new Set(
-		stdout
+		outs
+			.join('\n')
 			.split('\n')
 			.map((l) => l.trim())
 			.filter((l) => l.length > 0)
@@ -157,72 +178,59 @@ const baseline = new Set(baselineLines);
 	else bad('the grandfather list is unsorted or has duplicates');
 }
 
-const governed = governedFiles();
-const unformatted = unformattedFiles();
+async function main(): Promise<void> {
+	const governed = governedFiles();
+	const unformatted = await unformattedFiles(governed);
 
-if (governed.size > 1000) ok(`the gate governs ${governed.size} files`);
-else
-	bad(
-		'the governed file list is implausibly small — the glob expansion broke',
-		`${governed.size} files; an empty or short list would make every check below pass vacuously`
-	);
-
-// ── THE SHRINK-ONLY RULE ────────────────────────────────────────────────────
-{
-	const offenders = [...unformatted].filter((f) => !baseline.has(f)).sort();
-	if (offenders.length === 0) ok('every governed file outside the grandfather list is formatted');
+	if (governed.size > 1000) ok(`the gate governs ${governed.size} files`);
 	else
 		bad(
-			`${offenders.length} file(s) are unformatted and not grandfathered`,
-			`${offenders.slice(0, 10).join(', ')} — run \`npx prettier --write <file>\` from the repo root`
+			'the governed file list is implausibly small — the glob expansion broke',
+			`${governed.size} files; an empty or short list would make every check below pass vacuously`
 		);
-}
-{
-	const gone = baselineLines.filter((f) => !existsSync(join(REPO, f)));
-	if (gone.length === 0) ok('every grandfathered file still exists');
-	else
-		bad(
-			`${gone.length} grandfathered file(s) no longer exist — delete their lines`,
-			gone.slice(0, 10).join(', ')
-		);
-}
-{
-	const nowClean = baselineLines.filter((f) => existsSync(join(REPO, f)) && !unformatted.has(f));
-	if (nowClean.length === 0)
-		ok('every grandfathered file is still unformatted — the list only shrinks by editing it');
-	else
-		bad(
-			`${nowClean.length} grandfathered file(s) are formatted now — delete their lines so they stay that way`,
-			nowClean.slice(0, 10).join(', ')
-		);
-}
 
-// ── eslint, web, errors only ────────────────────────────────────────────────
-{
-	try {
-		execFileSync(BIN('eslint'), ['--quiet', '.'], {
-			cwd: join(REPO, 'apps', 'web'),
-			encoding: 'utf8',
-			maxBuffer: 64 * 1024 * 1024
-		});
-		ok('eslint reports no errors in apps/web');
-	} catch (err) {
-		const e = err as { status?: number; stdout?: string };
-		bad(
-			`eslint reports errors in apps/web (exit ${e.status})`,
-			String(e.stdout ?? '')
-				.split('\n')
-				.filter(Boolean)
-				.slice(0, 6)
-				.join(' | ')
-		);
+	// ── THE SHRINK-ONLY RULE ────────────────────────────────────────────────────
+	{
+		const offenders = [...unformatted].filter((f) => !baseline.has(f)).sort();
+		if (offenders.length === 0) ok('every governed file outside the grandfather list is formatted');
+		else
+			bad(
+				`${offenders.length} file(s) are unformatted and not grandfathered`,
+				`${offenders.slice(0, 10).join(', ')} — run \`npx prettier --write <file>\` from the repo root`
+			);
 	}
+	{
+		const gone = baselineLines.filter((f) => !existsSync(join(REPO, f)));
+		if (gone.length === 0) ok('every grandfathered file still exists');
+		else
+			bad(
+				`${gone.length} grandfathered file(s) no longer exist — delete their lines`,
+				gone.slice(0, 10).join(', ')
+			);
+	}
+	{
+		const nowClean = baselineLines.filter((f) => existsSync(join(REPO, f)) && !unformatted.has(f));
+		if (nowClean.length === 0)
+			ok('every grandfathered file is still unformatted — the list only shrinks by editing it');
+		else
+			bad(
+				`${nowClean.length} grandfathered file(s) are formatted now — delete their lines so they stay that way`,
+				nowClean.slice(0, 10).join(', ')
+			);
+	}
+
+	console.log('');
+	console.log(`${pass} passed, ${fail} failed`);
+	if (fail > 0) {
+		console.log('✗ lint gate FAILED');
+		process.exit(1);
+	}
+	console.log(`✓ all ${pass} lint-gate scenarios passed`);
 }
 
-console.log('');
-console.log(`${pass} passed, ${fail} failed`);
-if (fail > 0) {
-	console.log('✗ lint gate FAILED');
+main().catch((err: unknown) => {
+	console.log(
+		`  ✗ the lint gate could not run: ${err instanceof Error ? err.message : String(err)}`
+	);
 	process.exit(1);
-}
-console.log(`✓ all ${pass} lint-gate scenarios passed`);
+});

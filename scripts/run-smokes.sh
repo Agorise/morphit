@@ -331,6 +331,7 @@ SMOKES=(
 	".:frontend-entrypoint-guard-smoke"
 	".:operations-hardening-smoke"
 	".:lint-gate-smoke"
+	".:lint-gate-eslint-smoke"
 	".:curl-proxy-noproxy-smoke"
 	".:systemd-unit-install-smoke"
 	".:mcp-webpush-install-defaults-smoke"

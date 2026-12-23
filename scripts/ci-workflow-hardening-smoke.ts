@@ -267,8 +267,16 @@ if (noRunsOn.length === 0) {
  * failure, so the first CI push after they landed failed the whole smoke job —
  * the local battery always had a database, so it never saw the skip path. Rule:
  * if any smoke registered in scripts/run-smokes.sh reads TEST_DATABASE_URL, the
- * job that runs run-smokes.sh must declare a postgres service AND set
- * TEST_DATABASE_URL.
+ * job that runs run-smokes.sh must start a database AND set TEST_DATABASE_URL.
+ *
+ * (v1.24.12) …its OWN database: `sh scripts/ci-local-postgres.sh` before the
+ * suite, never a `services:` sidecar. The runner puts every job on one shared
+ * Docker network and names each service container by its key, so the
+ * integration job and the three smoke shards each started a `postgres` there
+ * and reached each other's databases at random (the first sharded push failed
+ * in all three shards: relations vanished, role settings changed mid-test). No
+ * workflow job may declare a postgres service, and the script must make its own
+ * cluster and pin the name `postgres` to it.
  */
 {
 	const name = 'the CI job running run-smokes.sh provides Postgres to the smokes that need it';
@@ -311,10 +319,16 @@ if (noRunsOn.length === 0) {
 				.split('\n')
 				.slice(j.startLine - 1, j.endLine)
 				.join('\n');
+			const code = body
+				.split('\n')
+				.filter((ln) => !/^\s*#/.test(ln))
+				.join('\n');
+			const startDb = code.search(/^\s*run:\s*sh scripts\/ci-local-postgres\.sh\s*$/m);
+			const suite = code.search(/\bbash scripts\/run-smokes\.sh\b/);
 			return !(
-				/^ {4}services:\s*$/m.test(body) &&
-				/^ {8}image:\s*postgres:/m.test(body) &&
-				/TEST_DATABASE_URL:\s*postgres(ql)?:\/\//.test(body)
+				startDb >= 0 &&
+				startDb < suite &&
+				/TEST_DATABASE_URL:\s*postgres(ql)?:\/\//.test(code)
 			);
 		});
 		if (missing.length === 0) {
@@ -322,10 +336,59 @@ if (noRunsOn.length === 0) {
 		} else {
 			fail(
 				name,
-				`${missing.map((j) => `${j.workflow}::${j.name}`).join('; ')} runs run-smokes.sh without a postgres service + TEST_DATABASE_URL, but ${needDb.join(', ')} need(s) one — they will print a skip line and fail the job`
+				`${missing.map((j) => `${j.workflow}::${j.name}`).join('; ')} runs run-smokes.sh without starting its own database first (sh scripts/ci-local-postgres.sh) + TEST_DATABASE_URL, but ${needDb.join(', ')} need(s) one — they will print a skip line and fail the job`
 			);
 		}
 	}
+}
+
+/* ---------------- invariant 5b: no job shares a database name on the runner's network ----------------
+ *
+ * (v1.24.12) See invariant 5: a `services:` postgres in any workflow job is
+ * reached by every other job on the shared network. And the script that
+ * replaces it must make its own cluster and pin `postgres` to 127.0.0.1,
+ * checking the name resolves there before anything uses it.
+ */
+{
+	const name = "no workflow job declares a postgres service (the runner's jobs share one network)";
+	const offenders = readdirSync(WORKFLOWS_DIR)
+		.filter((f) => /\.ya?ml$/.test(f))
+		.filter((f) => {
+			const code = readFileSync(join(WORKFLOWS_DIR, f), 'utf8')
+				.split('\n')
+				.filter((ln) => !/^\s*#/.test(ln))
+				.join('\n');
+			return /^ {4}services:\s*$/m.test(code) && /^ {8}image:\s*postgres[:@]/m.test(code);
+		});
+	if (offenders.length === 0) pass(name);
+	else
+		fail(
+			name,
+			`${offenders.join(', ')} declare(s) a postgres service — start the job's own database with sh scripts/ci-local-postgres.sh instead`
+		);
+	const scriptName =
+		"scripts/ci-local-postgres.sh makes the job's own cluster and pins the name postgres to it";
+	let script = '';
+	try {
+		script = readFileSync(join(REPO_ROOT, 'scripts', 'ci-local-postgres.sh'), 'utf8')
+			.split('\n')
+			.filter((ln) => !/^\s*#/.test(ln))
+			.join('\n');
+	} catch {
+		script = '';
+	}
+	const hosts = script.search(/echo '127\.0\.0\.1 postgres' >>\s*\/etc\/hosts/);
+	const check = script.search(/getent ahostsv4 postgres/);
+	const create = script.search(/pg_createcluster [^\n]*16 main/);
+	if (script === '') fail(scriptName, 'scripts/ci-local-postgres.sh is missing');
+	else if (create < 0)
+		fail(scriptName, 'no pg_createcluster … 16 main: the job must run its own server');
+	else if (hosts < 0 || check < 0 || check < hosts)
+		fail(
+			scriptName,
+			'the script must add `127.0.0.1 postgres` to /etc/hosts and then check (getent ahostsv4 postgres) that the name resolves there'
+		);
+	else pass(scriptName);
 }
 
 /* ---------------- report ---------------- */
@@ -389,16 +452,36 @@ for (const wf of workflowFiles) {
 		.join('\n');
 	const at = (re: RegExp): number => code.search(re);
 	const tests = at(/npm run test:integration/);
-	const install = at(/apt-get install[^\n]*postgresql-client-16/);
-	const fingerprint = at(/B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8/);
-	const signedBy = at(/signed-by=[^\]\s]+apt\.postgresql\.org/);
+	// (v1.24.12) The install lives in scripts/ci-local-postgres.sh, which the
+	// job runs before its tests; the script must install the client from PGDG,
+	// trusted by the key's checked fingerprint.
+	const runsScript = at(/^\s*run:\s*sh scripts\/ci-local-postgres\.sh\s*$/m);
+	const scriptCode = (() => {
+		try {
+			return readFileSync(join(REPO_ROOT, 'scripts', 'ci-local-postgres.sh'), 'utf8')
+				.split('\n')
+				.filter((ln) => !/^\s*#/.test(ln))
+				.join('\n');
+		} catch {
+			return '';
+		}
+	})();
+	const inScript = (re: RegExp): number => scriptCode.search(re);
+	const scriptInstall = inScript(/apt-get install[^\n]*postgresql-client-16/);
+	const install = runsScript >= 0 && scriptInstall >= 0 ? runsScript : -1;
+	const fingerprintAt = inScript(/B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8/);
+	const fingerprint = fingerprintAt >= 0 && fingerprintAt < scriptInstall ? 0 : -1;
+	const signedBy = inScript(/signed-by=[^\]\s]+apt\.postgresql\.org/);
 	const restrict = at(/\\\\restrict k0[^\n]*\|\s*psql[^\n]*ON_ERROR_STOP=1/);
 	const name =
 		'.forgejo/workflows/ci.yml: the integration job installs psql/pg_dump 16 with \\restrict before its tests';
 	if (start < 0 || tests < 0) {
 		fail(name, 'could not find the integration job or its `npm run test:integration` step');
 	} else if (install < 0 || install > tests) {
-		fail(name, 'no `apt-get install … postgresql-client-16` before the integration tests');
+		fail(
+			name,
+			'the job must run `sh scripts/ci-local-postgres.sh` (which installs postgresql-client-16) before the integration tests'
+		);
 	} else if (signedBy < 0 || fingerprint < 0 || fingerprint > install) {
 		fail(
 			name,

@@ -56,8 +56,6 @@ const warnings: string[] = [];
  * then write `<image>@sha256:<digest>` and remove the entry.
  */
 const AWAITING_DIGEST = new Set<string>([
-	'.forgejo/workflows/ci.yml|postgres:16',
-	'.forgejo/workflows/release.yml|postgres:16',
 	'scripts/build-offline-bundle.sh|ubuntu:24.04',
 	// BunkerWeb stays tag-pinned on purpose: an offline bundle's loaded image has
 	// no digest in Docker's classic store, so a digest ref would make Compose pull.

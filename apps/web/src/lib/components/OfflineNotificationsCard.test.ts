@@ -210,6 +210,19 @@ async function until(cond: () => boolean, what: string): Promise<void> {
 	}
 	throw new Error(`timed out waiting for: ${what}`);
 }
+/** As {@link until}, for work outside the event loop's turns (a module
+ *  loading from disk): up to `ms` of real time, however busy the machine. A CI
+ *  runner with several jobs side by side failed the QR wait on turns alone.
+ *  performance.now is never faked here (fakeTimers fakes Date and timers). */
+async function untilReal(cond: () => boolean, what: string, ms = 15_000): Promise<void> {
+	const end = performance.now() + ms;
+	while (performance.now() < end) {
+		if (cond()) return;
+		await idle(1);
+	}
+	if (cond()) return;
+	throw new Error(`timed out waiting for: ${what}`);
+}
 function row(label: string): HTMLElement {
 	const li = [...card().querySelectorAll<HTMLElement>('ul > li')].find(
 		(l) => l.querySelector('span.font-semibold')?.textContent?.trim() === label
@@ -275,7 +288,10 @@ const statusCount = () => actions().filter((a) => a === 'status').length;
  *  (offlineNotify shares one as the page opens) never carries over. */
 let clock = Date.now();
 
-beforeAll(() => {
+beforeAll(async () => {
+	// The QR library the SimpleX row loads, loaded once here: its first load
+	// from disk is the slow part on a busy machine.
+	await import('qrcode');
 	// The same SHA-256, answered at once: WebCrypto answers on another thread,
 	// at a moment the card's steps below cannot wait for exactly.
 	vi.spyOn(crypto.subtle, 'digest').mockImplementation(
@@ -603,7 +619,7 @@ describe('v1.24.12: SimpleX and Blurt notes', () => {
 			'https://smp.example/a#/?v=1-4&srv=x'
 		);
 		expect(r.querySelector('a')!.getAttribute('href')).toBe('https://smp.example/a#/?v=1-4&srv=x');
-		await until(() => rowOf('simplex').querySelector('img') !== null, 'qr');
+		await untilReal(() => rowOf('simplex').querySelector('img') !== null, 'qr');
 		expect(rowOf('simplex').querySelector('img')!.getAttribute('src')).toMatch(
 			/^data:image\/svg\+xml;charset=utf-8,/
 		);
