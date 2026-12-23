@@ -295,6 +295,10 @@ line of their own; the go-ahead comes when every clearnet node and a majority of
   take on the busy runner.
 - The settings card's SimpleX test waits for its QR picture on real time (the library loads from
   disk), not on event-loop turns.
+- Installing PostgreSQL in the job also brings Debian 12's systemd (252), so the timer tests that
+  skipped without `systemd-analyze` now run in CI. One read only systemd 255's wording for the
+  second run ("Iteration #2:"; 252 says "Iter. #2:", per its `analyze-calendar.c`); it reads both,
+  and prints systemd's own answer if it ever cannot.
 - `order-by-text-alias-smoke` caught the snapshot check sorting `trade_transfers` by its text
   copy of `block_num`; it names the table's column now.
 

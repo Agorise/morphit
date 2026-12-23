@@ -155,10 +155,13 @@ describe('the weekly mirror timer, as systemd reads it', () => {
 			env: { ...process.env, TZ: 'UTC' }
 		});
 		if (r.error) return; // no systemd-analyze here
-		const at = [...r.stdout.matchAll(/(?:Next elapse|Iteration #2): \w+ (\S+ \S+) UTC/g)].map((m) =>
-			Date.parse(`${m[1]!.replace(' ', 'T')}Z`)
-		);
-		expect(at.length).toBe(2);
+		// The second run is labelled "Iteration #2:" by systemd 255 (Ubuntu 24.04)
+		// and "Iter. #2:" by systemd 252 (Debian 12; src/analyze/analyze-calendar.c
+		// at v252) — the CI container has 252 since v1.24.12 brought in Postgres.
+		const at = [
+			...r.stdout.matchAll(/(?:Next elapse|Iter(?:ation|\.) #2): \w+ (\S+ \S+) UTC/g)
+		].map((m) => Date.parse(`${m[1]!.replace(' ', 'T')}Z`));
+		expect(at.length, `systemd-analyze said:\n${r.stdout}`).toBe(2);
 		expect(at[1]! - at[0]!).toBe(7 * 86_400_000);
 	});
 	it('its description says how often it runs: weekly', () => {
