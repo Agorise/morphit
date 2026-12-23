@@ -39,7 +39,7 @@ import { PushSubscriptionStore } from './policy/pushSubscriptions.ts';
 import { PushSender } from './policy/pushSender.ts';
 import { PushQueueJanitor } from './policy/pushQueueJanitor.ts';
 import { PushEndpoints } from './api/push.ts';
-import { notifyConfigFromEnv, offeredChannels } from './notify/config.ts';
+import { BLURT_NOTE_AMOUNT, notifyConfigFromEnv, offeredChannels } from './notify/config.ts';
 import { keepOpening, openOfflineNotify } from './notify/opening.ts';
 import { NotifySigVerifier } from './notify/sig.ts';
 import { OfflineNotifyWorker, Presence } from './notify/worker.ts';
@@ -498,10 +498,31 @@ async function main(): Promise<void> {
 	// The store also opens when no channel is offered but addresses are still
 	// saved: users can then still see and delete them, and the worker still
 	// purges what has run its course.
-	const notifyCfg = await notifyConfigFromEnv(process.env, {
-		torSocks: cfg.hiddenServiceProxies.torSocks,
-		hiddenOnly: cfg.hiddenOnly
-	});
+	// v1.24.12: Blurt notes are 0.001 BLURT transfers from the relay's account
+	// with the note as memo (notify/channels/blurt.ts), signed with its active
+	// key — never while the key guard or the kill switch says not to sign.
+	const relayActiveWif = cfg.relayActiveKeyWif;
+	const notifyCfg = await notifyConfigFromEnv(
+		process.env,
+		{
+			torSocks: cfg.hiddenServiceProxies.torSocks,
+			hiddenOnly: cfg.hiddenOnly
+		},
+		{
+			from: cfg.relayAccount,
+			send: async (to, memo) => {
+				if (activeKeyGuard.signingRefused() || killSwitch?.isActive() === true)
+					throw new Error('signing is paused');
+				await blurt.broadcastTransfer({
+					from: cfg.relayAccount,
+					fromActiveWif: relayActiveWif,
+					to,
+					amountBlurt: BLURT_NOTE_AMOUNT,
+					memo
+				});
+			}
+		}
+	);
 	// The store may not open yet (the indexer's migration that makes its
 	// tables has not run, the database does not answer…): it is tried again
 	// until it opens, and offline notices then come on by themselves.

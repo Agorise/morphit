@@ -9,8 +9,8 @@ an instance does apply blocks from that time with an older release (a late upgra
 an older snapshot), v1.24.12 notices at start, stops before applying anything more, and its log
 (`trade_evidence_gap`) says how to go on.
 
-**Five gold stars everywhere, a trade proven by its BLURT transfer, and reviews that say why
-they did not count.**
+**Five gold stars everywhere, a trade proven by its BLURT transfer, offline notices on SimpleX
+and on Blurt, and an explorer that finds a block by its date.**
 
 - **A BLURT transfer proves a trade.** On 2026-12-22 a buyer's five-star review of a quick trade
   was refused: the two had exchanged four chat messages, short of the rule (at least 2 messages
@@ -52,6 +52,32 @@ they did not count.**
   open tab, even one in the background, so a tab left open kept every notice from going out.
   Now only a tab you are looking at counts: three minutes after you switch away, notices can go
   out again.
+- **Offline notices on SimpleX.** *Settings → Offline Notifications* now offers SimpleX Chat on
+  every site, beside Matrix, Session and XMPP. SimpleX has no user names: the card shows the
+  site's SimpleX address (a link, a QR code to scan with your phone, and a copy button) and a
+  code; connect to it in SimpleX Chat and send it the code. Notes come end-to-end encrypted, from
+  the site's own SimpleX bot.
+- **Offline notices on your Blurt account.** If you spend time on blurt.blog, your notes can go
+  to your Blurt account too: a tiny transfer (0.001 BLURT, paid by the site) with the note as its
+  memo, shown in your Blurt wallet and notifications. It is a checkbox, ticked by default once one
+  of your other apps is on; untick it to stop, or turn it on alone. Blurt is public: anyone can
+  see that the site sent your account a note, and when — never who wrote to you or what.
+- **The 🌱 beside your name on your profile.** A trader with fewer than four trades shows the
+  seedling beside his name on his profile page too, as on his order cards, until it goes by itself.
+- **The explorer finds a block by its date and time.** Type a date and time (UTC) in the
+  explorer's search, `2026-12-22 10:00`, and it opens the first block made then. It finds it in a
+  handful of reads from the chain head, by the method @khrom described on blurt.blog (with
+  @drakernoise's refinement): Blurt makes a block every 3 seconds, so the time left says how far
+  to jump.
+- **BLURT's price and the network fees, under the explorer's search.** Two cards: BLURT in USD,
+  BTC and XMR, and the fees every transaction pays (the flat fee per operation and the fee per
+  kilobyte, as the chain sets them). Both are taken every 4 hours, and say when they were taken
+  and when the next will be.
+- **PayJoin v2.** Bitcoin's PayJoin has a newer version (BIP 77, "v2") that needs no server of
+  your own: the two wallets meet through a relay mailbox and need not be online at once. The
+  share form now takes your wallet's whole payment link (`bitcoin:…?pj=…`) or its PayJoin URL, of
+  either version, checks it is for the address you share, and builds the buyer's link the way v2
+  wallets expect.
 - **The order cards lose a line.** "New account, large order: trade a small part first" is no
   longer shown on order cards. The size limit for new accounts is unchanged: the posting and
   editing forms still explain it and refuse a larger order.
@@ -64,7 +90,24 @@ they did not count.**
 
 **Install before 5 January 2027, 00:00 UTC** (see the top). Migration v78 adds the
 `trade_transfers` table, the `indexer_state.trade_evidence_through_block` marker and
-`feedback.proven_by_transfer`; it is quick. Nothing to configure.
+`feedback.proven_by_transfer`; v79 lets the offline-notice table hold the two new apps. Both are
+quick. Nothing to configure.
+
+**SimpleX notes need nothing from you.** The upgrade installs SimpleX's own program
+(`simplex-chat` v7.1.10, its SHA-256 checked; about 90 MB, from the offline bundle when the
+upgrade brought one, else from SimpleX's GitHub release, through Tor if the direct download fails,
+or only through Tor on a zero-clearnet site) as the service `morphit-simplex`, waits for it to
+answer, and only then has the relay offer SimpleX. It listens on `127.0.0.1` only and reaches
+SimpleX's servers through your Tor. If it does not answer, it is stopped, SimpleX is not offered,
+and the next upgrade tries again; nothing else is affected. `sudo morphit-ops offline-notify` has
+a small SimpleX entry, like Session's: *Set up SimpleX* (does it now and shows the bot's address),
+then *Change SimpleX*: keep it, make a new SimpleX bot (a new address; users link again), or turn
+it off. docs/OPERATIONS.md §54.5.
+
+**Blurt notes are paid by your relay's account**: 0.001 BLURT plus the network fee each, at most
+200 a day for all users together (`MORPHIT_NOTIFY_BLURT_DAILY_MAX`); keep the account funded.
+Off: `MORPHIT_NOTIFY_BLURT=off`. docs/OPERATIONS.md §54.6.
+`sudo morphit-ops offline-notify status` shows both.
 
 If an indexer an older release ran past the activation time starts on v1.24.12, it stops with
 `trade_evidence_gap`. Two ways on: `sudo morphit-ops fast-sync`, from a snapshot made by
@@ -161,6 +204,71 @@ line of their own; the go-ahead comes when every clearnet node and a majority of
 - Tests: `FundsSentModal.amountAsk.test.ts` (3), `chatMessageEcx.test.ts` (+2),
   `AddressShareModal.account.test.ts` and `address-share-modal-ux-smoke` re-aimed,
   `offlineNotify.test.ts` (+1). Each seen failing on a broken copy.
+
+### Offline notices: SimpleX and Blurt (`apps/relay/src/notify/`)
+
+- Channels `simplex` and `blurt` (`addresses.ts`; migration v79 widens
+  `offline_notify_channels.channel`). `config.ts`: `MORPHIT_NOTIFY_SIMPLEX_PORT` (needs Tor),
+  `MORPHIT_NOTIFY_BLURT` / `MORPHIT_NOTIFY_BLURT_DAILY_MAX` (default 200), `BlurtNoteSender`;
+  the order in the card: Matrix, Session, SimpleX, XMPP, Telegram, email, Blurt.
+- `channels/simplex.ts` (new): the bot API of SimpleX's CLI over its localhost WebSocket
+  (Node's own `WebSocket`; `{corrId, cmd}` → `{corrId, resp}`): `/user`, `/_show_address` or
+  `/_address`, `/_address_settings` (auto-accept), `/_send @<contact> json …`, and the
+  `newChatItems` event for codes. Commands checked against SimpleX v7.1.10's `bots/api`.
+- `channels/blurt.ts` (new): a 0.001 BLURT transfer from the relay's account with the note as
+  memo (`main.ts` signs it, never while `ActiveKeyGuard.signingRefused()` or the kill switch),
+  the daily cap counted before sending.
+- Store: Telegram's link-by-code generalised (`beginBotLink`, `botCodeWaiting`, `linkBotChat`;
+  Telegram's own keep their keys). Blurt: `setBlurt`; on by default once another channel is on
+  (`verifiedChannels`); off kept as a row with no address that the clean-up never expires and
+  that alone keeps no queue or links. The API's status shows the default only where the site
+  offers Blurt; "set blurt" turns it on, "remove blurt" off; cancel keeps "off".
+- Worker: SimpleX codes heard on the bot's events (the Telegram rules: only a match answered, five
+  wrong codes from a contact and it is ignored for a day).
+- `adminCli.ts`: status reports SimpleX's port and Blurt's sender and cap; `check simplex` asks the
+  bot for its address; no test note to either.
+- Web: `OfflineNotificationsCard.svelte` — SimpleX (code, link, QR as an image, copy) and the
+  Blurt checkbox (shows what the relay says after every change, also a failed one);
+  `offlineNotify.ts` `startBotLink`, `setBlurtNotes`, `isSimplexAddress` (only SimpleX's link
+  forms are linked to). i18n: 12 keys and the FAQ entry, 10 languages.
+- Ops: `lib/simplexBotHeal.ts` (new; the after-restart unit, after the Kubo update; a fresh
+  install's end) with `ops/systemd/morphit-simplex.service` (new); `build-offline-bundle.sh`
+  carries `vendor/simplex/`; `offline-notify` lists SimpleX and Blurt in its status and has the
+  SimpleX entry (`setupSimplex`; `setSimplexWanted`, `forgetSimplexProfile`).
+- Tests: `offlineNotifySimplexBlurt.test.ts` (21, with a stand-in socket and with Node's own WebSocket), the endpoint tests
+  (+5), `offline-notify-store-smoke` (+7, Postgres), the card (+7), the signature parity test
+  (+3 requests), `simplexBotHeal.test.ts` (20, with a real WebSocket handshake),
+  `offlineNotifyAutoChannels.test.ts` (3), `offlineNotifySimplexWizard.test.ts` (7),
+  `afterRestartBound` counts every step. Each seen failing
+  on a broken copy.
+
+### Explorer: a block by its date, price and fee cards
+
+- `apps/indexer/src/blurt/blockAtTime.ts` (new): from the head, by block headers only; the
+  bounds `A ≥ b − ⌊(t_b − T)/3⌋` (when `t_b ≥ T`) and `A ≤ b + ⌈(T − t_b)/3⌉`, then bisection
+  after 8 rounds; at most 48 reads. `GET /v1/chain/block-at` (docs/API.md), answers well behind
+  the head cached.
+- `api/explorerMarket.ts` (new): `GET /v1/explorer-market`, one snapshot every 4 hours (a failed
+  part again after 10 minutes) from the instance's own price feeds and the chain's fees.
+- Web: the search takes a UTC date and time (`parseUtcDateTime`); two cards with "updated" and
+  "next update" times. i18n ×10.
+- Tests: `blockAtTime.test.ts` (9), `chainBlockAt.test.ts`, `explorerMarket.test.ts` (5),
+  `search.test.ts` (+3), `market.test.ts`.
+
+### PayJoin v2 (BIP 77)
+
+- `chat/payload.ts`: `parsePayjoinInput` takes a whole `bitcoin:` link (its `pj`, case-
+  insensitive) or a bare PayJoin URL, checks the link is for the shared address (bech32 compared
+  case-insensitively), allows `https` or `http` to an `.onion`; `isPayjoinV2Url` (the mailbox's
+  fragment parameters `RK1`/`OH1`/`EX1`). `buildPaymentUri` writes `pj` last, percent-encoded
+  (its `#` as `%23`), with `pjos=0`.
+- `AddressShareModal.svelte`: the field takes either; a v2 link says so. i18n ×10.
+- Tests: `payjoinV2.test.ts` (9); `payjoin-uri-wire-shape` smoke still passes.
+
+### Profile
+
+- The 🌱 beside the profile's name while the trader has fewer than four trades
+  (`profile-new-trader`); `reputation-line-smoke` checks it.
 
 ### CI (a request from the Agorise server admin)
 

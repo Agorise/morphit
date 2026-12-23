@@ -881,16 +881,22 @@
 				</div>
 			{/if}
 		</div>
-		<h1 dir="auto" class="font-display text-3xl font-extrabold">
-			{effectiveDisplayName}
-		</h1>
+		<!-- v1.24.12: the 🌱 sits beside the name, as on the order cards, until
+		     the fourth trade removes it (a trader: "on my profile page, I do not
+		     see the seedling icon, and I think it should be there, next to my
+		     name"). -->
+		<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+			<h1 dir="auto" class="font-display text-3xl font-extrabold">
+				{effectiveDisplayName}
+			</h1>
+			{#if profileTrades !== null && profileTrades < 4}
+				<span data-testid="profile-new-trader"><NewTraderChip /></span>
+			{/if}
+		</div>
 		{#if profileTrades !== null}
 			<!-- v1.24.12: the same reputation line as on order cards and in the
-			     chat header (🌱, five gold stars, reviews, trades). -->
+			     chat header (five gold stars, reviews, trades). -->
 			<div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="profile-rep-line">
-				{#if profileTrades < 4}
-					<NewTraderChip />
-				{/if}
 				<TradeRepCluster
 					tradeCount={profileTrades}
 					rating={reputationScore}

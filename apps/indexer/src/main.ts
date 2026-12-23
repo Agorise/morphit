@@ -70,6 +70,7 @@ import { jsonWrites } from '$api/middleware/jsonWrites';
 import { healthRoute, INDEXER_VERSION } from '$api/health';
 import { morphitUserAgent } from '$blurt/userAgent';
 import { instanceRoute } from '$api/instance';
+import { explorerMarketRoute } from '$api/explorerMarket';
 import { chainFeeRoute } from '$api/chainFee';
 import { instancesRoute } from '$api/instances';
 import { instancesStreamRoute } from '$api/instancesStream';
@@ -721,6 +722,22 @@ async function main(): Promise<void> {
 	chainFeeApp.use('*', rateLimit('resource', config.resourceRatePerMin));
 	chainFeeApp.route('/', chainFeeRoute(blurt, config));
 	app.route('/v1/chain-fee', chainFeeApp);
+
+	// GET /v1/explorer-market — the block explorer's price and fee cards
+	// (v1.24.12): one snapshot every 4 hours, served to every visitor alike.
+	const explorerMarketApp = new Hono();
+	explorerMarketApp.use('*', rateLimit('resource', config.resourceRatePerMin));
+	explorerMarketApp.route(
+		'/',
+		explorerMarketRoute({
+			blurt,
+			blurtPrice: priceSource,
+			btcPrice: multiAssetSources.get('BTC') ?? null,
+			xmrPrice: multiAssetSources.get('XMR') ?? null,
+			denomination: config.priceFeedDenominationFiat
+		})
+	);
+	app.route('/v1/explorer-market', explorerMarketApp);
 
 	const listingFeeApp = new Hono();
 	listingFeeApp.use('*', rateLimit('resource', config.resourceRatePerMin));

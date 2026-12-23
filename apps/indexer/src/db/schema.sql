@@ -3850,3 +3850,14 @@ COMMENT ON COLUMN indexer_state.trade_evidence_through_block IS
 ALTER TABLE feedback ADD COLUMN IF NOT EXISTS proven_by_transfer BOOLEAN NOT NULL DEFAULT FALSE;
 COMMENT ON COLUMN feedback.proven_by_transfer IS
     'The review was admitted on a BLURT transfer between the two about the cited order, not a two-way conversation (v78).';
+
+-- ─── v79: offline notices on SimpleX and to a Blurt account (v1.24.12) ───
+-- Two more channels (relay notify/): 'simplex' (the relay's own SimpleX bot,
+-- linked by a code she sends it, like Telegram) and 'blurt' (a 0.001 BLURT
+-- transfer with a memo, from the relay's account, to her own Blurt account).
+-- A 'blurt' row with no address and no verified time records that she turned
+-- Blurt notes off; no row at all means the default (on, once any other
+-- channel is on).
+ALTER TABLE offline_notify_channels DROP CONSTRAINT IF EXISTS offline_notify_channels_channel_check;
+ALTER TABLE offline_notify_channels ADD CONSTRAINT offline_notify_channels_channel_check
+    CHECK (channel IN ('email', 'matrix', 'xmpp', 'telegram', 'session', 'simplex', 'blurt'));

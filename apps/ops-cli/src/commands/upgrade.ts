@@ -159,6 +159,7 @@ import { runAsync, runSpinning, showOutput, sleepMs, systemctlSpinning } from '.
 import { healIpfsPrivacy } from '../lib/ipfsPrivacyHeal.ts';
 import { healIpfsGc } from '../lib/ipfsGcHeal.ts';
 import { heal as healKubo } from '../lib/kuboVersionHeal.ts';
+import { heal as healSimplexBot } from '../lib/simplexBotHeal.ts';
 import {
 	fetchFrontendBaseThroughTor,
 	realBaseFetchRuntime,
@@ -6519,6 +6520,12 @@ export function afterRestartHealSteps(): Array<[string, () => Promise<void>]> {
 		// download through Tor can take minutes, and after the bridges heal, so
 		// a zero-clearnet server's Tor works.
 		['the IPFS (Kubo) update', () => reportHeal(healKubo(healCtx(), selfHealInstallDir()))],
+		// v1.24.12 (lib/simplexBotHeal.ts): the site's SimpleX bot for offline
+		// notices — installed (the bundle's, else downloaded and checked against
+		// its SHA-256), running and answering before the relay offers SimpleX;
+		// else the previous program, else stopped and not offered. After the
+		// Kubo update, for the same reason (a download through Tor).
+		['the SimpleX bot', () => reportHeal(healSimplexBot(healCtx(), selfHealInstallDir()))],
 		// last — up to about four minutes of Tor checks, which the
 		// self-heal child (killed at 300 s) cannot always afford after the
 		// tor-only OS heal, and it may restart Docker, so it waits for the

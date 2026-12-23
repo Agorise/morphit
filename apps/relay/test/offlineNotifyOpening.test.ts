@@ -128,6 +128,8 @@ describe.skipIf(!DB_TESTS)('offline notices: the store opens once the migration 
 			matrix: { homeserver: hs.url, accessToken: hs.token, userId: hs.bot },
 			xmpp: null,
 			telegram: null,
+			simplex: null,
+			blurt: null,
 			session: null,
 			off: {}
 		};
@@ -230,6 +232,8 @@ describe.skipIf(!DB_TESTS)('offline notices: the store opens once the migration 
 			matrix: null,
 			xmpp: null,
 			telegram: null,
+			simplex: null,
+			blurt: null,
 			session: null,
 			off: {}
 		} as NotifyConfig;

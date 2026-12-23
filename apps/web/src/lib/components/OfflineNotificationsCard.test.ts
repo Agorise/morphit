@@ -70,7 +70,7 @@ vi.mock('$lib/blurt/ops/profile', async () => {
 	return { getUserBlurtAccount: () => get(h.account), blurtAccountName: h.account };
 });
 
-type State = 'on' | 'pending';
+type State = 'on' | 'pending' | 'off';
 interface Row {
 	state: State;
 	prev: boolean;
@@ -81,6 +81,7 @@ const relay = {
 	log: [] as Array<{ action: string; body: Record<string, unknown> }>,
 	override: {} as Record<string, (b: Record<string, unknown>) => [number, unknown] | undefined>,
 	telegramCode: '87654321' as unknown,
+	simplexBot: 'https://smp.example/a#/?v=1-4&srv=x' as unknown,
 	/** Holds the next request for `action` until `open()` (a slow network). */
 	gate: null as null | { action: string; wait: Promise<void>; open: () => void },
 	hold(action: string) {
@@ -107,6 +108,7 @@ const relay = {
 		this.log = [];
 		this.override = {};
 		this.telegramCode = '87654321';
+		this.simplexBot = 'https://smp.example/a#/?v=1-4&srv=x';
 		this.gate = null;
 	},
 	answer(action: string, b: Record<string, unknown>): [number, unknown] {
@@ -114,15 +116,22 @@ const relay = {
 		if (o) return o;
 		const c = String(b.channel);
 		switch (action) {
-			case 'status':
-				return [
-					200,
-					{
-						status: 'ok',
-						channels: [...this.rows].map(([channel, r]) => ({ channel, state: r.state }))
-					}
-				];
+			case 'status': {
+				const channels = [...this.rows].map(([channel, r]) => ({ channel, state: r.state }));
+				// v1.24.12, as the relay: Blurt notes on by default once another app is on.
+				if (!this.rows.has('blurt') && channels.some((x) => x.state === 'on'))
+					channels.push({ channel: 'blurt', state: 'on' });
+				return [200, { status: 'ok', channels }];
+			}
 			case 'set': {
+				if (c === 'blurt') {
+					this.rows.set('blurt', { state: 'on', prev: false });
+					return [200, { status: 'blurt_on' }];
+				}
+				if (c === 'simplex') {
+					this.rows.set('simplex', { state: 'pending', prev: false });
+					return [200, { status: 'simplex_code', code: '24681357', bot: this.simplexBot }];
+				}
 				const had = this.rows.get(c);
 				this.rows.set(c, { state: 'pending', prev: had?.state === 'on' || had?.prev === true });
 				return c === 'telegram'
@@ -138,6 +147,7 @@ const relay = {
 			}
 			case 'remove':
 				if (c === 'all') this.rows.clear();
+				else if (c === 'blurt') this.rows.set('blurt', { state: 'off', prev: false });
 				else this.rows.delete(c);
 				return [200, { status: 'removed' }];
 			case 'cancel': {
@@ -554,6 +564,135 @@ describe('Telegram', () => {
 		vi.advanceTimersByTime(5 * 60_000);
 		await idle();
 		expect(actions().length).toBe(n);
+	});
+});
+
+describe('v1.24.12: SimpleX and Blurt notes', () => {
+	const offerNew = () => {
+		(relay.offer as { channels: unknown[] }).channels.push(
+			{ id: 'simplex' },
+			{ id: 'blurt', bot: 'site-relay' }
+		);
+	};
+
+	it('shows SimpleX after Session and Blurt last', async () => {
+		offerNew();
+		await render();
+		const labels = [...card().querySelectorAll('ul > li span.font-semibold')].map((x) =>
+			x.textContent?.trim()
+		);
+		expect(labels).toEqual(
+			['matrix', 'session', 'simplex', 'xmpp', 'telegram', 'email', 'blurt'].map((c) =>
+				translate(`settings.offline_notify.channel.${c}`)
+			)
+		);
+	});
+
+	it('SimpleX: the code, the bot address (link, copy, QR picture), then on — and no "change address"', async () => {
+		offerNew();
+		fakeTimers();
+		await render();
+		await click(button(rowOf('simplex'), 'simplex_connect'));
+		await until(
+			() => rowOf('simplex').querySelector('[data-testid="simplex-code"]') !== null,
+			'code'
+		);
+		const r = rowOf('simplex');
+		expect(r.querySelector('[data-testid="simplex-code"]')!.textContent!.trim()).toBe('24681357');
+		expect(r.querySelector('[data-testid="simplex-address"]')!.textContent!.trim()).toBe(
+			'https://smp.example/a#/?v=1-4&srv=x'
+		);
+		expect(r.querySelector('a')!.getAttribute('href')).toBe('https://smp.example/a#/?v=1-4&srv=x');
+		await until(() => rowOf('simplex').querySelector('img') !== null, 'qr');
+		expect(rowOf('simplex').querySelector('img')!.getAttribute('src')).toMatch(
+			/^data:image\/svg\+xml;charset=utf-8,/
+		);
+		expect(relay.log.find((l) => l.action === 'set')!.body.channel).toBe('simplex');
+		// Her code reached the bot: the next look finds it on.
+		relay.rows.set('simplex', { state: 'on', prev: false });
+		await advance(6000);
+		await until(() => rowOf('simplex').textContent!.includes('✓'), 'simplex on');
+		expect(rowOf('simplex').querySelector('[data-testid="simplex-code"]')).toBeNull();
+		expect(hasButton(rowOf('simplex'), 'change')).toBe(false);
+		expect(hasButton(rowOf('simplex'), 'turn_off')).toBe(true);
+	});
+
+	it('SimpleX: an address that is not a SimpleX link is never linked to', async () => {
+		offerNew();
+		relay.simplexBot = 'javascript:alert(1)';
+		await render();
+		await click(button(rowOf('simplex'), 'simplex_connect'));
+		expect(rowOf('simplex').querySelector('a')).toBeNull();
+		expect(rowOf('simplex').textContent).toContain('errors.failed');
+	});
+
+	it('Blurt: checked by default once another app is on; unticking turns it off, ticking on again', async () => {
+		offerNew();
+		relay.rows.set('email', { state: 'on', prev: false });
+		await render();
+		const box = () =>
+			rowOf('blurt').querySelector<HTMLInputElement>('[data-testid="offline-notify-blurt"]')!;
+		expect(box().checked).toBe(true);
+		expect(rowOf('blurt').querySelector('[data-testid="offline-notify-blurt-later"]')).toBeNull();
+		expect(rowOf('blurt').textContent).toContain('site-relay');
+		expect(rowOf('blurt').textContent).toContain('grandma');
+		box().checked = false;
+		box().dispatchEvent(new Event('change', { bubbles: true }));
+		await idle();
+		expect(relay.log.filter((l) => l.action === 'remove').map((l) => l.body.channel)).toEqual([
+			'blurt'
+		]);
+		await until(() => !box().checked, 'unchecked');
+		box().checked = true;
+		box().dispatchEvent(new Event('change', { bubbles: true }));
+		await idle();
+		expect(relay.log.filter((l) => l.action === 'set').map((l) => l.body.channel)).toEqual([
+			'blurt'
+		]);
+		await until(() => box().checked, 'checked again');
+	});
+
+	it('Blurt: the box shows what the site says, also after a change that failed', async () => {
+		offerNew();
+		relay.rows.set('email', { state: 'on', prev: false });
+		relay.override.remove = () => [503, { status: 'busy' }];
+		await render();
+		const box = () =>
+			rowOf('blurt').querySelector<HTMLInputElement>('[data-testid="offline-notify-blurt"]')!;
+		box().checked = false;
+		box().dispatchEvent(new Event('change', { bubbles: true }));
+		await idle();
+		expect(box().checked).toBe(true);
+		expect(rowOf('blurt').textContent).toContain('errors.busy');
+		// Off, as the site keeps it: still off after leaving and coming back.
+		relay.override = {};
+		relay.rows.set('blurt', { state: 'off', prev: false });
+		await leave();
+		await render();
+		expect(box().checked).toBe(false);
+	});
+
+	it('Blurt with no other app on: ticked, says when it starts, and can start now on its own', async () => {
+		offerNew();
+		await render();
+		const r = () => rowOf('blurt');
+		expect(
+			r().querySelector<HTMLInputElement>('[data-testid="offline-notify-blurt"]')!.checked
+		).toBe(true);
+		expect(r().querySelector('[data-testid="offline-notify-blurt-later"]')).not.toBeNull();
+		await click(button(r(), 'blurt_only'));
+		expect(relay.rows.get('blurt')?.state).toBe('on');
+		await until(
+			() => r().querySelector('[data-testid="offline-notify-blurt-later"]') === null,
+			'on'
+		);
+	});
+
+	it('Blurt turned off on a site that no longer offers it: nothing left to turn off', async () => {
+		relay.rows.set('blurt', { state: 'off', prev: false });
+		relay.rows.set('email', { state: 'on', prev: false });
+		await render();
+		expect(() => rowOf('blurt')).toThrow(/no row/);
 	});
 });
 

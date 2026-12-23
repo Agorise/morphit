@@ -14989,7 +14989,10 @@ live at once.
 **What your users get.** In *Settings → Offline Notifications* a user can give
 one or more of her own addresses — Matrix, Session, XMPP, Telegram, email — and
 confirm each with a code sent to it (for Telegram the other way round: she
-sends the bot a code). When someone sends her a chat message
+sends the bot a code). Since v1.24.12 two more need nothing from you:
+**SimpleX** (your site's own SimpleX bot, which every upgrade installs and
+keeps running, §54.5) and **her own Blurt account** (a 0.001 BLURT transfer
+from your relay's account with the note as its memo, §54.6). When someone sends her a chat message
 while she is away, your site sends her a short note there, in her language:
 
 > Someone just sent you a chat message on Vigilante Trading. Open it here to read it and reply: https://vigilante.trading/es/chat?n=…
@@ -15224,6 +15227,80 @@ address comes back, so a change never leaves her without notes.
 - "Too many codes today": the limits above; they reset at midnight UTC.
 - A Telegram chat that sends the bot five wrong codes is ignored for a day
   (a relay restart forgets this); the bot never answers a wrong code.
+
+### 54.5 SimpleX (v1.24.12) — your site's own SimpleX bot
+
+SimpleX Chat has no phone numbers and no user names. Your site runs its own
+SimpleX bot: SimpleX's command-line program (`simplex-chat`, its release
+pinned by SHA-256) as the service `morphit-simplex`, under its own user, with
+its profile in `/var/lib/morphit-simplex` (0700). **There is nothing to set
+up**: `sudo morphit-ops upgrade` (and a fresh install, at its end) installs it
+— from the offline bundle when the upgrade brought one, else from SimpleX's
+GitHub release, directly or through Tor (a zero-clearnet site: through Tor
+only) — makes its settings (`/etc/morphit/simplex.env`: its local port, your
+Tor's SOCKS address, and its name, your site's name with `_notes`), starts it
+and waits for it to answer, and only then tells the relay
+(`MORPHIT_NOTIFY_SIMPLEX_PORT` in `/etc/morphit/relay-notify.env`) and restarts
+it. A new program the bot does not answer on is replaced by the previous one;
+a bot that still does not answer is stopped and SimpleX is not offered (the
+other apps are unaffected), and the next upgrade tries again.
+
+- **Network.** The bot's WebSocket listens on `127.0.0.1` only (the relay talks
+  to it there; it has no password, so it must never be reachable from outside
+  this server). Everything the bot sends goes through your Tor
+  (`--socks-proxy`): SimpleX's servers never see your server's address.
+- **How a user links it.** The card shows the bot's SimpleX address (a link, a
+  QR code to scan with the phone, and a copy button) and a code; she connects
+  to the bot in SimpleX Chat and sends it the code. The bot accepts every
+  contact request by itself; the relay keeps the contact's number, sealed, as
+  her address, and reads nothing else she sends. A contact that sends five
+  wrong codes is ignored for a day, as on Telegram.
+- **What SimpleX sees.** Notes are end-to-end encrypted, as all SimpleX
+  messages: the SimpleX servers that carry them see neither your site nor her.
+- **The wizard.** `sudo morphit-ops offline-notify` → *Set up SimpleX* runs the
+  same setup the upgrade does, right now, and shows the bot's SimpleX address.
+  Once it is on, *Change SimpleX* offers: keep it; **make a new SimpleX bot**
+  (a new identity and address: the old profile and every SimpleX link users
+  saved are deleted, and they link SimpleX again); or **turn SimpleX off**
+  (users' SimpleX links are deleted, `MORPHIT_NOTIFY_SIMPLEX=off` is written and
+  the bot stopped; its profile is kept).
+- **Its state.** `sudo systemctl status morphit-simplex`,
+  `sudo journalctl -u morphit-simplex -n 50 --no-pager`;
+  `sudo morphit-ops offline-notify status` shows whether the relay offers it.
+  The profile folder holds the bot's SimpleX identity and its contacts: keep
+  it, or users must link SimpleX again.
+- **Not wanted.** The wizard's *Turn SimpleX off*, or by hand: add
+  `MORPHIT_NOTIFY_SIMPLEX=off` to `/etc/morphit/relay-notify.env`, then
+  `sudo morphit-ops upgrade --heals`: the
+  bot is stopped and turned off, the relay no longer offers it, and its folder
+  is kept (turning it on again keeps the same SimpleX address). Only x64
+  servers can offer it (SimpleX publishes its program for x64 only).
+
+### 54.6 Blurt notes (v1.24.12) — to the user's own Blurt account
+
+A user who spends time on blurt.blog can have her notes sent to her Blurt
+account too. Each note is a **transfer of 0.001 BLURT from your relay's account
+to hers, with the note as its memo**: blurt.blog and the Blurt wallets show an
+incoming transfer and its memo. Her account is the address (the request is
+signed with her key), so there is no code. In the card it is a checkbox, **on
+by default once she has turned on any other app**; she can untick it, and that
+choice is kept. She can also turn Blurt notes on alone.
+
+- **Your relay pays** for each note: the 0.001 BLURT and the network fee (the
+  flat fee per operation and the fee per kilobyte; the explorer page shows the
+  current ones). At most `MORPHIT_NOTIFY_BLURT_DAILY_MAX` notes a day are sent
+  this way, for all users together (default 200); past it, a note still reaches
+  a user's other apps. Keep the relay's account funded (§47).
+- **Public on the chain.** Anyone can see that your relay's account sent her
+  account a note, and when — never who wrote to her or what they said (the memo
+  is the same short note every app gets). The card says so.
+- **Signed with the relay's active key**, never while the relay refuses to sign
+  (its key no longer matches the chain's, or the kill-switch is on); then the
+  note goes to her other apps only.
+- **Not wanted.** `MORPHIT_NOTIFY_BLURT=off` (or
+  `MORPHIT_NOTIFY_BLURT_DAILY_MAX=0`) in `/etc/morphit/relay-notify.env`, then
+  `sudo systemctl restart morphit-relay`. Users who had it see it as no longer
+  offered.
 
 ---
 

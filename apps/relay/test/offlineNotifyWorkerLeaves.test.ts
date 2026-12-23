@@ -93,6 +93,8 @@ describe('offline notices: slow leaves never hold up the notices', () => {
 			session: null,
 			xmpp: null,
 			telegram: null,
+			simplex: null,
+			blurt: null,
 			email: { host: 'mail.example' },
 			policy: { torSocks: '', hiddenOnly: false }
 		} as unknown as NotifyConfig;

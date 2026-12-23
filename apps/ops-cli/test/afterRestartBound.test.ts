@@ -10,6 +10,10 @@
  * at its limit, and the fetch fits its pull into what the unit has left.
  */
 import { TOR_BRIDGES_HEAL_MAX_MS } from '../src/lib/torBridgesHeal.ts';
+import { KUBO_HEAL_MAX_MS } from '../src/lib/kuboVersionHeal.ts';
+import { SIMPLEX_HEAL_MAX_MS } from '../src/lib/simplexBotHeal.ts';
+import { TOR_VERSION_HEAL_MAX_MS } from '../src/lib/torVersionHeal.ts';
+import { TOR_REPO_HEAL_MAX_MS } from '../src/lib/torProjectRepoHeal.ts';
 import { describe, expect, it } from 'vitest';
 import {
 	AFTER_RESTART_WAIT_MS,
@@ -126,7 +130,12 @@ describe('the after-restart unit is never killed in the middle of its work', () 
 			AFTER_RESTART_WAIT_MS +
 			AFTER_RESTART_ANSWER_MS +
 			EARLY_HEALS_MAX_MS +
+			TOR_VERSION_HEAL_MAX_MS +
+			TOR_REPO_HEAL_MAX_MS +
 			TOR_BRIDGES_HEAL_MAX_MS +
+			KUBO_HEAL_MAX_MS +
+			// v1.24.12: the SimpleX bot.
+			SIMPLEX_HEAL_MAX_MS +
 			WEB_HEAL_IDLE_MAX_MS +
 			EGRESS_HEAL_MAX_MS +
 			BASE_FETCH_TIMEOUT_MS +

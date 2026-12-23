@@ -1,0 +1,72 @@
+[Unit]
+Description=Morphit SimpleX bot — offline notices on SimpleX Chat (local WebSocket for the relay)
+Documentation=https://git.agorise.net/agorise/morphit
+# v1.24.12. SimpleX's own command-line program (simplex-chat, its release
+# pinned by SHA-256 in apps/ops-cli/src/lib/simplexBotHeal.ts) run as the site's
+# SimpleX bot. `morphit-ops upgrade` installs it, writes /etc/morphit/simplex.env
+# and this unit, and turns it on; the relay (notify/channels/simplex.ts) talks
+# to it on 127.0.0.1 only. Everything it sends goes through this server's Tor:
+# SimpleX's servers never see the site's address.
+#
+# Operators who do not want it: MORPHIT_NOTIFY_SIMPLEX=off in
+# /etc/morphit/relay-notify.env, then `sudo morphit-ops upgrade --heals`.
+After=network-online.target tor.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=morphit-simplex
+Group=morphit-simplex
+# simplex-chat keeps its profile under $HOME unless told otherwise.
+Environment=HOME=/var/lib/morphit-simplex
+WorkingDirectory=/var/lib/morphit-simplex
+# MORPHIT_SIMPLEX_PORT, MORPHIT_SIMPLEX_SOCKS (this server's Tor) and
+# MORPHIT_SIMPLEX_NAME (the bot's name, used once, when its profile is made).
+EnvironmentFile=/etc/morphit/simplex.env
+# -p: the WebSocket bot API, on localhost only (SimpleX: runLocalTCPServer).
+# --socks-proxy: every connection through Tor (socks-mode "always").
+# --create-bot-display-name: the profile on the first start (a bot; files off).
+# -y: SimpleX's own database migrations on an update.
+ExecStart=/usr/local/bin/simplex-chat \
+    -d /var/lib/morphit-simplex/bot \
+    -p ${MORPHIT_SIMPLEX_PORT} \
+    --socks-proxy=${MORPHIT_SIMPLEX_SOCKS} \
+    --create-bot-display-name ${MORPHIT_SIMPLEX_NAME} \
+    -y
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# ─── Hardening ──────────────────────────────────────────────────
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/morphit-simplex
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+LimitCORE=0
+ProtectProc=invisible
+ProcSubset=pid
+UMask=0077
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

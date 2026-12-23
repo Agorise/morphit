@@ -32,6 +32,7 @@ import { dispatch, errorClass, withTimeout } from './dispatch.ts';
 import type { DueNotice, OfflineNotifyStore } from './store.ts';
 import { render } from './text.ts';
 import { codeInTelegramText, pollTelegram, sendTelegram } from './channels/telegram.ts';
+import { simplexBot, type SimplexBot, type SimplexIncoming } from './channels/simplex.ts';
 import { MatrixTimeoutError } from './channels/matrix.ts';
 import { drainLeaves } from './leaves.ts';
 
@@ -122,12 +123,19 @@ export class OfflineNotifyWorker {
 	/** Telegram chats that sent wrong codes: chat id → tries, and since when. */
 	private readonly tgTries = new Map<string, { n: number; since: number }>();
 
+	/** v1.24.12: the SimpleX bot, heard for link codes. */
+	private readonly sx: SimplexBot | null;
+	private sxHeard = false;
+
 	constructor(
 		private readonly cfg: NotifyConfig,
 		private readonly store: OfflineNotifyStore,
 		readonly presence: Presence,
-		private readonly now: () => Date = () => new Date()
-	) {}
+		private readonly now: () => Date = () => new Date(),
+		simplex?: SimplexBot
+	) {
+		this.sx = cfg.simplex ? (simplex ?? simplexBot(cfg.simplex.port)) : null;
+	}
 
 	/** Runs whenever there is a store — with no channel offered it still
 	 *  purges what has run its course, and sends nothing. */
@@ -164,6 +172,15 @@ export class OfflineNotifyWorker {
 			}
 			if (this.cfg.telegram && !this.tgPolling && (await this.store.telegramCodeWaiting(now))) {
 				void this.pollTelegramWhileWaiting();
+			}
+			// v1.24.12: the SimpleX bot pushes what it gets; stay connected
+			// (again, after the bot restarted) so a code is heard when sent.
+			if (this.sx !== null) {
+				if (!this.sxHeard) {
+					this.sxHeard = true;
+					this.sx.onIncoming((m) => void this.simplexText(m));
+				}
+				await this.sx.keepListening();
 			}
 			// Last, and one pass at most (leaves.ts): the notices never wait
 			// for a homeserver that is slow to let the bot leave a room.
@@ -276,6 +293,41 @@ export class OfflineNotifyWorker {
 			if (this.tgTries.size > 100_000) this.tgTries.clear();
 			this.tgTries.set(chatId, { n: 1, since: nowMs });
 		} else t.n++;
+	}
+
+	/**
+	 * v1.24.12: a text sent to the SimpleX bot. As with Telegram: only a
+	 * matching code is answered, a wrong one counts against that contact, a
+	 * message sent before the code existed never matches. Never throws.
+	 */
+	async simplexText(m: SimplexIncoming): Promise<void> {
+		const sx = this.sx;
+		if (sx === null) return;
+		try {
+			const key = `simplex:${m.contactId}`;
+			const nowMs = this.now().getTime();
+			if (this.tgIgnored(key, nowMs)) return;
+			const code = codeInTelegramText(m.text);
+			if (code === null) return;
+			if (!(await this.store.botCodeWaiting('simplex', this.now()))) return;
+			const linked = await this.store.linkBotChat(
+				'simplex',
+				code,
+				m.contactId,
+				m.sentAt,
+				this.now()
+			);
+			if (linked === null) {
+				this.tgWrong(key, nowMs);
+				return;
+			}
+			this.tgTries.delete(key);
+			await sx
+				.send(m.contactId, render(linked.locale, 'telegram_linked', { site: this.cfg.siteName }))
+				.catch((err) => log.warn('simplex_reply_failed', { err: errorClass(err) }));
+		} catch (err) {
+			log.warn('simplex_link_failed', { err: errorClass(err) });
+		}
 	}
 
 	/**

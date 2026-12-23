@@ -31,6 +31,7 @@
 #   node_modules/                    prebuilt app deps  (+ .morphit-bundle-complete marker)
 #   vendor/node/                     Node.js runtime    (bin/ lib/ …)
 #   vendor/kubo/                     Kubo (IPFS) tarball (SHA-512 pinned)
+#   vendor/simplex/                  SimpleX program for offline notices (SHA-256 pinned)
 #   vendor/apt/                      local apt repo      (.deb closure + Packages.gz)
 #   vendor/docker/                   saved docker images (.tar)
 #   vendor/BUNDLE-MANIFEST.txt       inventory + checksums
@@ -54,6 +55,12 @@ die()  { printf '\033[1;31m✗\033[0m %s\n' "$*" >&2; exit 1; }
 # NODE_MAJOR_MIN, group_vars morphit_node_version and package.json engines.
 KUBO_VERSION="v0.43.1"
 KUBO_SHA512="ff53b2428794fc8cca39505d28c15b4cceaef4b90a09284f291f611fcdc8c06399690575fc89cbd4d85ef71f3652581296c6f2e710386f887c8edf36b6e89d71"
+# v1.24.12 — SimpleX's own program, the site's SimpleX bot for offline notices.
+# Keep in lock-step with SIMPLEX_RUNTIME in apps/ops-cli/src/lib/simplexBotHeal.ts
+# (its test checks these three lines).
+SIMPLEX_VERSION="v7.1.10"
+SIMPLEX_ASSET="simplex-chat-ubuntu-24_04-x86_64"
+SIMPLEX_SHA256="bbfb8b691ecc2ccbe08fa262a70490634635816f1183aaa19ad44a8450e7b9ee"
 # The ONE exact Node pin of an offline install (the roles and morphit-setup.sh
 # require major 22 and take what the bundle carries). Keep it on the newest
 # 22.x release: an installed offline node takes this runtime at its next
@@ -138,7 +145,7 @@ fi
 	|| die "run on x86_64/amd64 — the .debs + images are arch-specific."
 
 rm -rf "${VENDOR}"
-mkdir -p "${VENDOR}/node" "${VENDOR}/kubo"
+mkdir -p "${VENDOR}/node" "${VENDOR}/kubo" "${VENDOR}/simplex"
 [ "${WITHOUT_DOCKER}" = 1 ] || mkdir -p "${VENDOR}/apt" "${VENDOR}/docker"
 
 # ── 1. App dependencies → node_modules (+ marker) ──
@@ -236,6 +243,22 @@ else
 	rm -f "${_ktar}"
 	rm -rf "${VENDOR}/kubo"
 	optional_or_die "Kubo ${KUBO_VERSION} could not be downloaded or does not match KUBO_SHA512 (the ipfs role pin)"
+fi
+
+# ── 3b. SimpleX → vendor/simplex (SHA-256 verified, must match simplexBotHeal.ts) ──
+log "3/6  Fetching SimpleX ${SIMPLEX_VERSION}…"
+SIMPLEX_INCLUDED=0
+rm -f "${SIMPLEX_ASSET}"
+if curl -fsSL "${CURL_BOUNDS[@]}" \
+	"https://github.com/simplex-chat/simplex-chat/releases/download/${SIMPLEX_VERSION}/${SIMPLEX_ASSET}" \
+	-o "${SIMPLEX_ASSET}" \
+	&& printf '%s  %s\n' "${SIMPLEX_SHA256}" "${SIMPLEX_ASSET}" | sha256sum -c -; then
+	SIMPLEX_INCLUDED=1
+	mv "${SIMPLEX_ASSET}" "${VENDOR}/simplex/${SIMPLEX_ASSET}"
+else
+	rm -f "${SIMPLEX_ASSET}"
+	rm -rf "${VENDOR}/simplex"
+	optional_or_die "SimpleX ${SIMPLEX_VERSION} could not be downloaded or does not match SIMPLEX_SHA256 (simplexBotHeal.ts)"
 fi
 
 # ── 4. apt closure → vendor/apt (local repo) ──
@@ -386,7 +409,7 @@ fi
 {
 	echo "Morphit offline bundle — built $(date -u '+%Y-%m-%d %H:%M:%S UTC')"
 	echo "host: $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-?}") $(dpkg --print-architecture)"
-	echo "node: ${NODE_VERSION} ($([ "${NODE_INCLUDED}" = 1 ] && echo included || echo NOT included))   kubo: ${KUBO_VERSION} ($([ "${KUBO_INCLUDED}" = 1 ] && echo included || echo NOT included))"
+	echo "node: ${NODE_VERSION} ($([ "${NODE_INCLUDED}" = 1 ] && echo included || echo NOT included))   kubo: ${KUBO_VERSION} ($([ "${KUBO_INCLUDED}" = 1 ] && echo included || echo NOT included))   simplex: ${SIMPLEX_VERSION} ($([ "${SIMPLEX_INCLUDED}" = 1 ] && echo included || echo NOT included))"
 	if [ "${WITHOUT_DOCKER}" = 1 ]; then
 		echo "contents: built without Docker — no apt packages (vendor/apt) and no Docker images (vendor/docker)."
 		echo "  An upgrade (morphit-ops upgrade --from-file) needs neither. A fresh install from"
@@ -451,6 +474,7 @@ if [ "${MAKE_TAR}" = 1 ]; then
 	_needs=('node_modules/' 'vendor/BUNDLE-MANIFEST[.]txt')
 	[ "${WITHOUT_DOCKER}" = 1 ] || _needs+=('vendor/docker/.*[.]tar[.]gz' 'vendor/apt/.*[.]deb')
 	[ "${KUBO_INCLUDED}" = 0 ] || _needs+=('vendor/kubo/.*[.]tar[.]gz')
+	[ "${SIMPLEX_INCLUDED}" = 0 ] || _needs+=("vendor/simplex/${SIMPLEX_ASSET}")
 	[ "${NODE_INCLUDED}" = 0 ] || _needs+=('vendor/node/bin/node')
 	for _need in "${_needs[@]}"; do
 		grep -qE "${_need}" <<< "${_manifest}" \

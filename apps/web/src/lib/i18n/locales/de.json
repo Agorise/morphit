@@ -580,11 +580,11 @@
 			"amount_jitter_off_warning_body": "Jeder, der die Chain beobachtet, kann diesen genauen Betrag deiner Order zuordnen. Schalte den Randomisierer ein, sofern du keinen spezifischen Grund dagegen hast.",
 			"reuse_warning_heading": "Adresse zuvor verwendet",
 			"reuse_warning_body": "Du hast diese Adresse schon einmal von diesem Gerät geteilt. Wiederverwendung derselben Adresse über Trades hinweg verknüpft sie in der öffentlichen Chain. Erwäge, eine frische Adresse aus deiner Wallet für diesen Trade abzuleiten.",
-			"payjoin_summary": "Erweitert: PayJoin (BIP-78) Endpoint",
-			"payjoin_label": "PayJoin Endpoint-URL (optional)",
-			"payjoin_explain": "Wenn deine Wallet PayJoin (BIP-78) unterstützt, füge hier ihre Endpoint-URL ein. Käufer, deren Wallets ebenfalls PayJoin unterstützen, nutzen eine kooperative Transaktion, die Chain-Analyse-Heuristiken bricht. Keine Auswirkung auf Wallets ohne PayJoin-Unterstützung.",
+			"payjoin_summary": "Erweitert: PayJoin",
+			"payjoin_label": "PayJoin-Link (optional)",
+			"payjoin_explain": "Wenn deine Wallet PayJoin unterstützt, füge den Zahlungslink ein, den sie anzeigt (bitcoin:…), oder ihre PayJoin-URL. Beide Arten funktionieren: das ursprüngliche PayJoin (BIP 78) und das neuere, das keinen eigenen Server braucht (BIP 77, v2). Ein Käufer, dessen Wallet PayJoin unterstützt, zahlt mit einer gemeinsamen Transaktion, die eine verbreitete Regel der Chain-Analyse aushebelt; jede andere Wallet zahlt einfach normal.",
 			"payjoin_badge": "PayJoin verfügbar",
-			"payjoin_badge_tooltip": "Die Wallet des Verkäufers unterstützt PayJoin (BIP-78). Wenn deine ebenfalls unterstützt, verhandelt das Öffnen dieser URI eine kooperative Transaktion, die die Privatsphäre verbessert.",
+			"payjoin_badge_tooltip": "Die Wallet des Verkäufers unterstützt PayJoin. Wenn deine es auch tut, erstellt das Öffnen dieses Zahlungslinks eine gemeinsame Transaktion, die eure Privatsphäre verbessert.",
 			"address_placeholder_dash": "X… oder 7…",
 			"address_invalid_dash": "Das sieht nicht wie eine gültige Dash-Adresse aus.",
 			"pill_method_dash": "Dash-Adresse",
@@ -635,7 +635,10 @@
 			"reuse_suggest_body": "Du hast diese Adresse schon einmal geteilt. Eine neue Adresse (oder Subadresse) ist am besten: Eine Zahlung an eine wiederverwendete lässt sich schwerer von einer früheren unterscheiden. Du kannst diese trotzdem nutzen: Prüfe vor dem Senden deiner Seite in deiner Wallet, dass die Zahlung für diesen Trade mit dem verlangten Betrag eingegangen ist.",
 			"reuse_account_body": "Bei diesem Coin ist dein Konto deine Adresse, in jedem Trade dieselbe. Deshalb muss der Käufer das Memo dieses Trades auf die Zahlung setzen. Bevor du deinen Teil sendest, prüfe in deiner Wallet, dass diese Zahlung jetzt eingegangen ist, mit diesem Memo und dem verlangten Betrag.",
 			"reuse_account_checked_body": "Bei diesem Coin ist dein Konto deine Adresse, in jedem Trade dieselbe. Deshalb muss der Käufer das Memo dieses Trades auf die Zahlung setzen. Der Chat prüft sie anhand ihrer Transaktions-ID: Sie muss dieses Konto mit diesem Memo und dem verlangten Betrag erreichen, nachdem du es hier geteilt hast. Sende deinen Teil erst, wenn der Chat sie als empfangen und bestätigt anzeigt.",
-			"ask_label": "Sende genau diesen Betrag"
+			"ask_label": "Sende genau diesen Betrag",
+			"payjoin_invalid": "Das ist kein PayJoin-Link. Füge den bitcoin:-Link oder die https://-PayJoin-URL ein, die deine Wallet anzeigt.",
+			"payjoin_address_mismatch": "Dieser Zahlungslink gehört zu einer anderen Adresse. Nimm den Link, den deine Wallet für die Adresse oben erstellt hat.",
+			"payjoin_v2_ok": "PayJoin-v2-Link: Deine Wallet und die des Käufers müssen nicht gleichzeitig online sein."
 		},
 		"funds_sent": {
 			"button": "Jetzt bezahlen",
@@ -1160,14 +1163,15 @@
 	"explorer": {
 		"search": {
 			"heading": "Block-Explorer",
-			"subheading": "Durchsuche die Blockchain nach @benutzer, Transaktions-ID oder Blocknummer.",
+			"subheading": "Durchsuche die Blockchain nach @Benutzername, Transaktions-ID, Blocknummer oder Datum und Uhrzeit.",
 			"label": "Suchen",
-			"placeholder": "@alice / 1a2b3c… / 12345678",
+			"placeholder": "@alice / 1a2b3c… / 12345678 / 2026-12-01 11:10",
 			"submit": "Suchen",
-			"hint": "Kontonamen beginnen mit einem Buchstaben. Transaktions-IDs sind 40 Hex-Zeichen. Blocknummern sind positive Ganzzahlen.",
+			"hint": "Kontonamen beginnen mit einem Buchstaben. Transaktions-IDs sind 40 Hex-Zeichen. Blocknummern sind positive ganze Zahlen. Ein Datum mit Uhrzeit (UTC), etwa 2026-12-01 11:10:09, öffnet den ersten Block ab diesem Zeitpunkt.",
 			"error_invalid": "Diese Eingabe konnte nicht in eine gültige Suche umgewandelt werden.",
-			"error_unknown": "Ich konnte nicht erkennen, was das ist. Versuche einen Benutzernamen, eine Transaktions-ID oder eine Blocknummer.",
-			"delay_notice": "Gerade eine Transaktion gemacht? Sie kann bis zu einer Minute brauchen, um zu erscheinen. Öffne das Konto und tippe auf Aktualisieren, um den neuesten Stand von der Chain zu laden."
+			"error_unknown": "Ich konnte nicht erkennen, was das ist. Versuch einen Benutzernamen, eine Transaktions-ID, eine Blocknummer oder ein Datum mit Uhrzeit wie 2026-12-01 11:10.",
+			"delay_notice": "Gerade eine Transaktion gemacht? Sie kann bis zu einer Minute brauchen, um zu erscheinen. Öffne das Konto und tippe auf Aktualisieren, um den neuesten Stand von der Chain zu laden.",
+			"error_time": "Der Block zu dieser Zeit ließ sich gerade nicht finden. Bitte versuch es gleich noch einmal."
 		},
 		"nav": {
 			"back_to_search": "Zurück zur Suche",
@@ -1295,7 +1299,20 @@
 			}
 		},
 		"more_explorers": "+{count} weitere",
-		"more_explorers_aria": "{count} alternative Explorer"
+		"more_explorers_aria": "{count} alternative Explorer",
+		"market": {
+			"price_title": "BLURT-Preis",
+			"fees_title": "Blurt-Netzwerkgebühren",
+			"usd_label": "US-Dollar",
+			"btc_label": "Bitcoin",
+			"xmr_label": "Monero",
+			"flat_fee_label": "Pro Operation",
+			"kb_fee_label": "Pro Kilobyte",
+			"fees_explain": "Jede Transaktion auf Blurt zahlt beides: die feste Gebühr für jede Operation darin und eine Gebühr für ihre Größe. Die Witnesses legen sie fest.",
+			"updated": "Alle {hours} Stunden aktualisiert. Zuletzt aktualisiert: {time}.",
+			"unavailable": "Gerade nicht verfügbar.",
+			"loading": "Wird geladen…"
+		}
 	},
 	"faq": {
 		"search_dismiss": "Suchergebnisse schließen",
@@ -1720,7 +1737,7 @@
 			},
 			"offline_notifications": {
 				"q": "Wie funktionieren Offline-Benachrichtigungen, und wie bleibt meine Adresse privat?",
-				"a": "Wenn dir jemand eine Chat-Nachricht schickt, während du weg bist, kann dir {brand} einen kurzen Hinweis in einer App schicken, die du schon nutzt — damit du sie nicht verpasst. Das ist aus, bis du es einschaltest, unter **Einstellungen → Offline-Benachrichtigungen**.\n\n**Einschalten.** Wähle eine der Apps, die diese Seite anbietet: Matrix, Session, XMPP, Telegram oder E-Mail. Jede Seite entscheidet selbst, welche sie anbietet. Gib deine Adresse für diese App ein, und wir schicken dir einen Code dorthin. Gib den Code ein, und es ist an. Bei Telegram geht es andersherum: Du schickst unserem Bot einen Code, und der Knopf erledigt das für dich. Der Code beweist, dass die Adresse dir gehört — so kann niemand eine andere Person anmelden.\n\n**Was im Hinweis steht.** Nur „Jemand hat dir gerade eine Chat-Nachricht auf {brand} geschickt“, mit einem Link. Er sagt nie, wer geschrieben hat oder was. Der Link öffnet dieses Gespräch, und zwar nur für dich; wer ihn sonst in die Hände bekommt, bekommt nichts zu sehen. Nach 7 Tagen funktioniert er nicht mehr.\n\n**Wann er kommt.** Nicht sofort: 10 bis 60 Minuten nach der Nachricht, und immer zur vollen Stunde, um Viertel nach, um halb oder um Viertel vor. (Warum, steht weiter unten.) Du bekommst keinen, wenn du schon auf der Seite bist oder wenn du das Gespräch gelesen oder geantwortet hast. Du bekommst einen Hinweis pro Gespräch, bis du es dir ansiehst, und höchstens einen am Tag von jemandem, dem du noch nie geschrieben hast.\n\n**So bleibt deine Adresse privat.**\n• Sie wird verschlüsselt gespeichert, und der Schlüssel dazu liegt getrennt von der Datenbank. Eine Kopie der Datenbank allein öffnet nichts.\n• Sie wird niemandem gezeigt. Sie steht nicht in deinem Profil, die Leute, mit denen du handelst, sehen sie nicht, und sie wird nie an andere Seiten weitergegeben. Sobald sie gespeichert ist, siehst sogar du nur „An“.\n• Sie bleibt aus den Backups und Protokollen der Seite heraus.\n• Nur du kannst sie hinzufügen oder ändern, denn jede Änderung wird mit deinem Schlüssel signiert.\n• **Ausschalten** entfernt eine App; **Alle meine Adressen löschen** entfernt alles. Deine Adresse wird sofort gelöscht. Wenn die Seite eine App nicht mehr anbietet, werden die dafür gespeicherten Adressen gelöscht, oder die Karte zeigt einen Knopf, um deine zu löschen.\n\n**Der ehrliche Teil.**\n• Die App, die dir den Hinweis bringt, kann ihn lesen, genau wie jede Nachricht, die du dort bekommst: Sie sieht, dass du diese Seite nutzt und wann ein Hinweis kam, aber nie, wer geschrieben hat oder was. Nur bei Session ist er Ende-zu-Ende-verschlüsselt. Deshalb gehen Hinweise nach einer zufälligen Wartezeit raus, zu Zeiten, die alle teilen: Aus dem Moment, in dem einer ankommt, lässt sich viel schwerer ablesen, um welche Chat-Nachricht es ging.\n• Um einen Hinweis zuzustellen, muss der Dienst, über den die Seite ihn verschickt (ihr E-Mail-, Matrix-, XMPP-, Session- oder Telegram-Konto), deine Adresse bekommen, wie bei jeder Nachricht, die man dir schickt.\n• Die Leute, die diese Seite betreiben, betreiben auch den Server mit dem Schlüssel — du vertraust ihnen deine Adresse also an, wie jedem Dienst, dem du eine Adresse gibst. Nichts auf der Seite zeigt sie ihnen, aber wer den Server kontrolliert, könnte an sie herankommen.\n\n**Tipp:** Für größtmögliche Privatsphäre nimm eine Adresse, die du für nichts anderes benutzt. Session braucht überhaupt keine Telefonnummer und keine E-Mail-Adresse."
+				"a": "Wenn dir jemand eine Chat-Nachricht schickt, während du weg bist, kann dir {brand} einen kurzen Hinweis in einer App schicken, die du schon nutzt — damit du sie nicht verpasst. Das ist aus, bis du es einschaltest, unter **Einstellungen → Offline-Benachrichtigungen**.\n\n**Einschalten.** Wähle eine der Apps, die diese Seite anbietet: Matrix, Session, SimpleX, XMPP, Telegram oder E-Mail. Jede Seite entscheidet selbst, welche sie anbietet. Gib deine Adresse für diese App ein, und wir schicken dir einen Code dorthin. Gib den Code ein, und es ist an. Bei Telegram und SimpleX geht es andersherum: Du schickst unserem Bot einen Code (die Karte zeigt, wie). Der Code beweist, dass die Adresse dir gehört — so kann niemand eine andere Person anmelden.\n\n**Auch auf Blurt.** Hinweise können auch an dein Blurt-Konto gehen (standardmäßig an, sobald eine andere App an ist; Häkchen weg zum Beenden): eine Überweisung von 0,001 BLURT, bezahlt von der Seite, mit dem Hinweis als Memo. Blurt ist öffentlich: Jeder sieht, dass die Seite dir einen Hinweis geschickt hat, und wann. Nie, wer geschrieben hat oder was.\n\n**Was im Hinweis steht.** Nur „Jemand hat dir gerade eine Chat-Nachricht auf {brand} geschickt“, mit einem Link. Er sagt nie, wer geschrieben hat oder was. Der Link öffnet dieses Gespräch, und zwar nur für dich; wer ihn sonst in die Hände bekommt, bekommt nichts zu sehen. Nach 7 Tagen funktioniert er nicht mehr.\n\n**Wann er kommt.** Nicht sofort: 10 bis 60 Minuten nach der Nachricht, und immer zur vollen Stunde, um Viertel nach, um halb oder um Viertel vor. (Warum, steht weiter unten.) Du bekommst keinen, wenn du schon auf der Seite bist oder wenn du das Gespräch gelesen oder geantwortet hast. Du bekommst einen Hinweis pro Gespräch, bis du es dir ansiehst, und höchstens einen am Tag von jemandem, dem du noch nie geschrieben hast.\n\n**So bleibt deine Adresse privat.**\n• Sie wird verschlüsselt gespeichert, und der Schlüssel dazu liegt getrennt von der Datenbank. Eine Kopie der Datenbank allein öffnet nichts.\n• Sie wird niemandem gezeigt. Sie steht nicht in deinem Profil, die Leute, mit denen du handelst, sehen sie nicht, und sie wird nie an andere Seiten weitergegeben. Sobald sie gespeichert ist, siehst sogar du nur „An“.\n• Sie bleibt aus den Backups und Protokollen der Seite heraus.\n• Nur du kannst sie hinzufügen oder ändern, denn jede Änderung wird mit deinem Schlüssel signiert.\n• **Ausschalten** entfernt eine App; **Alle meine Adressen löschen** entfernt alles. Deine Adresse wird sofort gelöscht. Wenn die Seite eine App nicht mehr anbietet, werden die dafür gespeicherten Adressen gelöscht, oder die Karte zeigt einen Knopf, um deine zu löschen.\n\n**Der ehrliche Teil.**\n• Die App, die dir den Hinweis bringt, kann ihn lesen, genau wie jede Nachricht, die du dort bekommst: Sie sieht, dass du diese Seite nutzt und wann ein Hinweis kam, aber nie, wer geschrieben hat oder was. Nur bei Session und SimpleX ist er Ende-zu-Ende-verschlüsselt. Deshalb gehen Hinweise nach einer zufälligen Wartezeit raus, zu Zeiten, die alle teilen: Aus dem Moment, in dem einer ankommt, lässt sich viel schwerer ablesen, um welche Chat-Nachricht es ging.\n• Um einen Hinweis zuzustellen, muss der Dienst, über den die Seite ihn verschickt (ihr E-Mail-, Matrix-, XMPP-, Session-, SimpleX- oder Telegram-Konto), deine Adresse bekommen, wie bei jeder Nachricht, die man dir schickt.\n• Die Leute, die diese Seite betreiben, betreiben auch den Server mit dem Schlüssel — du vertraust ihnen deine Adresse also an, wie jedem Dienst, dem du eine Adresse gibst. Nichts auf der Seite zeigt sie ihnen, aber wer den Server kontrolliert, könnte an sie herankommen.\n\n**Tipp:** Für größtmögliche Privatsphäre nimm eine Adresse, die du für nichts anderes benutzt. Session und SimpleX brauchen überhaupt keine Telefonnummer und keine E-Mail-Adresse."
 			},
 			"chat_key_changed": {
 				"q": "Was bedeutet \"Konnten nicht sicher senden\"?",
@@ -4929,7 +4946,9 @@
 				"matrix": "Matrix",
 				"xmpp": "XMPP (Jabber)",
 				"telegram": "Telegram",
-				"session": "Session"
+				"session": "Session",
+				"simplex": "SimpleX Chat",
+				"blurt": "Blurt"
 			},
 			"from_bot": "Hinweise kommen von {bot}.",
 			"send_code": "Code schicken",
@@ -4969,7 +4988,17 @@
 				"busy": "Die Website ist gerade ausgelastet. Bitte versuch es gleich noch einmal.",
 				"failed": "Etwas ist schiefgegangen. Bitte versuch es noch einmal.",
 				"locked_session": "Entsperre zuerst dein Konto."
-			}
+			},
+			"simplex_connect": "SimpleX verbinden",
+			"simplex_steps": "Verbinde dich in SimpleX Chat mit der Adresse dieser Seite unten (tippe auf „In SimpleX öffnen“, scanne den Code mit dem Handy oder füge die Adresse bei „Über Link verbinden“ ein). Schick ihr dann diesen Code:",
+			"simplex_open": "In SimpleX öffnen",
+			"simplex_copy": "Adresse kopieren",
+			"simplex_qr_alt": "Die SimpleX-Adresse dieser Seite als QR-Code",
+			"simplex_from": "Hinweise kommen vom eigenen SimpleX-Bot dieser Seite. SimpleX hat keine Benutzernamen: Du verbindest dich einmal mit dem Bot und schickst ihm einen Code.",
+			"blurt_label": "Hinweise auch an mein Blurt-Konto @{account} schicken",
+			"blurt_explain": "Jeder Hinweis ist eine winzige Überweisung (0,001 BLURT, bezahlt von dieser Seite) von @{bot}, mit dem Hinweis als Memo: Du siehst ihn in deiner Blurt-Wallet und deinen Benachrichtigungen. Blurt ist öffentlich: Jeder kann sehen, dass diese Seite deinem Konto einen Hinweis geschickt hat, und wann — nie, wer dir geschrieben hat oder was.",
+			"blurt_starts_later": "Sie beginnen, sobald eine der Apps oben eingeschaltet ist.",
+			"blurt_only": "Jetzt an Blurt schicken, ohne andere App"
 		}
 	},
 	"shipment_modal": {

@@ -71,6 +71,8 @@ function setup(opts: { send?: boolean; restoreFails?: boolean; budgetMs?: number
 		matrix: null,
 		xmpp: null,
 		telegram: null,
+		simplex: null,
+		blurt: null,
 		session: null,
 		off: {}
 	};

@@ -54,7 +54,7 @@ describe('offline notices: retries', () => {
 			}
 		}
 		const w = new FailingWorker(
-			{ telegram: null } as unknown as NotifyConfig,
+			{ telegram: null, simplex: null, blurt: null } as unknown as NotifyConfig,
 			store,
 			new Presence(() => now.getTime()),
 			() => now

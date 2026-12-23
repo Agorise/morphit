@@ -45,6 +45,7 @@ import {
 	readsOnlyHiddenNodes
 } from '$blurt/snapshotOpTrust';
 import { logger } from '$log';
+import { BlockAtTimeError, chainTimeToSeconds, findBlockAtTime } from '$blurt/blockAtTime';
 
 const log = logger('chain-agreed');
 
@@ -220,6 +221,44 @@ interface ChainKeyReferencesBody {
 /** Above any block Blurt will reach (3 s blocks: ~200 years); bounds `?block=`. */
 const MAX_BLOCK_NUM = 2_147_483_647;
 
+interface BlockAtBody {
+	readonly block: number;
+	readonly block_time: string;
+	readonly reads: number;
+	readonly after_head: boolean;
+}
+/** A time this far behind the head has a settled answer (past irreversibility
+ *  by a wide margin), so its answer is kept. */
+const BLOCK_AT_SETTLED_SECONDS = 600;
+const BLOCK_AT_CACHE_MAX = 2000;
+const blockAtCache = new Map<number, BlockAtBody>();
+function rememberBlockAt(target: number, body: BlockAtBody): void {
+	if (blockAtCache.size >= BLOCK_AT_CACHE_MAX) {
+		const oldest = blockAtCache.keys().next().value;
+		if (oldest !== undefined) blockAtCache.delete(oldest);
+	}
+	blockAtCache.set(target, body);
+}
+/** The earliest time asked: Blurt's genesis was in 2020, and anything earlier
+ *  answers block 1 anyway. */
+const BLOCK_AT_MIN_SECONDS = Date.UTC(2020, 0, 1) / 1000;
+/** `time`: ISO-8601 with a zone (Z or ±hh:mm) or unix seconds. Seconds, or null. */
+export function parseTimeQuery(raw: string | undefined): number | null {
+	if (raw === undefined || raw.length === 0 || raw.length > 40) return null;
+	let seconds: number;
+	if (/^\d{9,11}$/.test(raw)) {
+		seconds = Number(raw);
+	} else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(raw)) {
+		const ms = Date.parse(raw);
+		if (!Number.isFinite(ms)) return null;
+		seconds = Math.ceil(ms / 1000);
+	} else {
+		return null;
+	}
+	if (seconds < BLOCK_AT_MIN_SECONDS || seconds > Date.now() / 1000 + 86_400) return null;
+	return seconds;
+}
+
 /**
  * A transaction read from the block it is in (v1.23.4): `transaction_ids[i]`
  * names `transactions[i]`. Annotated like get_transaction's answer
@@ -355,6 +394,63 @@ export function chainExplorerRoute(blurt: BlurtClient, db: Database): Hono {
 	// Head moves every 3s; a 2s cache collapses the burst when a page
 	// broadcasts several ops back to back without ever yielding a stale-enough
 	// head to build an expired ref_block (Blurt's TaPoS window is days).
+	// GET /v1/chain/block-at?time=<ISO-8601 or unix seconds>
+	//   → { block, block_time, reads, after_head }
+	// v1.24.12: the first block produced at or after a time, found from the
+	// head in a handful of block-header reads (blurt/blockAtTime.ts, after
+	// @khrom's article and @drakernoise's reply), never by reading blocks in
+	// turn. The explorer's search takes a date and time with it.
+	app.get('/block-at', async (c) => {
+		const target = parseTimeQuery(c.req.query('time'));
+		if (target === null) return c.json(errorBody('bad_request', 'invalid time'), 400);
+		const cached = blockAtCache.get(target);
+		if (cached !== undefined) {
+			c.header('Cache-Control', IMMUTABLE_CACHE_CONTROL);
+			return c.json(cached);
+		}
+		let props: { head_block_number?: unknown; time?: unknown } | null;
+		try {
+			props = await blurt.callCondenser('get_dynamic_global_properties', [], { userFacing: true });
+		} catch {
+			return c.json(errorBody('internal', 'could not reach the Blurt network'), 502);
+		}
+		const head = Number(props?.head_block_number);
+		const headTime = chainTimeToSeconds(props?.time);
+		if (!Number.isSafeInteger(head) || head < 1 || headTime === null) {
+			return c.json(errorBody('internal', 'no chain head returned'), 502);
+		}
+		try {
+			const r = await findBlockAtTime(target, head, headTime, async (n) => {
+				const h = await blurt.callCondenser<{ timestamp?: unknown } | null>(
+					'get_block_header',
+					[n],
+					{ userFacing: true }
+				);
+				return chainTimeToSeconds(h?.timestamp);
+			});
+			const body: BlockAtBody = {
+				block: r.block,
+				block_time: new Date(r.blockTime * 1000).toISOString(),
+				reads: r.reads,
+				after_head: r.afterHead
+			};
+			// An answer well behind the head never changes: keep it. One at the
+			// head may (the next block can be the answer), so it is not kept.
+			if (!r.afterHead && headTime - target > BLOCK_AT_SETTLED_SECONDS) {
+				rememberBlockAt(target, body);
+				c.header('Cache-Control', IMMUTABLE_CACHE_CONTROL);
+			} else {
+				c.header('Cache-Control', 'public, max-age=3');
+			}
+			return c.json(body);
+		} catch (err) {
+			if (err instanceof BlockAtTimeError) {
+				log.warn('block-at: search failed', { err: err.message });
+			}
+			return c.json(errorBody('internal', 'could not reach the Blurt network'), 502);
+		}
+	});
+
 	app.get('/properties', async (c) => {
 		let result: unknown;
 		try {

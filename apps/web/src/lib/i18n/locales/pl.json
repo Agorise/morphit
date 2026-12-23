@@ -580,11 +580,11 @@
 			"amount_jitter_off_warning_body": "Każdy obserwujący łańcuch może powiązać tę dokładną kwotę z Twoim zleceniem. Włącz randomizer, chyba że masz konkretny powód, aby tego nie robić.",
 			"reuse_warning_heading": "Adres używany wcześniej",
 			"reuse_warning_body": "Ten adres był już udostępniony z tego urządzenia. Ponowne użycie tego samego adresu w wielu transakcjach łączy je w publicznym łańcuchu. Rozważ wyprowadzenie nowego adresu z portfela dla tej transakcji.",
-			"payjoin_summary": "Zaawansowane: endpoint PayJoin (BIP-78)",
-			"payjoin_label": "URL punktu końcowego PayJoin (opcjonalne)",
-			"payjoin_explain": "PayJoin (BIP-78) to kooperacyjny protokół transakcji Bitcoin: zarówno płatnik, jak i odbiorca dodają wejścia do tej samej transakcji, pokonując heurystykę common-input-ownership, której analitycy łańcucha używają do grupowania UTXO.",
+			"payjoin_summary": "Zaawansowane: PayJoin",
+			"payjoin_label": "Link PayJoin (opcjonalnie)",
+			"payjoin_explain": "Jeśli twój portfel obsługuje PayJoin, wklej link płatności, który pokazuje (bitcoin:…), albo jego adres URL PayJoin. Działają oba rodzaje: pierwotny PayJoin (BIP 78) i nowszy, który nie wymaga własnego serwera (BIP 77, v2). Kupujący, którego portfel obsługuje PayJoin, płaci wspólną transakcją, która łamie częstą regułę analizy łańcucha; każdy inny portfel po prostu płaci normalnie.",
 			"payjoin_badge": "PayJoin dostępny",
-			"payjoin_badge_tooltip": "Portfel sprzedającego obsługuje PayJoin (BIP-78). Jeśli Twój portfel również go obsługuje, otwarcie tego URI wynegocjuje transakcję kooperacyjną, która zwiększa prywatność.",
+			"payjoin_badge_tooltip": "Portfel sprzedającego obsługuje PayJoin. Jeśli twój też, otwarcie tego linku płatności utworzy wspólną transakcję, która poprawia prywatność was obojga.",
 			"address_placeholder_dash": "X… lub 7…",
 			"address_invalid_dash": "To nie wygląda na prawidłowy adres Dash.",
 			"pill_method_dash": "Adres Dash",
@@ -635,7 +635,10 @@
 			"reuse_suggest_body": "Ten adres był już przez Ciebie udostępniony. Najlepszy jest nowy adres (lub subadres): płatność na adres użyty ponownie trudniej odróżnić od wcześniejszej. Nadal możesz użyć tego: zanim wyślesz swoją część, sprawdź w portfelu, że płatność za tę transakcję dotarła, w kwocie, o którą prosiłeś.",
 			"reuse_account_body": "W tej monecie twoje konto jest twoim adresem, tym samym w każdej transakcji, więc kupujący musi umieścić memo tej transakcji w płatności. Zanim wyślesz swoją część, sprawdź w portfelu, że ta płatność dotarła teraz, z tym memo i w żądanej kwocie.",
 			"reuse_account_checked_body": "W tej monecie twoje konto jest twoim adresem, tym samym w każdej transakcji, więc kupujący musi umieścić memo tej transakcji w płatności. Czat sprawdza ją po identyfikatorze transakcji: musi trafić na to konto z tym memo i w żądanej kwocie, po tym, jak je tu udostępniłeś. Wyślij swoją część dopiero, gdy czat pokaże ją jako otrzymaną i potwierdzoną.",
-			"ask_label": "Wyślij dokładnie tę kwotę"
+			"ask_label": "Wyślij dokładnie tę kwotę",
+			"payjoin_invalid": "To nie jest link PayJoin. Wklej link bitcoin: albo adres https:// PayJoin, który pokazuje twój portfel.",
+			"payjoin_address_mismatch": "Ten link płatności dotyczy innego adresu. Użyj linku, który twój portfel utworzył dla adresu powyżej.",
+			"payjoin_v2_ok": "Link PayJoin v2: twój portfel i portfel kupującego nie muszą być online w tym samym czasie."
 		},
 		"funds_sent": {
 			"button": "Zapłać teraz",
@@ -1160,14 +1163,15 @@
 	"explorer": {
 		"search": {
 			"heading": "Eksplorator bloków",
-			"subheading": "Przeszukaj blockchain po @użytkowniku, ID transakcji lub numerze bloku.",
+			"subheading": "Przeszukuj blockchain po @nazwie użytkownika, id transakcji, numerze bloku albo dacie i godzinie.",
 			"label": "Szukaj",
-			"placeholder": "@alice / 1a2b3c… / 12345678",
+			"placeholder": "@alice / 1a2b3c… / 12345678 / 2026-12-01 11:10",
 			"submit": "Szukaj",
-			"hint": "Nazwy kont zaczynają się od litery. ID transakcji to 40 znaków hex. Numery bloków to dodatnie liczby całkowite.",
+			"hint": "Nazwy kont zaczynają się od litery. Id transakcji to 40 znaków szesnastkowych. Numery bloków to dodatnie liczby całkowite. Data i godzina (UTC), np. 2026-12-01 11:10:09, otwiera pierwszy blok wyprodukowany w tej chwili.",
 			"error_invalid": "Tego wejścia nie udało się przekształcić w prawidłowe wyszukiwanie.",
-			"error_unknown": "Nie potrafię rozpoznać, co to jest. Spróbuj użytkownika, ID transakcji lub numeru bloku.",
-			"delay_notice": "Właśnie wykonałeś transakcję? Jej pojawienie się może zająć nawet minutę. Otwórz konto i dotknij odśwież, aby wczytać najnowsze dane z łańcucha."
+			"error_unknown": "Nie wiem, co to jest. Spróbuj nazwy użytkownika, id transakcji, numeru bloku albo daty i godziny, np. 2026-12-01 11:10.",
+			"delay_notice": "Właśnie wykonałeś transakcję? Jej pojawienie się może zająć nawet minutę. Otwórz konto i dotknij odśwież, aby wczytać najnowsze dane z łańcucha.",
+			"error_time": "Nie udało się teraz znaleźć bloku z tej godziny. Spróbuj ponownie za chwilę."
 		},
 		"nav": {
 			"back_to_search": "Powrót do wyszukiwania",
@@ -1295,7 +1299,20 @@
 			}
 		},
 		"more_explorers": "+{count} więcej",
-		"more_explorers_aria": "{count} alternatywne eksploratory"
+		"more_explorers_aria": "{count} alternatywne eksploratory",
+		"market": {
+			"price_title": "Cena BLURT",
+			"fees_title": "Opłaty sieci Blurt",
+			"usd_label": "Dolar amerykański",
+			"btc_label": "Bitcoin",
+			"xmr_label": "Monero",
+			"flat_fee_label": "Każda operacja",
+			"kb_fee_label": "Za kilobajt",
+			"fees_explain": "Każda transakcja na Blurt płaci obie: stałą opłatę za każdą operację w niej oraz opłatę za jej rozmiar. Ustalają je witnessi.",
+			"updated": "Aktualizowane co {hours} godziny. Ostatnia aktualizacja: {time}.",
+			"unavailable": "W tej chwili niedostępne.",
+			"loading": "Ładowanie…"
+		}
 	},
 	"faq": {
 		"search_dismiss": "Zamknij wyniki wyszukiwania",
@@ -1720,7 +1737,7 @@
 			},
 			"offline_notifications": {
 				"q": "Jak działają powiadomienia offline i jak mój adres pozostaje prywatny?",
-				"a": "Jeśli ktoś wyśle ci wiadomość na czacie, gdy cię nie ma, {brand} może wysłać ci krótkie powiadomienie w aplikacji, której już używasz, żeby nic ci nie umknęło. Jest wyłączone, dopóki tego nie włączysz, w **Ustawienia → Powiadomienia offline**.\n\n**Jak włączyć.** Wybierz jedną z aplikacji, które oferuje ta strona: Matrix, Session, XMPP, Telegram albo e-mail. Każda strona sama decyduje, które oferuje. Wpisz swój adres dla tej aplikacji, a wyślemy na niego kod. Wpisz kod i gotowe — jest włączone. W Telegramie jest odwrotnie: to ty wysyłasz kod naszemu botowi, a przycisk robi to za ciebie. Kod dowodzi, że adres jest twój, więc nikt nie może zapisać kogoś innego.\n\n**Co jest w powiadomieniu.** Tylko „Ktoś właśnie wysłał Ci wiadomość na czacie w {brand}”, z linkiem. Nigdy nie mówi, kto napisał ani co. Link otwiera tę rozmowę i tylko dla ciebie; jeśli ktoś inny go zdobędzie, nic mu nie otworzy. Przestaje działać po 7 dniach.\n\n**Kiedy przychodzi.** Nie od razu: od 10 do 60 minut po wiadomości i zawsze o pełnej godzinie albo 15, 30 lub 45 minut po pełnej godzinie. (Dlaczego — wyjaśniamy niżej.) Nie dostaniesz go, jeśli już jesteś na stronie, ani gdy przeczytasz rozmowę lub odpiszesz. Dostajesz jedno powiadomienie na rozmowę, dopóki do niej nie zajrzysz, i najwyżej jedno dziennie od kogoś, do kogo nigdy nie pisałeś.\n\n**Jak twój adres pozostaje prywatny.**\n• Jest przechowywany w postaci zaszyfrowanej, a klucz, który go otwiera, jest trzymany osobno od bazy danych. Sama kopia bazy danych nic nie otworzy.\n• Nigdy nikomu nie jest pokazywany. Nie ma go w twoim profilu, nie widzą go osoby, z którymi handlujesz, i nigdy nie trafia do innych stron. Po zapisaniu nawet ty widzisz tylko „Włączone”.\n• Nie trafia do kopii zapasowych ani do logów strony.\n• Tylko ty możesz go dodać lub zmienić, bo każda zmiana jest podpisana twoim kluczem.\n• **Wyłącz** usuwa jedną aplikację; **Usuń wszystkie moje adresy** usuwa wszystko. Twój adres jest usuwany od razu. Jeśli strona przestanie oferować jakąś aplikację, adresy zapisane dla niej zostaną usunięte albo karta pokaże przycisk do usunięcia twojego.\n\n**Uczciwie.**\n• Aplikacja, która dostarcza ci powiadomienie, może je przeczytać — tak jak każdą wiadomość, którą tam dostajesz: widzi, że korzystasz z tej strony i kiedy przyszło powiadomienie, ale nigdy, kto napisał ani co. Tylko Session szyfruje je end-to-end. Dlatego powiadomienia wychodzą po losowym czasie, o porach wspólnych dla wszystkich: na podstawie chwili, w której przychodzi jedno z nich, dużo trudniej ustalić, o którą wiadomość na czacie chodziło.\n• Żeby dostarczyć powiadomienie, usługa, przez którą strona je wysyła (jej konto e-mail, Matrix, XMPP, Session albo Telegram), musi dostać twój adres — jak przy każdej wiadomości wysyłanej do ciebie.\n• Ludzie, którzy prowadzą tę stronę, prowadzą też serwer z kluczem, więc powierzasz im swój adres — jak każdej usłudze, której podajesz adres. Nic na stronie im go nie pokazuje, ale ktoś, kto kontroluje serwer, mógłby się do niego dostać.\n\n**Wskazówka:** dla największej prywatności użyj adresu, którego nie używasz do niczego innego. Session nie potrzebuje w ogóle numeru telefonu ani adresu e-mail."
+				"a": "Jeśli ktoś wyśle ci wiadomość na czacie, gdy cię nie ma, {brand} może wysłać ci krótkie powiadomienie w aplikacji, której już używasz, żeby nic ci nie umknęło. Jest wyłączone, dopóki tego nie włączysz, w **Ustawienia → Powiadomienia offline**.\n\n**Jak włączyć.** Wybierz jedną z aplikacji, które oferuje ta strona: Matrix, Session, SimpleX, XMPP, Telegram albo e-mail. Każda strona sama decyduje, które oferuje. Wpisz swój adres dla tej aplikacji, a wyślemy na niego kod. Wpisz kod i gotowe — jest włączone. W Telegramie i SimpleX jest odwrotnie: to ty wysyłasz kod naszemu botowi (karta pokazuje, jak). Kod dowodzi, że adres jest twój, więc nikt nie może zapisać kogoś innego.\n\n**Także na Blurt.** Powiadomienia mogą też trafiać na twoje konto Blurt (domyślnie włączone, gdy włączona jest inna aplikacja; odznacz, żeby przestać): przelew 0,001 BLURT, opłacony przez stronę, z powiadomieniem w notatce. Blurt jest publiczny: każdy widzi, że strona wysłała ci powiadomienie, i kiedy. Nigdy, kto napisał ani co.\n\n**Co jest w powiadomieniu.** Tylko „Ktoś właśnie wysłał Ci wiadomość na czacie w {brand}”, z linkiem. Nigdy nie mówi, kto napisał ani co. Link otwiera tę rozmowę i tylko dla ciebie; jeśli ktoś inny go zdobędzie, nic mu nie otworzy. Przestaje działać po 7 dniach.\n\n**Kiedy przychodzi.** Nie od razu: od 10 do 60 minut po wiadomości i zawsze o pełnej godzinie albo 15, 30 lub 45 minut po pełnej godzinie. (Dlaczego — wyjaśniamy niżej.) Nie dostaniesz go, jeśli już jesteś na stronie, ani gdy przeczytasz rozmowę lub odpiszesz. Dostajesz jedno powiadomienie na rozmowę, dopóki do niej nie zajrzysz, i najwyżej jedno dziennie od kogoś, do kogo nigdy nie pisałeś.\n\n**Jak twój adres pozostaje prywatny.**\n• Jest przechowywany w postaci zaszyfrowanej, a klucz, który go otwiera, jest trzymany osobno od bazy danych. Sama kopia bazy danych nic nie otworzy.\n• Nigdy nikomu nie jest pokazywany. Nie ma go w twoim profilu, nie widzą go osoby, z którymi handlujesz, i nigdy nie trafia do innych stron. Po zapisaniu nawet ty widzisz tylko „Włączone”.\n• Nie trafia do kopii zapasowych ani do logów strony.\n• Tylko ty możesz go dodać lub zmienić, bo każda zmiana jest podpisana twoim kluczem.\n• **Wyłącz** usuwa jedną aplikację; **Usuń wszystkie moje adresy** usuwa wszystko. Twój adres jest usuwany od razu. Jeśli strona przestanie oferować jakąś aplikację, adresy zapisane dla niej zostaną usunięte albo karta pokaże przycisk do usunięcia twojego.\n\n**Uczciwie.**\n• Aplikacja, która dostarcza ci powiadomienie, może je przeczytać — tak jak każdą wiadomość, którą tam dostajesz: widzi, że korzystasz z tej strony i kiedy przyszło powiadomienie, ale nigdy, kto napisał ani co. Tylko Session i SimpleX szyfrują je end-to-end. Dlatego powiadomienia wychodzą po losowym czasie, o porach wspólnych dla wszystkich: na podstawie chwili, w której przychodzi jedno z nich, dużo trudniej ustalić, o którą wiadomość na czacie chodziło.\n• Żeby dostarczyć powiadomienie, usługa, przez którą strona je wysyła (jej konto e-mail, Matrix, XMPP, Session, SimpleX albo Telegram), musi dostać twój adres — jak przy każdej wiadomości wysyłanej do ciebie.\n• Ludzie, którzy prowadzą tę stronę, prowadzą też serwer z kluczem, więc powierzasz im swój adres — jak każdej usłudze, której podajesz adres. Nic na stronie im go nie pokazuje, ale ktoś, kto kontroluje serwer, mógłby się do niego dostać.\n\n**Wskazówka:** dla największej prywatności użyj adresu, którego nie używasz do niczego innego. Session i SimpleX nie potrzebują w ogóle numeru telefonu ani adresu e-mail."
 			},
 			"chat_key_changed": {
 				"q": "Co oznacza \"Nie udało się bezpiecznie wysłać\"?",
@@ -4929,7 +4946,9 @@
 				"matrix": "Matrix",
 				"xmpp": "XMPP (Jabber)",
 				"telegram": "Telegram",
-				"session": "Session"
+				"session": "Session",
+				"simplex": "SimpleX Chat",
+				"blurt": "Blurt"
 			},
 			"from_bot": "Powiadomienia przychodzą od {bot}.",
 			"send_code": "Wyślij mi kod",
@@ -4969,7 +4988,17 @@
 				"busy": "Strona jest teraz zajęta. Spróbuj ponownie za chwilę.",
 				"failed": "Coś poszło nie tak. Spróbuj ponownie.",
 				"locked_session": "Najpierw odblokuj swoje konto."
-			}
+			},
+			"simplex_connect": "Połącz SimpleX",
+			"simplex_steps": "W SimpleX Chat połącz się z adresem tej strony poniżej (dotknij „Otwórz w SimpleX”, zeskanuj kod telefonem albo wklej adres w „Połącz przez link”). Potem wyślij mu ten kod:",
+			"simplex_open": "Otwórz w SimpleX",
+			"simplex_copy": "Kopiuj adres",
+			"simplex_qr_alt": "Adres SimpleX tej strony jako kod QR",
+			"simplex_from": "Powiadomienia przychodzą od własnego bota SimpleX tej strony. SimpleX nie ma nazw użytkowników: łączysz się z botem raz i wysyłasz mu kod.",
+			"blurt_label": "Wysyłaj powiadomienia także na moje konto Blurt, @{account}",
+			"blurt_explain": "Każde powiadomienie to malutki przelew (0,001 BLURT, płaci ta strona) od @{bot}, z powiadomieniem w notatce: widzisz go w portfelu i powiadomieniach Blurt. Blurt jest publiczny: każdy może zobaczyć, że ta strona wysłała twojemu kontu powiadomienie, i kiedy — nigdy, kto do ciebie napisał ani co.",
+			"blurt_starts_later": "Zaczną przychodzić, gdy włączysz jedną z aplikacji powyżej.",
+			"blurt_only": "Wysyłaj je na Blurt już teraz, bez innej aplikacji"
 		}
 	},
 	"shipment_modal": {

@@ -87,6 +87,17 @@ const SAFE_BUILDER_NAMES = [
  *  given <expr> to a value an attacker controls. */
 const ALLOWLIST_HREF_EXPR: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 	[
+		'apps/web/src/lib/components/OfflineNotificationsCard.svelte',
+		// (v1.24.12) "Open in SimpleX": `link.bot` is the site's own SimpleX bot
+		// address from its relay, kept only when `isSimplexAddress()`
+		// (lib/notifications/offlineNotify.ts startBotLink) passes: SimpleX's own
+		// link forms only (`https://…` or `simplex:/…`), one line, no quotes,
+		// angle brackets or spaces, at most 2000 characters — never javascript:
+		// or data: (OfflineNotificationsCard.test.ts: a javascript: answer is
+		// never linked).
+		new Set(['link.bot'])
+	],
+	[
 		'apps/web/src/routes/[lang]/about-this-instance/+page.svelte',
 		// matrixUri() is a SAFE constructor: it strips the leading #/@ and
 		// hard-prefixes a fixed `matrix:r/` or `matrix:u/` scheme, so its output

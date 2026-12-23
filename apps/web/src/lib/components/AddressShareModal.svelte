@@ -43,6 +43,7 @@
 	import { get } from 'svelte/store';
 	import {
 		encodeAddressPayload,
+		parsePayjoinInput,
 		fitsChatMessage,
 		generateBlurtMemo,
 		isAccountNameCoin,
@@ -347,10 +348,19 @@
 	 *  back to a normal payment (zero footgun).
 	 *
 	 *  Morphit doesn't host the endpoint — the seller supplies
-	 *  it from their own wallet/BTCPayServer/equivalent.  We
-	 *  validate it parses as a URL but don't enforce HTTPS or
-	 *  .onion (operator may run trusted plain-HTTP on a LAN). */
+	 *  it from their own wallet/BTCPayServer/equivalent.
+	 *
+	 *  v1.24.12: PayJoin v2 (BIP 77) too, and the whole `bitcoin:` link her
+	 *  wallet shows (the `pj` is taken from it; its address must be the one
+	 *  being shared). The URL must be https, or http on a .onion — what BIP 78
+	 *  senders accept; a wallet refuses anything else, so it is refused here,
+	 *  before it is shared. */
 	let payjoinEndpoint = $state('');
+	const payjoin = $derived(
+		method === 'btc' && payjoinEndpoint.trim() !== ''
+			? parsePayjoinInput(payjoinEndpoint, address)
+			: null
+	);
 
 	/** Q5 — privacy: randomize amount for transparent chains.
 	 *  Default ON for XMR AND all transparent assets
@@ -557,6 +567,7 @@
 		addressLooksValid &&
 			!reuseUnchecked &&
 			!memoMissing &&
+			(payjoin === null || payjoin.ok) &&
 			amountLooksValid &&
 			noteLooksValid &&
 			usdtNetworkPicked &&
@@ -681,8 +692,8 @@
 				// propagates when method is btc AND the seller
 				// supplied a non-empty endpoint.  Encoder enforces
 				// the BTC-only invariant as defense in depth.
-				...(method === 'btc' && payjoinEndpoint.trim().length > 0
-					? { payjoinEndpoint: payjoinEndpoint.trim() }
+				...(method === 'btc' && payjoin !== null && payjoin.ok
+					? { payjoinEndpoint: payjoin.pj }
 					: {})
 			};
 			const wire = encodeAddressPayload(payload);
@@ -909,13 +920,31 @@
 							type="url"
 							bind:value={payjoinEndpoint}
 							maxlength="512"
-							placeholder="https://payjoin.example.org/bip78"
+							placeholder="bitcoin:bc1q…?pj=… / https://…"
 							autocomplete="off"
 							autocapitalize="none"
 							autocorrect="off"
 							spellcheck="false"
 							class="mt-1 w-full rounded-lg border border-ink-300 bg-white px-2 py-1.5 font-mono text-xs dark:border-ink-700 dark:bg-ink-950"
 						/>
+						{#if payjoin !== null && !payjoin.ok}
+							<p
+								class="mt-1 text-xs font-semibold text-red-700 dark:text-red-300"
+								role="alert"
+								data-testid="payjoin-problem"
+							>
+								{payjoin.reason === 'address_mismatch'
+									? $_('chat.address.payjoin_address_mismatch')
+									: $_('chat.address.payjoin_invalid')}
+							</p>
+						{:else if payjoin !== null && payjoin.ok && payjoin.v2}
+							<p
+								class="mt-1 text-xs text-morphit-teal dark:text-morphit-emerald"
+								data-testid="payjoin-v2"
+							>
+								✓ {$_('chat.address.payjoin_v2_ok')}
+							</p>
+						{/if}
 						<p class="mt-1 text-[11px] text-ink-600 dark:text-ink-400">
 							{$_('chat.address.payjoin_explain')}
 						</p>

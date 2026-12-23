@@ -82,6 +82,8 @@ function harness(address: string) {
 		session: null,
 		xmpp: null,
 		telegram: null,
+		simplex: null,
+		blurt: null,
 		email: null,
 		policy: { torSocks: '', hiddenOnly: false }
 	} as unknown as NotifyConfig;

@@ -54,6 +54,10 @@ function setup(
 		send?: boolean;
 		/** The database is too busy to answer in time (a lock wait ran out). */
 		busy?: boolean;
+		/** v1.24.12: SimpleX and Blurt offered; the SimpleX bot's answer. */
+		newChannels?: { simplexAddress: string | null };
+		/** The store's status rows. */
+		statusRows?: Array<{ channel: string; state: string }>;
 	} = {}
 ) {
 	const clock = new ManualClock(T0);
@@ -66,11 +70,21 @@ function setup(
 				: { key: keyOf(name).createPublic('BLT').toString() };
 		}
 	};
-	const calls = { remove: 0, cancel: 0, begin: 0, open: 0, answerAt: [] as number[] };
+	const calls = {
+		remove: 0,
+		cancel: 0,
+		begin: 0,
+		open: 0,
+		answerAt: [] as number[],
+		removed: [] as string[],
+		botLink: [] as string[],
+		blurtOn: [] as string[]
+	};
 	const verified = new Set<string>(['alice']);
 	const store = {
-		async remove() {
+		async remove(_a: string, ch: string) {
 			calls.remove++;
+			calls.removed.push(ch);
 			if (opts.busy)
 				throw Object.assign(new Error('canceling statement due to lock timeout'), {
 					code: '55P03'
@@ -83,7 +97,7 @@ function setup(
 			return verified.has(a);
 		},
 		async status() {
-			return { channels: [], locale: null };
+			return { channels: opts.statusRows ?? [], locale: null };
 		},
 		async beginAddress() {
 			calls.begin++;
@@ -95,6 +109,13 @@ function setup(
 		},
 		async claimLeaves() {
 			return [];
+		},
+		async beginBotLink(ch: string, a: string) {
+			calls.botLink.push(`${ch}:${a}`);
+			return '12345678';
+		},
+		async setBlurt(a: string, on: boolean) {
+			calls.blurtOn.push(`${a}:${on}`);
 		}
 	};
 	const cfg = {
@@ -114,8 +135,18 @@ function setup(
 		matrix: null,
 		xmpp: null,
 		telegram: null,
+		simplex: opts.newChannels ? { port: 5225 } : null,
+		blurt: opts.newChannels
+			? { from: 'site-relay', dailyMax: 10, send: async () => undefined }
+			: null,
 		session: null,
 		off: {}
+	};
+	const simplexBot = {
+		async address() {
+			if (opts.newChannels?.simplexAddress == null) throw new Error('not running');
+			return opts.newChannels.simplexAddress;
+		}
 	};
 	const presence = new Presence(() => clock.now());
 	const sig = new NotifySigVerifier(chain, AUDIENCE, () => clock.now());
@@ -138,7 +169,8 @@ function setup(
 			codeAnswerMs: 45_000,
 			waitUntil: async (at) => {
 				calls.answerAt.push(at);
-			}
+			},
+			simplex: simplexBot as never
 		}
 	).register(app);
 	const request = async (
@@ -599,5 +631,87 @@ describe('offline notices: a database too busy to answer in time', () => {
 			status: 503,
 			body: { status: 'busy' }
 		});
+	});
+});
+
+describe('v1.24.12: SimpleX and Blurt notes', () => {
+	const fields = (channel: string) => ({ channel, locale: 'en', net: 'tor' });
+	it('the channel list offers both, with who Blurt notes come from', async () => {
+		const t = setup({ newChannels: { simplexAddress: 'simplex:/contact#x' } });
+		const r = await t.app.request('/v1/notify/channels');
+		const body = (await r.json()) as { channels: Array<{ id: string; bot?: string }> };
+		expect(body.channels).toEqual([
+			{ id: 'simplex' },
+			{ id: 'email' },
+			{ id: 'blurt', bot: 'site-relay' }
+		]);
+	});
+	it('SimpleX: a code and the bot address; the bot not running is said plainly', async () => {
+		const t = setup({ newChannels: { simplexAddress: 'simplex:/contact#x' } });
+		const r = await t.post('set', 'alice', fields('simplex'));
+		expect(r).toEqual({
+			status: 200,
+			body: { status: 'simplex_code', code: '12345678', bot: 'simplex:/contact#x' }
+		});
+		expect(t.calls.botLink).toEqual(['simplex:alice']);
+		const down = setup({ newChannels: { simplexAddress: null } });
+		const d = await down.post('set', 'alice', fields('simplex'));
+		expect(d).toEqual({ status: 503, body: { status: 'channel_unavailable' } });
+		// No code drawn for a bot that cannot hear it.
+		expect(down.calls.botLink).toEqual([]);
+	});
+	it('Blurt: set turns notes on for the signer\'s own account, remove turns them off, cancel keeps "off"', async () => {
+		const t = setup({ newChannels: { simplexAddress: null } });
+		expect((await t.post('set', 'alice', { ...fields('blurt'), address: 'mallory' })).body).toEqual(
+			{
+				status: 'blurt_on'
+			}
+		);
+		expect(t.calls.blurtOn).toEqual(['alice:true']);
+		expect((await t.post('remove', 'alice', { channel: 'blurt' })).body).toEqual({
+			status: 'removed'
+		});
+		expect(t.calls.removed).toEqual(['blurt']);
+		expect((await t.post('cancel', 'alice', { channel: 'blurt' })).body).toEqual({
+			status: 'cancelled'
+		});
+		expect(t.calls.cancel).toBe(0);
+	});
+	it('status: Blurt shown on by default once another app is on — only where the site offers Blurt', async () => {
+		const rows = [{ channel: 'email', state: 'on' }];
+		const offers = setup({ newChannels: { simplexAddress: null }, statusRows: [...rows] });
+		expect((await offers.post('status', 'alice')).body.channels).toEqual([
+			{ channel: 'email', state: 'on' },
+			{ channel: 'blurt', state: 'on' }
+		]);
+		const not = setup({ statusRows: [...rows] });
+		expect((await not.post('status', 'alice')).body.channels).toEqual(rows);
+		// Her "off" stays off; nothing on yet: no default shown.
+		const off = setup({
+			newChannels: { simplexAddress: null },
+			statusRows: [...rows, { channel: 'blurt', state: 'off' }]
+		});
+		expect((await off.post('status', 'alice')).body.channels).toEqual([
+			...rows,
+			{ channel: 'blurt', state: 'off' }
+		]);
+		const pending = setup({
+			newChannels: { simplexAddress: null },
+			statusRows: [{ channel: 'email', state: 'pending' }]
+		});
+		expect((await pending.post('status', 'alice')).body.channels).toEqual([
+			{ channel: 'email', state: 'pending' }
+		]);
+	});
+
+	it('neither is accepted where the site does not offer it', async () => {
+		const t = setup();
+		expect((await t.post('set', 'alice', fields('blurt'))).body).toEqual({
+			status: 'channel_not_offered'
+		});
+		expect((await t.post('set', 'alice', fields('simplex'))).body).toEqual({
+			status: 'channel_not_offered'
+		});
+		expect(t.calls.blurtOn).toEqual([]);
 	});
 });

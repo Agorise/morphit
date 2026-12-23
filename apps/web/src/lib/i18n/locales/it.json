@@ -580,11 +580,11 @@
 			"amount_jitter_off_warning_body": "Chiunque osservi la chain può collegare questo importo esatto al tuo ordine. Attiva il randomizzatore a meno che tu non abbia un motivo specifico per non farlo.",
 			"reuse_warning_heading": "Indirizzo già usato",
 			"reuse_warning_body": "Hai già condiviso questo indirizzo da questo dispositivo. Riutilizzare lo stesso indirizzo tra scambi li collega sulla chain pubblica. Considera di derivare un nuovo indirizzo dal tuo wallet per questo scambio.",
-			"payjoin_summary": "Avanzato: endpoint PayJoin (BIP-78)",
-			"payjoin_label": "URL endpoint PayJoin (opzionale)",
-			"payjoin_explain": "PayJoin (BIP-78) è un protocollo cooperativo di transazione Bitcoin: il pagatore e il destinatario aggiungono entrambi input alla stessa transazione, sconfiggendo l'euristica common-input-ownership che gli analisti di chain usano per raggruppare gli UTXO.",
+			"payjoin_summary": "Avanzate: PayJoin",
+			"payjoin_label": "Link PayJoin (facoltativo)",
+			"payjoin_explain": "Se il tuo wallet supporta PayJoin, incolla il link di pagamento che mostra (bitcoin:…) o il suo URL PayJoin. Funzionano entrambi i tipi: il PayJoin originale (BIP 78) e quello più recente, che non richiede un server tuo (BIP 77, v2). Un acquirente il cui wallet supporta PayJoin paga con una transazione congiunta che aggira una regola comune dell'analisi della catena; qualsiasi altro wallet paga normalmente.",
 			"payjoin_badge": "PayJoin disponibile",
-			"payjoin_badge_tooltip": "Il wallet del venditore supporta PayJoin (BIP-78). Se anche il tuo wallet lo supporta, aprire questo URI negozierà una transazione cooperativa che migliora la privacy.",
+			"payjoin_badge_tooltip": "Il wallet del venditore supporta PayJoin. Se lo supporta anche il tuo, aprire questo link di pagamento crea una transazione congiunta che migliora la privacy di entrambi.",
 			"address_placeholder_dash": "X… o 7…",
 			"address_invalid_dash": "Non sembra un indirizzo Dash valido.",
 			"pill_method_dash": "Indirizzo Dash",
@@ -635,7 +635,10 @@
 			"reuse_suggest_body": "Hai già condiviso questo indirizzo. È meglio un indirizzo nuovo (o sottoindirizzo): un pagamento a un indirizzo riutilizzato è più difficile da distinguere da uno precedente. Puoi comunque usare questo: prima di inviare la tua parte, controlla nel wallet che il pagamento di questo scambio sia arrivato, con l'importo richiesto.",
 			"reuse_account_body": "Su questa moneta il tuo account è il tuo indirizzo, lo stesso in ogni scambio, quindi l'acquirente deve mettere il memo di questo scambio sul pagamento. Prima di inviare la tua parte, controlla nel tuo wallet che questo pagamento sia arrivato ora, con questo memo e l'importo che hai chiesto.",
 			"reuse_account_checked_body": "Su questa moneta il tuo account è il tuo indirizzo, lo stesso in ogni scambio, quindi l'acquirente deve mettere il memo di questo scambio sul pagamento. La chat lo controlla tramite il suo ID di transazione: deve arrivare a questo account con questo memo e l'importo che hai chiesto, dopo che l'hai condiviso qui. Invia la tua parte solo quando la chat lo mostra ricevuto e confermato.",
-			"ask_label": "Invia esattamente questo importo"
+			"ask_label": "Invia esattamente questo importo",
+			"payjoin_invalid": "Questo non è un link PayJoin. Incolla il link bitcoin: o l'URL https:// PayJoin che mostra il tuo wallet.",
+			"payjoin_address_mismatch": "Questo link di pagamento è per un altro indirizzo. Usa il link che il tuo wallet ha creato per l'indirizzo qui sopra.",
+			"payjoin_v2_ok": "Link PayJoin v2: il tuo wallet e quello dell'acquirente non devono essere online nello stesso momento."
 		},
 		"funds_sent": {
 			"button": "Paga ora",
@@ -1160,14 +1163,15 @@
 	"explorer": {
 		"search": {
 			"heading": "Explorer dei blocchi",
-			"subheading": "Cerca sulla blockchain per @utente, ID transazione o numero di blocco.",
+			"subheading": "Cerca nella blockchain per @utente, id della transazione, numero di blocco o data e ora.",
 			"label": "Cerca",
-			"placeholder": "@alice / 1a2b3c… / 12345678",
+			"placeholder": "@alice / 1a2b3c… / 12345678 / 2026-12-01 11:10",
 			"submit": "Cerca",
-			"hint": "I nomi account iniziano con una lettera. Gli ID transazione sono 40 caratteri hex. I numeri di blocco sono interi positivi.",
+			"hint": "I nomi degli account iniziano con una lettera. Gli id delle transazioni sono 40 caratteri esadecimali. I numeri di blocco sono interi positivi. Una data e un'ora (UTC), come 2026-12-01 11:10:09, aprono il primo blocco prodotto in quel momento.",
 			"error_invalid": "Quell'input non è stato convertibile in una ricerca valida.",
-			"error_unknown": "Non sono riuscito a identificare cosa sia. Prova un utente, un ID transazione o un numero di blocco.",
-			"delay_notice": "Hai appena fatto una transazione? Può impiegare fino a un minuto per comparire. Apri l'account e tocca aggiorna per caricare gli ultimi dati dalla chain."
+			"error_unknown": "Non ho capito cosa sia. Prova con un nome utente, un id di transazione, un numero di blocco o una data e ora come 2026-12-01 11:10.",
+			"delay_notice": "Hai appena fatto una transazione? Può impiegare fino a un minuto per comparire. Apri l'account e tocca aggiorna per caricare gli ultimi dati dalla chain.",
+			"error_time": "Al momento non è stato possibile trovare il blocco di quell'ora. Riprova tra un attimo."
 		},
 		"nav": {
 			"back_to_search": "Torna alla ricerca",
@@ -1295,7 +1299,20 @@
 			}
 		},
 		"more_explorers": "+{count} altri",
-		"more_explorers_aria": "{count} explorer alternativi"
+		"more_explorers_aria": "{count} explorer alternativi",
+		"market": {
+			"price_title": "Prezzo di BLURT",
+			"fees_title": "Commissioni della rete Blurt",
+			"usd_label": "Dollaro USA",
+			"btc_label": "Bitcoin",
+			"xmr_label": "Monero",
+			"flat_fee_label": "Ogni operazione",
+			"kb_fee_label": "Per kilobyte",
+			"fees_explain": "Ogni transazione su Blurt paga entrambe: la commissione fissa per ogni operazione che contiene, più una commissione per la sua dimensione. Le stabiliscono i witness.",
+			"updated": "Aggiornato ogni {hours} ore. Ultimo aggiornamento: {time}.",
+			"unavailable": "Non disponibile al momento.",
+			"loading": "Caricamento…"
+		}
 	},
 	"faq": {
 		"search_dismiss": "Chiudi i risultati della ricerca",
@@ -1720,7 +1737,7 @@
 			},
 			"offline_notifications": {
 				"q": "Come funzionano le notifiche offline, e come resta privato il mio indirizzo?",
-				"a": "Se qualcuno ti manda un messaggio in chat mentre non ci sei, {brand} può mandarti un breve avviso su un'app che usi già, così non te lo perdi. È spento finché non lo accendi, in **Impostazioni → Notifiche offline**.\n\n**Come attivarlo.** Scegli una delle app offerte da questo sito: Matrix, Session, XMPP, Telegram o email. Ogni sito sceglie quali offrire. Scrivi il tuo indirizzo per quell'app e ti mandiamo lì un codice. Scrivi il codice, ed è attivo. Con Telegram funziona al contrario: sei tu a mandare un codice al nostro bot, e il pulsante lo fa per te. Il codice dimostra che l'indirizzo è tuo, così nessuno può iscrivere qualcun altro.\n\n**Cosa dice l'avviso.** Solo \"Qualcuno ti ha appena inviato un messaggio in chat su {brand}\", con un link. Non dice mai chi ha scritto né cosa. Il link apre quella conversazione, e solo per te; se qualcun altro lo trova, non gli apre niente. Smette di funzionare dopo 7 giorni.\n\n**Quando arriva.** Non subito: tra 10 e 60 minuti dopo il messaggio, e sempre all'ora esatta, e un quarto, e mezza o meno un quarto. (Il perché è spiegato più sotto.) Non ti arriva se sei già sul sito, né dopo che hai letto la conversazione o risposto. Ricevi un avviso per conversazione finché non la guardi, e al massimo uno al giorno da qualcuno a cui non hai mai scritto.\n\n**Come resta privato il tuo indirizzo.**\n• È salvato cifrato, e la chiave che lo apre è tenuta separata dal database. Una copia del database, da sola, non apre niente.\n• Non viene mai mostrato a nessuno. Non è sul tuo profilo, le persone con cui scambi non lo vedono e non viene mai condiviso con altri siti. Una volta salvato, perfino tu vedi solo \"Attivo\".\n• È escluso dai backup e dai log del sito.\n• Solo tu puoi aggiungerlo o cambiarlo, perché ogni modifica è firmata con la tua chiave.\n• **Disattiva** toglie un'app; **Cancella tutti i miei indirizzi** toglie tutto. Il tuo indirizzo viene cancellato subito. Se il sito smette di offrire un'app, gli indirizzi salvati per quella vengono cancellati, oppure la scheda mostra un pulsante per cancellare il tuo.\n\n**La parte onesta.**\n• L'app che ti porta l'avviso può leggerlo, come qualsiasi messaggio che ricevi lì: può vedere che usi questo sito e quando è arrivato un avviso, mai chi ha scritto né cosa. Solo Session lo cifra end-to-end. Per questo gli avvisi partono dopo un'attesa casuale, a orari comuni a tutti: in base al momento in cui ne arriva uno è molto più difficile capire a quale messaggio di chat si riferisca.\n• Per consegnare un avviso, il servizio con cui il sito lo invia (il suo account email, Matrix, XMPP, Session o Telegram) deve ricevere il tuo indirizzo, come per qualsiasi messaggio che ti viene inviato.\n• Le persone che gestiscono questo sito gestiscono anche il server che tiene la chiave, quindi affidi loro il tuo indirizzo, come a qualsiasi servizio a cui dai un indirizzo. Niente sul sito glielo mostra, ma chi controlla il server potrebbe arrivarci.\n\n**Consiglio:** per la massima privacy, usa un indirizzo che non usi per nient'altro. Session non chiede né numero di telefono né indirizzo email."
+				"a": "Se qualcuno ti manda un messaggio in chat mentre non ci sei, {brand} può mandarti un breve avviso su un'app che usi già, così non te lo perdi. È spento finché non lo accendi, in **Impostazioni → Notifiche offline**.\n\n**Come attivarlo.** Scegli una delle app offerte da questo sito: Matrix, Session, SimpleX, XMPP, Telegram o email. Ogni sito sceglie quali offrire. Scrivi il tuo indirizzo per quell'app e ti mandiamo lì un codice. Scrivi il codice, ed è attivo. Con Telegram e SimpleX funziona al contrario: sei tu a mandare un codice al nostro bot (la scheda mostra come). Il codice dimostra che l'indirizzo è tuo, così nessuno può iscrivere qualcun altro.\n\n**Anche su Blurt.** Gli avvisi possono arrivare anche al tuo account Blurt (attivo di default appena un'altra app è attiva; togli la spunta per fermarlo): un trasferimento di 0,001 BLURT, pagato dal sito, con l'avviso come memo. Blurt è pubblico: chiunque può vedere che il sito ti ha inviato un avviso, e quando. Mai chi ha scritto né cosa.\n\n**Cosa dice l'avviso.** Solo \"Qualcuno ti ha appena inviato un messaggio in chat su {brand}\", con un link. Non dice mai chi ha scritto né cosa. Il link apre quella conversazione, e solo per te; se qualcun altro lo trova, non gli apre niente. Smette di funzionare dopo 7 giorni.\n\n**Quando arriva.** Non subito: tra 10 e 60 minuti dopo il messaggio, e sempre all'ora esatta, e un quarto, e mezza o meno un quarto. (Il perché è spiegato più sotto.) Non ti arriva se sei già sul sito, né dopo che hai letto la conversazione o risposto. Ricevi un avviso per conversazione finché non la guardi, e al massimo uno al giorno da qualcuno a cui non hai mai scritto.\n\n**Come resta privato il tuo indirizzo.**\n• È salvato cifrato, e la chiave che lo apre è tenuta separata dal database. Una copia del database, da sola, non apre niente.\n• Non viene mai mostrato a nessuno. Non è sul tuo profilo, le persone con cui scambi non lo vedono e non viene mai condiviso con altri siti. Una volta salvato, perfino tu vedi solo \"Attivo\".\n• È escluso dai backup e dai log del sito.\n• Solo tu puoi aggiungerlo o cambiarlo, perché ogni modifica è firmata con la tua chiave.\n• **Disattiva** toglie un'app; **Cancella tutti i miei indirizzi** toglie tutto. Il tuo indirizzo viene cancellato subito. Se il sito smette di offrire un'app, gli indirizzi salvati per quella vengono cancellati, oppure la scheda mostra un pulsante per cancellare il tuo.\n\n**La parte onesta.**\n• L'app che ti porta l'avviso può leggerlo, come qualsiasi messaggio che ricevi lì: può vedere che usi questo sito e quando è arrivato un avviso, mai chi ha scritto né cosa. Solo Session e SimpleX lo cifrano end-to-end. Per questo gli avvisi partono dopo un'attesa casuale, a orari comuni a tutti: in base al momento in cui ne arriva uno è molto più difficile capire a quale messaggio di chat si riferisca.\n• Per consegnare un avviso, il servizio con cui il sito lo invia (il suo account email, Matrix, XMPP, Session, SimpleX o Telegram) deve ricevere il tuo indirizzo, come per qualsiasi messaggio che ti viene inviato.\n• Le persone che gestiscono questo sito gestiscono anche il server che tiene la chiave, quindi affidi loro il tuo indirizzo, come a qualsiasi servizio a cui dai un indirizzo. Niente sul sito glielo mostra, ma chi controlla il server potrebbe arrivarci.\n\n**Consiglio:** per la massima privacy, usa un indirizzo che non usi per nient'altro. Session e SimpleX non chiedono né numero di telefono né indirizzo email."
 			},
 			"chat_key_changed": {
 				"q": "Cosa significa \"Non abbiamo potuto inviare in sicurezza\"?",
@@ -4929,7 +4946,9 @@
 				"matrix": "Matrix",
 				"xmpp": "XMPP (Jabber)",
 				"telegram": "Telegram",
-				"session": "Session"
+				"session": "Session",
+				"simplex": "SimpleX Chat",
+				"blurt": "Blurt"
 			},
 			"from_bot": "Gli avvisi arrivano da {bot}.",
 			"send_code": "Inviami un codice",
@@ -4969,7 +4988,17 @@
 				"busy": "Il sito è occupato in questo momento. Riprova tra un attimo.",
 				"failed": "Qualcosa è andato storto. Riprova.",
 				"locked_session": "Prima sblocca il tuo account."
-			}
+			},
+			"simplex_connect": "Collega SimpleX",
+			"simplex_steps": "In SimpleX Chat, collegati all'indirizzo di questo sito qui sotto (tocca «Apri in SimpleX», scansiona il codice con il telefono o incolla l'indirizzo in «Connetti tramite link»). Poi inviagli questo codice:",
+			"simplex_open": "Apri in SimpleX",
+			"simplex_copy": "Copia indirizzo",
+			"simplex_qr_alt": "L'indirizzo SimpleX di questo sito come codice QR",
+			"simplex_from": "Gli avvisi arrivano dal bot SimpleX di questo sito. SimpleX non ha nomi utente: ti colleghi al bot una volta e gli invii un codice.",
+			"blurt_label": "Invia i miei avvisi anche al mio account Blurt, @{account}",
+			"blurt_explain": "Ogni avviso è un trasferimento minuscolo (0,001 BLURT, pagato da questo sito) da @{bot}, con l'avviso come memo: lo vedi nel tuo wallet e nelle notifiche di Blurt. Blurt è pubblico: chiunque può vedere che questo sito ha inviato un avviso al tuo account, e quando — mai chi ti ha scritto o cosa ha detto.",
+			"blurt_starts_later": "Iniziano appena una delle app qui sopra è attiva.",
+			"blurt_only": "Inviali a Blurt ora, senza un'altra app"
 		}
 	},
 	"shipment_modal": {

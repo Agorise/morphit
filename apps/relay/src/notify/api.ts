@@ -46,6 +46,7 @@ import { notifyPayload, type NotifySigVerifier, type NotifyAction } from './sig.
 export { notifyPayload };
 import { isLockBusy, LINK_NETS, newCode, type LinkNet, type OfflineNotifyStore } from './store.ts';
 import { render } from './text.ts';
+import { simplexBot, type SimplexBot } from './channels/simplex.ts';
 import type { Presence } from './worker.ts';
 
 const log = logger('offline-notify-api');
@@ -125,8 +126,11 @@ export class OfflineNotifyEndpoints {
 			readonly codeSendBudgetMs?: number;
 			/** Waits until the answer's time (ms since the epoch). */
 			readonly waitUntil?: (at: number) => Promise<void>;
+			/** v1.24.12: the SimpleX bot (tests give a fake one). */
+			readonly simplex?: SimplexBot;
 		} = {}
 	) {
+		this.simplex = opts.simplex ?? null;
 		this.now = opts.now ?? (() => new Date());
 		this.codeAnswerMs = opts.codeAnswerMs ?? CODE_ANSWER_MS;
 		this.codeSendBudgetMs = opts.codeSendBudgetMs ?? CODE_SEND_BUDGET_MS;
@@ -140,6 +144,7 @@ export class OfflineNotifyEndpoints {
 	}
 
 	private readonly now: () => Date;
+	private readonly simplex: SimplexBot | null;
 	private readonly codeAnswerMs: number;
 	private readonly codeSendBudgetMs: number;
 	private readonly waitUntil: (at: number) => Promise<void>;
@@ -169,7 +174,10 @@ export class OfflineNotifyEndpoints {
 				...(id === 'matrix' && this.cfg.matrix ? { bot: this.cfg.matrix.userId } : {}),
 				...(id === 'xmpp' && this.cfg.xmpp ? { bot: this.cfg.xmpp.jid } : {}),
 				...(id === 'telegram' && this.cfg.telegram ? { bot: this.cfg.telegram.username } : {}),
-				...(id === 'session' && this.cfg.session ? { bot: this.cfg.session.sessionId } : {})
+				...(id === 'session' && this.cfg.session ? { bot: this.cfg.session.sessionId } : {}),
+				// v1.24.12: who Blurt notes come from (the bot's SimpleX address is
+				// given with her code: reading it asks the local SimpleX program).
+				...(id === 'blurt' && this.cfg.blurt ? { bot: this.cfg.blurt.from } : {})
 			})),
 			zero_clearnet: this.cfg.policy.hiddenOnly
 		});
@@ -226,8 +234,18 @@ export class OfflineNotifyEndpoints {
 			return c.json({ status: 'signature_invalid', reason: 'replayed' }, 401);
 		try {
 			switch (action) {
-				case 'status':
-					return c.json({ status: 'ok', ...(await this.store.status(b.account)) });
+				case 'status': {
+					const st = await this.store.status(b.account);
+					// v1.24.12: Blurt notes are on by default once another app is on
+					// (store.verifiedChannels) — shown so where this site offers them.
+					if (
+						offeredChannels(this.cfg).includes('blurt') &&
+						!st.channels.some((x) => x.channel === 'blurt') &&
+						st.channels.some((x) => x.state === 'on')
+					)
+						st.channels.push({ channel: 'blurt', state: 'on' });
+					return c.json({ status: 'ok', ...st });
+				}
 				case 'set':
 					return await this.set(c, b);
 				case 'verify': {
@@ -247,6 +265,8 @@ export class OfflineNotifyEndpoints {
 					return c.json({ status: 'removed' });
 				}
 				case 'cancel': {
+					// Blurt notes have no change to stop (v1.24.12): her "off" stays.
+					if (b.channel === 'blurt') return c.json({ status: 'cancelled' });
 					// She stops a change: the address she had comes back (or, when
 					// there was none, the waiting one goes).
 					await this.store.restoreOrDrop(b.account, b.channel as AddressChannel);
@@ -306,6 +326,26 @@ export class OfflineNotifyEndpoints {
 			const code = await store.beginTelegram(b.account, locale, net, now);
 			if (code === null) return c.json({ status: 'too_many_codes' }, 429);
 			return c.json({ status: 'telegram_code', code, bot: this.cfg.telegram!.username });
+		}
+		if (channel === 'simplex') {
+			// v1.24.12: as Telegram — she connects to the bot's SimpleX address
+			// and sends it this code.
+			let bot: string;
+			try {
+				bot = await (this.simplex ?? simplexBot(this.cfg.simplex!.port)).address();
+			} catch (err) {
+				log.warn('simplex_bot_unavailable', { err: errorClass(err) });
+				return c.json({ status: 'channel_unavailable' }, 503);
+			}
+			const code = await store.beginBotLink('simplex', b.account, locale, net, now);
+			if (code === null) return c.json({ status: 'too_many_codes' }, 429);
+			return c.json({ status: 'simplex_code', code, bot });
+		}
+		if (channel === 'blurt') {
+			// v1.24.12: her own account is the address; her signature proves it.
+			// (Off is "remove": store.remove keeps her choice.)
+			await store.setBlurt(b.account, true, locale, net, now);
+			return c.json({ status: 'blurt_on' });
 		}
 		const address = normalizeAddress(channel, b.address);
 		if (address === null) return c.json({ status: 'invalid_address' }, 400);

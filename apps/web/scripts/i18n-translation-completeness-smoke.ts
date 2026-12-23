@@ -107,6 +107,20 @@ const ALLOW_LIST: AllowEntry[] = [
 	{ key: 'settings.offline_notify.channel.xmpp', locale: 'de', reason: '(c) invariant — messenger/protocol brand name, identical in every language' },
 	{ key: 'settings.offline_notify.channel.xmpp', locale: 'es', reason: '(c) invariant — messenger/protocol brand name, identical in every language' },
 	{ key: 'settings.offline_notify.channel.xmpp', locale: 'fr', reason: '(c) invariant — messenger/protocol brand name, identical in every language' },
+	// v1.24.12: SimpleX Chat and Blurt as offline-notice apps (brand names).
+	{ key: 'settings.offline_notify.channel.simplex', locale: 'de', reason: '(c) invariant — messenger/protocol brand name, identical in every language' },
+	{ key: 'settings.offline_notify.channel.simplex', locale: 'es', reason: '(c) invariant — messenger/protocol brand name, identical in every language' },
+	{ key: 'settings.offline_notify.channel.simplex', locale: 'fr', reason: '(c) invariant — messenger/protocol brand name, identical in every language' },
+	{ key: 'settings.offline_notify.channel.blurt', locale: 'de', reason: '(c) invariant — messenger/protocol brand name, identical in every language' },
+	{ key: 'settings.offline_notify.channel.blurt', locale: 'es', reason: '(c) invariant — messenger/protocol brand name, identical in every language' },
+	{ key: 'settings.offline_notify.channel.blurt', locale: 'fr', reason: '(c) invariant — messenger/protocol brand name, identical in every language' },
+	// v1.24.12: the explorer's price card names the two coins (brand names).
+	{ key: 'explorer.market.btc_label', locale: 'de', reason: '(c) invariant — coin brand name, identical in these languages' },
+	{ key: 'explorer.market.btc_label', locale: 'es', reason: '(c) invariant — coin brand name, identical in these languages' },
+	{ key: 'explorer.market.btc_label', locale: 'fr', reason: '(c) invariant — coin brand name, identical in these languages' },
+	{ key: 'explorer.market.xmr_label', locale: 'de', reason: '(c) invariant — coin brand name, identical in these languages' },
+	{ key: 'explorer.market.xmr_label', locale: 'es', reason: '(c) invariant — coin brand name, identical in these languages' },
+	{ key: 'explorer.market.xmr_label', locale: 'fr', reason: '(c) invariant — coin brand name, identical in these languages' },
 	{ key: 'settings.offline_notify.code_label', locale: 'de', reason: '(b) same spelling — German "Code" is spelled as in English' },
 	{ key: 'settings.offline_notify.code_label', locale: 'fr', reason: '(b) same spelling — French "Code" is spelled as in English' },
 	// ─── v1.16.2 contact_protocol labels: messenger/protocol brand names.

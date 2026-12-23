@@ -4,7 +4,8 @@
 	 *
 	 * When someone sends her a chat message while she is away from every
 	 * browser, this site can send a short note to an address of hers (email,
-	 * Matrix, XMPP, Telegram, Session): "Someone just sent you a chat message on
+	 * Matrix, XMPP, Telegram, Session; v1.24.12 SimpleX, and her own Blurt
+	 * account): "Someone just sent you a chat message on
 	 * <site>", with a link that opens the conversation. Never who wrote, never
 	 * what they wrote.
 	 *
@@ -20,6 +21,7 @@
 	import { blurtAccountName } from '$lib/blurt/ops/profile';
 	import { isRtlLocale } from '$lib/i18n/locales';
 	import BusyButton from './BusyButton.svelte';
+	import CopyButton from './CopyButton.svelte';
 	import StatusLine from './StatusLine.svelte';
 	import VisibilityBadge from './VisibilityBadge.svelte';
 	import {
@@ -29,10 +31,13 @@
 		offlineStatus,
 		removeChannel,
 		setAddress,
+		setBlurtNotes,
+		startBotLink,
 		startOfflinePresence,
-		startTelegram,
 		stopOfflinePresence,
 		verifyCode,
+		type AddressChannel,
+		type BotChannel,
 		type ChannelState,
 		type OfferedChannel,
 		type OfflineChannel,
@@ -49,18 +54,22 @@
 	let editing = $state<Partial<Record<OfflineChannel, boolean>>>({});
 	let busy = $state<OfflineChannel | 'all' | null>(null);
 	let errors = $state<Partial<Record<OfflineChannel | 'all', OfflineError>>>({});
-	let telegram = $state<{ code: string; bot: string } | null>(null);
-	let telegramTimer: ReturnType<typeof setTimeout> | null = null;
+	/** A code waiting to reach the site's bot (Telegram, or SimpleX), and the
+	 *  bot: Telegram's name, or SimpleX's address. One at a time. */
+	let link = $state<{ channel: BotChannel; code: string; bot: string } | null>(null);
+	let linkTimer: ReturnType<typeof setTimeout> | null = null;
 	/** Ten minutes without the bot seeing her code: polling stopped, she can
 	 *  ask again. */
-	let telegramGaveUp = $state(false);
+	let linkGaveUp = $state(false);
+	/** SimpleX: the bot's address as a QR code (to scan with the phone). */
+	let simplexQr = $state<string | null>(null);
 	let deletedAll = $state(false);
 	let destroyed = false;
 	/** Bumped each time what she typed is forgotten (lock, sign-out, another
 	 *  account): an answer to a request made before then is not shown. */
 	let epoch = 0;
 
-	const PLACEHOLDER: Record<Exclude<OfflineChannel, 'telegram'>, string> = {
+	const PLACEHOLDER: Record<AddressChannel, string> = {
 		email: 'you@example.com',
 		matrix: '@you:matrix.org',
 		xmpp: 'you@xmpp.example',
@@ -87,7 +96,9 @@
 	/** Channels she still has here that the site no longer offers: she can
 	 *  turn them off (the site keeps them sealed until she or it does). */
 	const leftover = $derived(
-		OFFLINE_CHANNELS.filter((c) => states[c] !== undefined && !offered.some((o) => o.id === c))
+		OFFLINE_CHANNELS.filter(
+			(c) => states[c] !== undefined && states[c] !== 'off' && !offered.some((o) => o.id === c)
+		)
 	);
 	/** Whether to ask the relay about her: it offers something, or keeps addresses. */
 	let stored = $state(false);
@@ -96,8 +107,8 @@
 		const o = await offeredChannels();
 		site = o.site;
 		stored = o.stored;
-		// Always Matrix, Session, XMPP, Telegram, Email, whatever order the
-		// server lists them in.
+		// Always Matrix, Session, SimpleX, XMPP, Telegram, Email, Blurt,
+		// whatever order the server lists them in.
 		offered = [...o.channels].sort(
 			(a, b) => OFFLINE_CHANNELS.indexOf(a.id) - OFFLINE_CHANNELS.indexOf(b.id)
 		);
@@ -128,7 +139,7 @@
 
 	function forget(): void {
 		epoch++;
-		stopTelegramWait();
+		stopBotWait();
 		states = {};
 		addresses = {};
 		codes = {};
@@ -139,7 +150,7 @@
 
 	onDestroy(() => {
 		destroyed = true;
-		clearTelegramTimer();
+		clearLinkTimer();
 	});
 
 	const uiLocale = (): string => $locale ?? 'en';
@@ -167,7 +178,7 @@
 		}
 	}
 
-	function sendCode(c: Exclude<OfflineChannel, 'telegram'>): Promise<void> {
+	function sendCode(c: AddressChannel): Promise<void> {
 		return run(c, async () => {
 			await setAddress(c, addresses[c] ?? '', uiLocale());
 			codes = { ...codes, [c]: '' };
@@ -194,7 +205,7 @@
 	function turnOff(c: OfflineChannel): Promise<void> {
 		return run(c, async () => {
 			await removeChannel(c);
-			if (c === 'telegram') stopTelegramWait();
+			if (link?.channel === c) stopBotWait();
 			await refresh();
 		});
 	}
@@ -203,7 +214,7 @@
 	 *  she had keeps working (the relay puts it back); a first address goes. */
 	function cancelCode(c: OfflineChannel): Promise<void> {
 		return run(c, async () => {
-			if (c === 'telegram') stopTelegramWait();
+			if (link?.channel === c) stopBotWait();
 			await cancelChange(c);
 			codes = { ...codes, [c]: '' };
 			addresses = { ...addresses, [c]: '' };
@@ -215,7 +226,7 @@
 	function deleteAll(): Promise<void> {
 		return run('all', async () => {
 			await removeChannel('all');
-			stopTelegramWait();
+			stopBotWait();
 			// Nothing she typed stays on screen (or in memory) either.
 			addresses = {};
 			codes = {};
@@ -226,72 +237,102 @@
 		});
 	}
 
-	function clearTelegramTimer(): void {
-		if (telegramTimer !== null) clearTimeout(telegramTimer);
-		telegramTimer = null;
+	function clearLinkTimer(): void {
+		if (linkTimer !== null) clearTimeout(linkTimer);
+		linkTimer = null;
 	}
 
-	function stopTelegramWait(): void {
-		telegram = null;
-		telegramGaveUp = false;
-		clearTelegramTimer();
+	function stopBotWait(): void {
+		link = null;
+		linkGaveUp = false;
+		simplexQr = null;
+		clearLinkTimer();
 	}
 
-	/** Her Telegram code is no longer waiting: on, or gone (the relay's
-	 *  15 minutes ran out) — then she is told, as for an email code. */
-	function telegramSettled(): void {
-		if (states.telegram !== 'on') errors = { ...errors, telegram: 'expired' };
-		stopTelegramWait();
+	/** Her code is no longer waiting: on, or gone (the relay's 15 minutes ran
+	 *  out) — then she is told, as for an email code. */
+	function botSettled(c: BotChannel): void {
+		if (states[c] !== 'on') errors = { ...errors, [c]: 'expired' };
+		stopBotWait();
 	}
 
 	/** The relay allows each account 30 requests in 10 minutes: look after 5
 	 *  seconds, then 15, then every 30, for about ten minutes (21 looks). */
-	const TELEGRAM_WAIT_MS = 10 * 60_000;
-	const telegramDelay = (n: number): number => (n === 0 ? 5_000 : n === 1 ? 15_000 : 30_000);
+	const LINK_WAIT_MS = 10 * 60_000;
+	const linkDelay = (n: number): number => (n === 0 ? 5_000 : n === 1 ? 15_000 : 30_000);
 
-	function waitForTelegram(): void {
-		clearTelegramTimer();
-		telegramGaveUp = false;
+	function waitForBot(c: BotChannel): void {
+		clearLinkTimer();
+		linkGaveUp = false;
 		const started = Date.now();
 		let n = 0;
 		const next = (): void => {
-			const d = telegramDelay(n++);
-			if (Date.now() - started + d > TELEGRAM_WAIT_MS) {
-				telegramGaveUp = true;
+			const d = linkDelay(n++);
+			if (Date.now() - started + d > LINK_WAIT_MS) {
+				linkGaveUp = true;
 				return;
 			}
-			telegramTimer = setTimeout(async () => {
-				telegramTimer = null;
+			linkTimer = setTimeout(async () => {
+				linkTimer = null;
 				await refresh(true);
-				if (destroyed || telegram === null) return;
-				if (states.telegram !== 'pending') telegramSettled();
+				if (destroyed || link?.channel !== c) return;
+				if (states[c] !== 'pending') botSettled(c);
 				else next();
 			}, d);
 		};
 		next();
 	}
 
-	function connectTelegram(): Promise<void> {
-		return run('telegram', async () => {
+	function connectBot(c: BotChannel): Promise<void> {
+		return run(c, async () => {
 			const mine = epoch;
-			const code = await startTelegram(uiLocale());
+			const got = await startBotLink(c, uiLocale());
 			// Locked (or another account) meanwhile: her code is not shown to them.
 			if (mine !== epoch) return;
-			telegram = code;
+			stopBotWait();
+			link = { channel: c, ...got };
+			if (c === 'simplex') void drawSimplexQr(got.bot, mine);
 			await refresh();
 			// Watch for the bot to see her code; stop once it is on.
-			waitForTelegram();
+			waitForBot(c);
 		});
 	}
 
-	function checkTelegramAgain(): Promise<void> {
-		return run('telegram', async () => {
+	/** The SimpleX address as a picture: the QR library's SVG, shown as an
+	 *  image (a data: URL — an image runs no script; no markup is injected). */
+	async function drawSimplexQr(address: string, mine: number): Promise<void> {
+		try {
+			const qr = await import('qrcode');
+			const svg = await qr.toString(address, { type: 'svg', errorCorrectionLevel: 'M', margin: 2 });
+			const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+			if (mine === epoch && link?.bot === address) simplexQr = url;
+		} catch {
+			/* no picture: the link and the copy button still work */
+		}
+	}
+
+	function checkBotAgain(c: BotChannel): Promise<void> {
+		return run(c, async () => {
 			await refresh(true);
-			if (telegram === null) return;
-			if (states.telegram !== 'pending') telegramSettled();
-			else waitForTelegram();
+			if (link?.channel !== c) return;
+			if (states[c] !== 'pending') botSettled(c);
+			else waitForBot(c);
 		});
 	}
+
+	/** Blurt notes on or off (the checkbox). Afterwards the box shows what the
+	 *  site says — also when the change failed (her click is not left showing). */
+	async function toggleBlurt(on: boolean, box: HTMLInputElement | null = null): Promise<void> {
+		await run('blurt', async () => {
+			await setBlurtNotes(on, uiLocale());
+			await refresh();
+		});
+		if (box !== null) box.checked = blurtChecked;
+	}
+	/** On by default (once another app is on): checked unless she turned them off. */
+	const blurtChecked = $derived(states.blurt !== 'off');
+	/** Any app but Blurt on: Blurt notes then go out too (unless off). */
+	const otherOn = $derived(OFFLINE_CHANNELS.some((c) => c !== 'blurt' && states[c] === 'on'));
 
 	const label = (c: OfflineChannel): string => $_(`settings.offline_notify.channel.${c}`);
 	const errorText = (e: OfflineError): string => $_(`settings.offline_notify.errors.${e}`);
@@ -348,16 +389,57 @@
 					<li class="border-t border-ink-100 pt-4 first:border-t-0 first:pt-0 dark:border-ink-800">
 						<div class="flex flex-wrap items-center justify-between gap-2">
 							<span class="font-semibold">{label(c)}</span>
-							{#if states[c] === 'on'}
+							{#if states[c] === 'on' && c !== 'blurt'}
 								<span class="text-sm font-semibold text-morphit-emerald"
 									>✓ {$_('settings.offline_notify.on')}</span
 								>
 							{/if}
 						</div>
 
-						{#if states[c] === 'on' && !editing[c]}
+						{#if c === 'blurt'}
+							<!-- v1.24.12: notes to her own Blurt account. A checkbox:
+							     on by default once another app is on. -->
+							<label class="mt-2 flex items-start gap-2 text-sm">
+								<input
+									type="checkbox"
+									class="mt-0.5 h-4 w-4 shrink-0 accent-morphit-emerald"
+									data-testid="offline-notify-blurt"
+									checked={blurtChecked}
+									disabled={busy === 'blurt'}
+									onchange={(e) => {
+										const box = e.currentTarget as HTMLInputElement;
+										void toggleBlurt(box.checked, box);
+									}}
+								/>
+								<span class="[overflow-wrap:anywhere]"
+									>{$_('settings.offline_notify.blurt_label', {
+										values: { account: $blurtAccountName ?? '' }
+									})}</span
+								>
+							</label>
+							<p class="mt-1 text-xs text-ink-500 [overflow-wrap:anywhere]">
+								{$_('settings.offline_notify.blurt_explain', {
+									values: { bot: botOf('blurt') }
+								})}
+							</p>
+							{#if blurtChecked && states.blurt !== 'on' && !otherOn}
+								<p class="mt-1 text-xs text-ink-500" data-testid="offline-notify-blurt-later">
+									{$_('settings.offline_notify.blurt_starts_later')}
+								</p>
+								<div class="mt-2">
+									<BusyButton
+										variant="secondary-quiet"
+										size="sm"
+										busy={busy === 'blurt'}
+										onclick={() => toggleBlurt(true)}
+									>
+										{$_('settings.offline_notify.blurt_only')}
+									</BusyButton>
+								</div>
+							{/if}
+						{:else if states[c] === 'on' && !editing[c]}
 							<div class="mt-2 flex flex-wrap gap-2">
-								{#if c !== 'telegram'}
+								{#if c !== 'telegram' && c !== 'simplex'}
 									<BusyButton
 										variant="secondary-quiet"
 										size="sm"
@@ -371,17 +453,17 @@
 								</BusyButton>
 							</div>
 						{:else if c === 'telegram'}
-							{#if telegram && states.telegram === 'pending'}
+							{#if link?.channel === 'telegram' && states.telegram === 'pending'}
 								<p class="mt-2 text-sm text-ink-600 [overflow-wrap:anywhere] dark:text-ink-300">
 									{$_('settings.offline_notify.telegram_steps', {
-										values: { bot: telegram.bot }
+										values: { bot: link.bot }
 									})}
 								</p>
-								<p class="mt-2 font-mono text-2xl tracking-widest" dir="ltr">{telegram.code}</p>
+								<p class="mt-2 font-mono text-2xl tracking-widest" dir="ltr">{link.code}</p>
 								<div class="mt-2 flex flex-wrap items-center gap-3">
 									<a
 										class="btn-primary-sm px-3 py-1.5"
-										href={`https://t.me/${encodeURIComponent(telegram.bot)}?start=${encodeURIComponent(telegram.code)}`}
+										href={`https://t.me/${encodeURIComponent(link.bot)}?start=${encodeURIComponent(link.code)}`}
 										target="_blank"
 										rel="noopener noreferrer">{$_('settings.offline_notify.telegram_open')}</a
 									>
@@ -395,12 +477,12 @@
 									</BusyButton>
 								</div>
 								<div class="mt-2">
-									{#if telegramGaveUp}
+									{#if linkGaveUp}
 										<BusyButton
 											variant="secondary-quiet"
 											size="sm"
 											busy={busy === 'telegram'}
-											onclick={checkTelegramAgain}
+											onclick={() => checkBotAgain('telegram')}
 										>
 											{$_('settings.offline_notify.telegram_check_again')}
 										</BusyButton>
@@ -419,9 +501,85 @@
 										variant="secondary-quiet"
 										size="sm"
 										busy={busy === c}
-										onclick={connectTelegram}
+										onclick={() => connectBot('telegram')}
 									>
 										{$_('settings.offline_notify.telegram_connect')}
+									</BusyButton>
+								</div>
+							{/if}
+						{:else if c === 'simplex'}
+							<!-- v1.24.12: SimpleX has no user names; she connects to the
+							     site's bot once and sends it a code, as with Telegram. -->
+							{#if link?.channel === 'simplex' && states.simplex === 'pending'}
+								<p class="mt-2 text-sm text-ink-600 [overflow-wrap:anywhere] dark:text-ink-300">
+									{$_('settings.offline_notify.simplex_steps')}
+								</p>
+								<p
+									class="mt-2 font-mono text-2xl tracking-widest"
+									dir="ltr"
+									data-testid="simplex-code"
+								>
+									{link.code}
+								</p>
+								{#if simplexQr}
+									<img
+										class="mt-2 h-44 w-44 rounded-lg bg-white p-1"
+										src={simplexQr}
+										alt={$_('settings.offline_notify.simplex_qr_alt')}
+									/>
+								{/if}
+								<p
+									class="mt-2 max-h-20 overflow-y-auto break-all rounded-lg bg-ink-50 p-2 font-mono text-xs dark:bg-ink-900"
+									dir="ltr"
+									data-testid="simplex-address"
+								>
+									{link.bot}
+								</p>
+								<div class="mt-2 flex flex-wrap items-center gap-3">
+									<a
+										class="btn-primary-sm px-3 py-1.5"
+										href={link.bot}
+										target="_blank"
+										rel="noopener noreferrer">{$_('settings.offline_notify.simplex_open')}</a
+									>
+									<CopyButton value={link.bot} label={$_('settings.offline_notify.simplex_copy')} />
+									<BusyButton
+										variant="ghost"
+										size="sm"
+										disabled={busy === 'simplex'}
+										onclick={() => cancelCode('simplex')}
+									>
+										{$_('settings.offline_notify.cancel')}
+									</BusyButton>
+								</div>
+								<div class="mt-2">
+									{#if linkGaveUp}
+										<BusyButton
+											variant="secondary-quiet"
+											size="sm"
+											busy={busy === 'simplex'}
+											onclick={() => checkBotAgain('simplex')}
+										>
+											{$_('settings.offline_notify.telegram_check_again')}
+										</BusyButton>
+									{:else}
+										<StatusLine kind="loading"
+											>{$_('settings.offline_notify.telegram_waiting')}</StatusLine
+										>
+									{/if}
+								</div>
+							{:else}
+								<p class="mt-1 text-sm text-ink-500 [overflow-wrap:anywhere]">
+									{$_('settings.offline_notify.simplex_from')}
+								</p>
+								<div class="mt-2">
+									<BusyButton
+										variant="secondary-quiet"
+										size="sm"
+										busy={busy === c}
+										onclick={() => connectBot('simplex')}
+									>
+										{$_('settings.offline_notify.simplex_connect')}
 									</BusyButton>
 								</div>
 							{/if}
@@ -479,7 +637,7 @@
 									autocomplete="off"
 									spellcheck="false"
 									maxlength="254"
-									placeholder={PLACEHOLDER[c]}
+									placeholder={PLACEHOLDER[c as AddressChannel]}
 									aria-label={label(c)}
 									bind:value={addresses[c]}
 								/>
@@ -489,7 +647,7 @@
 									busy={busy === c}
 									busyLabel={$_('settings.offline_notify.sending')}
 									disabled={(addresses[c] ?? '').trim() === ''}
-									onclick={() => sendCode(c)}
+									onclick={() => sendCode(c as AddressChannel)}
 								>
 									{$_('settings.offline_notify.send_code')}
 								</BusyButton>

@@ -12,7 +12,11 @@
  *   - "read everything from this person" (thread '*') counts as reading the
  *     thread, for both "has she read it" and "was she already told";
  *   - turning a channel off leaves no waiting messages or links behind for
- *     accounts that have nothing left, and touches no one else's.
+ *     accounts that have nothing left, and touches no one else's;
+ *   - v1.24.12 (v79): SimpleX links by code like Telegram, its codes apart;
+ *     Blurt notes are on by default once another app is on, her "off" is kept
+ *     (not expired by the clean-up, not undone by removing), and an "off"
+ *     alone keeps nothing of hers.
  */
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -55,6 +59,12 @@ await admin.query(
 	`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path = ${SCHEMA}`
 );
 await admin.query(v69);
+// v79 (v1.24.12): the two new channels.
+const v79 = schemaSql.slice(schemaSql.indexOf('-- ─── v79:'));
+if (!v79.startsWith('-- ─── v79:')) throw new Error('schema.sql has no v79 section');
+await admin.query(
+	v79.slice(0, v79.indexOf('\n-- ─── v', 10) > 0 ? v79.indexOf('\n-- ─── v', 10) : undefined)
+);
 await admin.query(
 	`CREATE TABLE chat_messages (sender TEXT NOT NULL, recipient TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL)`
 );
@@ -297,7 +307,9 @@ try {
 				   FROM offline_notify_channels WHERE account = 'tom' AND channel = 'telegram'`
 			)
 		).rows[0];
-		const chats = (await store.verifiedChannels('tom')).channels.map((c) => c.address);
+		const chats = (await store.verifiedChannels('tom')).channels
+			.filter((c) => c.channel === 'telegram')
+			.map((c) => c.address);
 		check(
 			'a Telegram re-link keeps nothing of the chat she had',
 			row.prev_address_sealed === null &&
@@ -361,6 +373,99 @@ try {
 				after === 1 &&
 				(await book.get('@wes-new:hs.org'))?.room === '!wes-new:hs',
 			`while changing ${whileChanging}, after ${after}`
+		);
+	}
+
+	// ── v1.24.12: SimpleX by code, like Telegram ─────────────────────────
+	{
+		const code = await store.beginBotLink('simplex', 'sally', 'es', 'tor', t0);
+		const tgWaiting = await store.telegramCodeWaiting(at(1000));
+		const sxWaiting = await store.botCodeWaiting('simplex', at(1000));
+		const viaTelegram = await store.linkTelegram(code!, '999', at(1000), at(2000));
+		const linked = await store.linkBotChat('simplex', code!, '41', at(1000), at(2000));
+		const v = await store.verifiedChannels('sally');
+		check(
+			'a SimpleX code waits on SimpleX only, links her contact, and is no Telegram code',
+			code !== null &&
+				!tgWaiting &&
+				sxWaiting &&
+				viaTelegram === null &&
+				linked?.account === 'sally' &&
+				linked.locale === 'es' &&
+				v.channels.some(
+					(c) => c.channel === 'simplex' && c.address === '41' && c.linkNet === 'tor'
+				),
+			JSON.stringify({ code, tgWaiting, sxWaiting, viaTelegram, linked, v })
+		);
+	}
+
+	// ── v1.24.12: Blurt notes — default on, her "off" kept ───────────────
+	{
+		const b = await store.beginAddress('bea', 'xmpp', 'bea@x.org', 'en', '555555', 'i2p', t0);
+		if (!b.ok) throw new Error('begin');
+		await store.verifyCode('bea', 'xmpp', '555555', t0);
+		const dflt = await store.verifiedChannels('bea');
+		check(
+			'Blurt notes are on by default once another app is on, to her own account',
+			dflt.channels.some(
+				(c) => c.channel === 'blurt' && c.address === 'bea' && c.linkNet === 'i2p'
+			),
+			JSON.stringify({ dflt })
+		);
+		await store.remove('bea', 'blurt');
+		await store.purge(at(3 * DAY));
+		const off = await store.verifiedChannels('bea');
+		const offStatus = await store.status('bea');
+		check(
+			'her "off" is kept through the daily clean-up; removing Blurt does not bring the default back',
+			!off.channels.some((c) => c.channel === 'blurt') &&
+				off.channels.some((c) => c.channel === 'xmpp') &&
+				offStatus.channels.some((c) => c.channel === 'blurt' && c.state === 'off'),
+			JSON.stringify({ off, offStatus })
+		);
+		await store.setBlurt('bea', true, 'en', 'clearnet', at(3 * DAY));
+		const on = await store.verifiedChannels('bea');
+		check(
+			'turned on again: one Blurt address, her account',
+			on.channels.filter((c) => c.channel === 'blurt').length === 1 &&
+				on.channels.some((c) => c.channel === 'blurt' && c.address === 'bea'),
+			JSON.stringify(on)
+		);
+		// Only Blurt, then off: nothing of hers is left waiting.
+		await store.setBlurt('ben', true, 'en', 'clearnet', t0);
+		const benOn = await store.hasVerified('ben');
+		await store.createLink('ben', 'trader', 't', t0);
+		await store.remove('ben', 'blurt');
+		const benLinks = await count(
+			`SELECT count(*) AS n FROM offline_notify_links WHERE account = 'ben'`
+		);
+		const benOff = await store.verifiedChannels('ben');
+		check(
+			'Blurt alone counts as on; turned off, nothing is sent and her links go',
+			benOn && benLinks === 0 && benOff.channels.length === 0,
+			JSON.stringify({ benOn, benLinks, benOff })
+		);
+		// No other app: no default.
+		const none = await store.verifiedChannels('nobody');
+		check('no app on: no Blurt default either', none.channels.length === 0);
+		// The operator turns her only app off: her Blurt "off" keeps nothing.
+		const cb = await store.beginAddress(
+			'cal',
+			'email',
+			'cal@x.org',
+			'en',
+			'666666',
+			'clearnet',
+			t0
+		);
+		if (!cb.ok) throw new Error('begin');
+		await store.verifyCode('cal', 'email', '666666', t0);
+		await store.remove('cal', 'blurt');
+		await store.createLink('cal', 'trader', 't', t0);
+		await store.purgeChannel('email');
+		check(
+			'the operator turns off her only app: her Blurt "off" alone keeps no links',
+			(await count(`SELECT count(*) AS n FROM offline_notify_links WHERE account = 'cal'`)) === 0
 		);
 	}
 } catch (err) {

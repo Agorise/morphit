@@ -8,6 +8,8 @@
  * is never logged.
  */
 
+import { sendSimplex } from './channels/simplex.ts';
+import { sendBlurtNote } from './channels/blurt.ts';
 import type { Channel } from './addresses.ts';
 import type { NotifyConfig } from './config.ts';
 import { sendMail } from './channels/smtp.ts';
@@ -66,6 +68,14 @@ export async function dispatch(
 		case 'session':
 			if (!cfg.session) throw new Error('session not offered');
 			await sendSession(cfg.session, cfg.siteName, cfg.policy, address, msg.text);
+			return;
+		case 'simplex':
+			if (!cfg.simplex) throw new Error('simplex not offered');
+			await sendSimplex(cfg.simplex, address, msg.text);
+			return;
+		case 'blurt':
+			if (!cfg.blurt) throw new Error('blurt not offered');
+			await sendBlurtNote(cfg.blurt, address, msg.text);
 			return;
 	}
 }

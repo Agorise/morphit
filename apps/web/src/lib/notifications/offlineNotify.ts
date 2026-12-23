@@ -27,15 +27,30 @@ import { liveIdentity } from '$lib/stores/identity';
 import { getUserBlurtAccount } from '$lib/blurt/ops/profile';
 import { ACCOUNT_NAME } from './noticeLink';
 
-export type OfflineChannel = 'email' | 'matrix' | 'xmpp' | 'telegram' | 'session';
-/** The order the Settings card shows them in (the maintainer's choice). */
+export type OfflineChannel =
+	| 'email'
+	| 'matrix'
+	| 'xmpp'
+	| 'telegram'
+	| 'session'
+	| 'simplex'
+	| 'blurt';
+/** The order the Settings card shows them in (the maintainer's choice).
+ *  v1.24.12: SimpleX (linked by a code, like Telegram) and Blurt notes (to her
+ *  own Blurt account; a checkbox, last). */
 export const OFFLINE_CHANNELS: readonly OfflineChannel[] = [
 	'matrix',
 	'session',
+	'simplex',
 	'xmpp',
 	'telegram',
-	'email'
+	'email',
+	'blurt'
 ];
+/** Linked by a code she sends the site's bot (no address typed). */
+export type BotChannel = 'telegram' | 'simplex';
+/** An address she types, confirmed by a code sent to it. */
+export type AddressChannel = Exclude<OfflineChannel, BotChannel | 'blurt'>;
 
 type Action = 'status' | 'set' | 'verify' | 'remove' | 'cancel' | 'here' | 'open';
 
@@ -204,7 +219,11 @@ export function sanitizeOffered(raw: unknown): OfferedChannels {
 		const bot = (c as { bot?: unknown }).bot;
 		channels.push({
 			id: id as OfflineChannel,
-			bot: typeof bot === 'string' ? bot.slice(0, 200) : undefined
+			// Blurt: an account name, shown as @name — only a real one.
+			bot:
+				typeof bot === 'string' && (id !== 'blurt' || ACCOUNT_NAME.test(bot))
+					? bot.slice(0, 200)
+					: undefined
 		});
 	}
 	return {
@@ -237,7 +256,8 @@ export function offeredChannels(): Promise<OfferedChannels> {
 	return offeredInFlight;
 }
 
-export type ChannelState = 'on' | 'pending';
+/** v1.24.12: 'off' — Blurt notes she turned off (they are on by default). */
+export type ChannelState = 'on' | 'pending' | 'off';
 
 type Status = Partial<Record<OfflineChannel, ChannelState>>;
 
@@ -277,7 +297,7 @@ export function offlineStatus(opts: { fresh?: boolean } = {}): Promise<Status> {
 			if (
 				typeof channel === 'string' &&
 				(OFFLINE_CHANNELS as readonly string[]).includes(channel) &&
-				(state === 'on' || state === 'pending')
+				(state === 'on' || state === 'pending' || (state === 'off' && channel === 'blurt'))
 			)
 				out[channel as OfflineChannel] = state;
 		}
@@ -296,9 +316,10 @@ export function offlineStatus(opts: { fresh?: boolean } = {}): Promise<Status> {
 	return p.then((v) => ({ ...v }));
 }
 
-/** Save an address: a code is sent to it. (Telegram: use {@link startTelegram}.) */
+/** Save an address: a code is sent to it. (Telegram, SimpleX: {@link startBotLink};
+ *  Blurt: {@link setBlurtNotes}.) */
 export async function setAddress(
-	channel: Exclude<OfflineChannel, 'telegram'>,
+	channel: AddressChannel,
 	address: string,
 	locale: string
 ): Promise<void> {
@@ -313,14 +334,43 @@ export async function setAddress(
 }
 
 /** Telegram: a code to send to the site's bot, and the bot's name. */
-export async function startTelegram(locale: string): Promise<{ code: string; bot: string }> {
+export function startTelegram(locale: string): Promise<{ code: string; bot: string }> {
+	return startBotLink('telegram', locale);
+}
+
+/** A SimpleX address as the card may link to and show: SimpleX's own link
+ *  forms only, one line, of a sane length. */
+export function isSimplexAddress(v: string): boolean {
+	return v.length <= 2000 && /^(https:\/\/|simplex:\/)[^\s<>"'`]+$/.test(v);
+}
+
+/** Telegram or SimpleX (v1.24.12): a code to send to the site's bot, and the
+ *  bot (Telegram: its name; SimpleX: its address, to connect to). */
+export async function startBotLink(
+	channel: BotChannel,
+	locale: string
+): Promise<{ code: string; bot: string }> {
 	statusChanged();
-	const r = await signed('set', { channel: 'telegram', locale, net: currentNet() });
-	if (r.status !== 200 || r.body.status !== 'telegram_code') throw errorOf(r);
-	// The code goes into a t.me link and on screen: digits only, as the relay makes it.
+	const r = await signed('set', { channel, locale, net: currentNet() });
+	if (r.status !== 200 || r.body.status !== `${channel}_code`) throw errorOf(r);
+	// The code goes into a link and on screen: digits only, as the relay makes it.
 	const code = typeof r.body.code === 'string' ? r.body.code : '';
 	if (!/^\d{6,10}$/.test(code)) throw 'failed' satisfies OfflineError;
-	return { code, bot: typeof r.body.bot === 'string' ? r.body.bot.slice(0, 200) : '' };
+	const raw = typeof r.body.bot === 'string' ? r.body.bot : '';
+	if (channel === 'simplex') {
+		if (!isSimplexAddress(raw)) throw 'failed' satisfies OfflineError;
+		return { code, bot: raw };
+	}
+	return { code, bot: raw.slice(0, 200) };
+}
+
+/** Blurt notes to her own account (v1.24.12): on, or off. They are on by
+ *  default once another app is on; off is kept until she turns them on. */
+export async function setBlurtNotes(on: boolean, locale: string): Promise<void> {
+	if (!on) return removeChannel('blurt');
+	statusChanged();
+	const r = await signed('set', { channel: 'blurt', locale, net: currentNet() });
+	if (r.status !== 200 || r.body.status !== 'blurt_on') throw errorOf(r);
 }
 
 export async function verifyCode(channel: OfflineChannel, code: string): Promise<void> {

@@ -358,6 +358,20 @@ export function formatBlurt(amount: number, decimals = 3): string {
 }
 
 /**
+ * v1.24.12: a small price to 4 significant digits in the page language's
+ * number format, never in exponent form — "0.001634" (USD per BLURT),
+ * "0.00000001634" (BTC per BLURT). For the block explorer's price card.
+ */
+export function formatSignificant(value: number, digits = 4): string {
+	if (!Number.isFinite(value)) return '—';
+	return getNumberFormat(activeLocale(), {
+		style: 'decimal',
+		maximumSignificantDigits: digits,
+		useGrouping: false
+	}).format(value);
+}
+
+/**
  * A BLURT total for reading (the Operators page's earnings, v1.21.8): grouped
  * the page language's way, up to 3 decimals — "1,234,567.891" in en,
  * "1.234.567,891" in de. Not for a fee the user is about to sign (formatBlurt).

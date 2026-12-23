@@ -35,7 +35,31 @@ export type ParsedSearchTarget =
 	| { kind: 'account'; account: string }
 	| { kind: 'txid'; txid: string }
 	| { kind: 'block'; blockNumber: number }
+	/** v1.24.12: a date and time, UTC — seconds since the epoch. The explorer
+	 *  asks the indexer for the first block produced at or after it. */
+	| { kind: 'time'; seconds: number }
 	| { kind: 'unknown'; raw: string };
+
+/** "2026-12-01", "2026-12-01 11:10", "2026-12-01 11:10:09", with "T" or a space
+ *  between, and an optional "Z" or "UTC" — always read as UTC (block times are
+ *  UTC). */
+const DATE_TIME_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?\s*(?:Z|UTC)?$/i;
+
+/** The seconds of a UTC date and time, or null when it is not a real one. */
+export function parseUtcDateTime(raw: string): number | null {
+	const m = DATE_TIME_RE.exec(raw.trim());
+	if (!m) return null;
+	const num = (i: number): number => Number(m[i] ?? '0');
+	const [Y, M, D, H, MI, S] = [num(1), num(2), num(3), num(4), num(5), num(6)];
+	if (M < 1 || M > 12 || D < 1 || D > 31 || H > 23 || MI > 59 || S > 59) return null;
+	const ms = Date.UTC(Y, M - 1, D, H, MI, S);
+	const back = new Date(ms);
+	// 2026-02-30 is not a date (Date.UTC would roll it into March).
+	if (back.getUTCFullYear() !== Y || back.getUTCMonth() !== M - 1 || back.getUTCDate() !== D) {
+		return null;
+	}
+	return ms / 1000;
+}
 
 export function parseSearchInput(raw: string): ParsedSearchTarget {
 	if (typeof raw !== 'string') return { kind: 'unknown', raw: String(raw) };
@@ -56,6 +80,10 @@ export function parseSearchInput(raw: string): ParsedSearchTarget {
 		}
 		return { kind: 'unknown', raw: trimmed };
 	}
+
+	// v1.24.12: a date and time (UTC).
+	const seconds = parseUtcDateTime(trimmed);
+	if (seconds !== null) return { kind: 'time', seconds };
 
 	// Transaction id: 40 hex chars.
 	if (HEX_TXID_RE.test(stripped)) {

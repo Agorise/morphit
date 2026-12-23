@@ -2889,6 +2889,90 @@ function optionalFieldsShipment(
  *  goes into the QR — the QR's only job is to get the
  *  recipient's wallet to the "send to address" screen with the
  *  right amount.  Everything else stays inside the chat. */
+/**
+ * v1.24.12 — PayJoin v2 (BIP 77, "async payjoin"). A v2 receiver's `pj` URL is
+ * its mailbox at a PayJoin directory, with the session's parameters in the
+ * URL fragment, each a bech32 string named by its prefix: `RK1…` (receiver
+ * key), `OH1…` (the directory's OHTTP keys), `EX1…` (expiry), joined by `-`
+ * (`+` in older drafts). Wallets that make PayJoin v2 links by default (since
+ * Payjoin Dev Kit 1.0, 2026) give the seller the whole `bitcoin:` link; the
+ * share form takes that link or the bare URL.
+ */
+export function isPayjoinV2Url(url: string): boolean {
+	const hash = url.indexOf('#');
+	if (hash < 0) return false;
+	const params = url
+		.slice(hash + 1)
+		.split(/[-+]/)
+		.map((x) => x.toUpperCase());
+	return params.some((x) => x.startsWith('RK1')) && params.some((x) => x.startsWith('OH1'));
+}
+
+export type PayjoinInput =
+	| {
+			readonly ok: true;
+			readonly pj: string;
+			readonly v2: boolean;
+			readonly address: string | null;
+	  }
+	| { readonly ok: false; readonly reason: 'invalid' | 'address_mismatch' };
+
+/** What the seller pasted into the PayJoin field: a `bitcoin:` link from her
+ *  wallet (the `pj` is taken from it, and its address must be the one she is
+ *  sharing) or a PayJoin URL (v1 endpoint, or v2 mailbox with its fragment). */
+export function parsePayjoinInput(raw: string, sharedAddress: string): PayjoinInput {
+	const text = raw.trim();
+	let pj: string;
+	let address: string | null = null;
+	if (/^bitcoin:/i.test(text)) {
+		const q = text.indexOf('?');
+		address = (q < 0 ? text.slice(8) : text.slice(8, q)).trim();
+		let found: string | null = null;
+		for (const pair of (q < 0 ? '' : text.slice(q + 1)).split('&')) {
+			const eq = pair.indexOf('=');
+			if (eq < 0 || pair.slice(0, eq).toLowerCase() !== 'pj') continue;
+			try {
+				found = decodeURIComponent(pair.slice(eq + 1));
+			} catch {
+				return { ok: false, reason: 'invalid' };
+			}
+		}
+		if (found === null) return { ok: false, reason: 'invalid' };
+		pj = found;
+		const shared = sharedAddress.trim();
+		// bech32 addresses are case-insensitive (a QR link is often uppercase).
+		const same = (a: string, b: string) =>
+			/^(bc1|tb1)/i.test(a) ? a.toLowerCase() === b.toLowerCase() : a === b;
+		if (shared !== '' && address !== '' && !same(address, shared)) {
+			return { ok: false, reason: 'address_mismatch' };
+		}
+	} else {
+		pj = text;
+	}
+	let u: URL;
+	try {
+		u = new URL(pj);
+	} catch {
+		return { ok: false, reason: 'invalid' };
+	}
+	if (u.protocol !== 'https:' && !(u.protocol === 'http:' && /\.onion$/i.test(u.hostname))) {
+		return { ok: false, reason: 'invalid' };
+	}
+	return { ok: true, pj, v2: isPayjoinV2Url(pj), address };
+}
+
+/** A `pj` value percent-encoded for a BIP 21 link: `#` → `%23` (BIP 77), and
+ *  `+ & = ? %` escaped; letters, digits and `-._~:/` kept, so an uppercase v2
+ *  link stays as the wallet wrote it. */
+function encodePjValue(url: string): string {
+	return url.replace(/[^A-Za-z0-9\-._~:/]/g, (ch) =>
+		Array.from(
+			new TextEncoder().encode(ch),
+			(b) => `%${b.toString(16).toUpperCase().padStart(2, '0')}`
+		).join('')
+	);
+}
+
 export function buildPaymentUri(p: AddressPayload): string {
 	const params = new URLSearchParams();
 	if (p.method === 'btc') {
@@ -2899,8 +2983,17 @@ export function buildPaymentUri(p: AddressPayload): string {
 		// parameter and switch to the BIP-78 PSBT exchange flow;
 		// non-PayJoin wallets ignore the param and fall back to a
 		// normal payment.  Zero footgun.
-		if (p.payjoinEndpoint !== undefined && p.payjoinEndpoint.trim().length > 0) {
-			params.set('pj', p.payjoinEndpoint.trim());
+		const pj = p.payjoinEndpoint?.trim() ?? '';
+		if (pj.length > 0 && isPayjoinV2Url(pj)) {
+			// v1.24.12: PayJoin v2 (BIP 77). A v2 receiver answers a v1 sender
+			// through the directory and "MUST disable output substitution by
+			// setting pjos=0"; `pj` goes last, `#` encoded as %23.
+			params.set('pjos', '0');
+			const qs = params.toString();
+			return `bitcoin:${p.address}?${qs}&pj=${encodePjValue(pj)}`;
+		}
+		if (pj.length > 0) {
+			params.set('pj', pj);
 		}
 		const qs = params.toString();
 		return `bitcoin:${p.address}${qs ? `?${qs}` : ''}`;

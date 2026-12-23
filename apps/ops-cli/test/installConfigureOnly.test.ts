@@ -76,7 +76,8 @@ const configureOnly = (): Promise<number> =>
 			runInit: async () => 0,
 			runHarden: async () => 0,
 			offerPathSymlink: async () => undefined,
-			finishInstall: () => undefined
+			finishInstall: () => undefined,
+			setupSimplex: async () => undefined
 		}
 	);
 

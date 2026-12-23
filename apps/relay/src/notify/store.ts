@@ -60,7 +60,12 @@ type AddressCols = {
 	prev_address_sealed: Buffer | null;
 };
 import type { MatrixRoomBook } from './channels/matrix.ts';
-import { countingKey, type AddressChannel, type Channel } from './addresses.ts';
+import {
+	countingKey,
+	type AddressChannel,
+	type BotLinkedChannel,
+	type Channel
+} from './addresses.ts';
 import { openVault, VaultUnavailableError, type Vault } from './vault.ts';
 
 /** How long a code is good for, and how many wrong tries it survives. */
@@ -78,7 +83,8 @@ export const NOTICES_PER_DAY = 20;
 /** A notice link opens the conversation for this long. */
 export const LINK_TTL_MS = 7 * 24 * 60 * 60_000;
 
-export type ChannelState = 'on' | 'pending';
+/** v1.24.12: 'off' — Blurt notes she turned off (on by default otherwise). */
+export type ChannelState = 'on' | 'pending' | 'off';
 /** Which of the site's addresses her links open (the network she set up from). */
 export const LINK_NETS = ['clearnet', 'tor', 'i2p', 'loki'] as const;
 export type LinkNet = (typeof LINK_NETS)[number];
@@ -94,6 +100,10 @@ export interface VerifiedChannel {
 /** A confirmed address, or the confirmed one she had while she changes it:
  *  notices keep going to it until the new one is confirmed. */
 const CONFIRMED = '(verified_at IS NOT NULL OR prev_verified_at IS NOT NULL)';
+/** v1.24.12: the row that says she turned Blurt notes off (no address). It is
+ *  her choice, not an address: nothing expires it, and it alone does not keep
+ *  her queue or links. */
+const BLURT_OFF = "(channel = 'blurt' AND verified_at IS NULL)";
 
 export interface DueNotice {
 	readonly account: string;
@@ -443,10 +453,13 @@ export class OfflineNotifyStore {
 			   FROM offline_notify_channels WHERE account = $1 ORDER BY channel`,
 			[account]
 		);
-		return {
-			channels: r.rows.map((x) => ({ channel: x.channel, state: x.verified ? 'on' : 'pending' })),
-			locale: r.rows[0]?.locale ?? null
-		};
+		// (Blurt notes on by default — verifiedChannels — are added by the API,
+		// where the site offers them: api.ts status.)
+		const channels: Array<{ channel: Channel; state: ChannelState }> = r.rows.map((x) => ({
+			channel: x.channel,
+			state: x.verified ? 'on' : x.channel === 'blurt' ? 'off' : 'pending'
+		}));
+		return { channels, locale: r.rows[0]?.locale ?? null };
 	}
 
 	/**
@@ -597,6 +610,21 @@ export class OfflineNotifyStore {
 		linkNet: LinkNet,
 		now: Date
 	): Promise<string | null> {
+		return this.beginBotLink('telegram', account, locale, linkNet, now);
+	}
+
+	/**
+	 * A channel linked through the site's bot (Telegram; v1.24.12 SimpleX): a
+	 * code she sends to the bot (unique among that channel's waiting ones), or
+	 * null when this account asked for too many codes today.
+	 */
+	async beginBotLink(
+		channel: BotLinkedChannel,
+		account: string,
+		locale: string,
+		linkNet: LinkNet,
+		now: Date
+	): Promise<string | null> {
 		const today = day(now);
 		return this.tx(async (c) => {
 			await c.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
@@ -609,17 +637,17 @@ export class OfflineNotifyStore {
 			if (Number(n.rows[0]?.n ?? 0) >= CODES_PER_ACCOUNT_PER_DAY) return null;
 			for (let i = 0; i < 5; i++) {
 				const code = newCode(8);
-				const mac = this.vault.mac('telegram-code', code);
+				const mac = this.vault.mac(`${channel}-code`, code);
 				const clash = await c.query(
-					`SELECT 1 FROM offline_notify_channels WHERE channel = 'telegram' AND code_mac = $1 AND code_expires_at > $2`,
-					[mac, now]
+					`SELECT 1 FROM offline_notify_channels WHERE channel = $3 AND code_mac = $1 AND code_expires_at > $2`,
+					[mac, now, channel]
 				);
 				if ((clash.rowCount ?? 0) > 0) continue;
 				await c.query(
 					`INSERT INTO offline_notify_channels
 					   (account, channel, address_sealed, route_sealed, verified_at,
 					    code_mac, code_expires_at, code_attempts, locale, link_net)
-					 VALUES ($1, 'telegram', NULL, NULL, NULL, $2, $3, 0, $4, $5)
+					 VALUES ($1, $6, NULL, NULL, NULL, $2, $3, 0, $4, $5)
 					 ON CONFLICT (account, channel) DO UPDATE SET
 					   prev_address_sealed = CASE WHEN offline_notify_channels.verified_at IS NOT NULL
 					       THEN offline_notify_channels.address_sealed ELSE offline_notify_channels.prev_address_sealed END,
@@ -632,7 +660,7 @@ export class OfflineNotifyStore {
 					   address_sealed = NULL, route_sealed = NULL, verified_at = NULL,
 					   code_mac = EXCLUDED.code_mac, code_expires_at = EXCLUDED.code_expires_at,
 					   code_attempts = 0, locale = EXCLUDED.locale, link_net = EXCLUDED.link_net`,
-					[account, mac, new Date(now.getTime() + CODE_TTL_MS), locale, linkNet]
+					[account, mac, new Date(now.getTime() + CODE_TTL_MS), locale, linkNet, channel]
 				);
 				await c.query(
 					`INSERT INTO offline_notify_code_log (account, sent_on) VALUES ($1, $2::date)`,
@@ -644,15 +672,20 @@ export class OfflineNotifyStore {
 				]);
 				return code;
 			}
-			throw new Error('could not draw a free Telegram code');
+			throw new Error(`could not draw a free ${channel} code`);
 		});
 	}
 
 	/** Is any Telegram code waiting (so the bot must be polled)? */
 	async telegramCodeWaiting(now: Date): Promise<boolean> {
+		return this.botCodeWaiting('telegram', now);
+	}
+
+	/** Is any code waiting on this bot-linked channel (so the bot must be heard)? */
+	async botCodeWaiting(channel: BotLinkedChannel, now: Date): Promise<boolean> {
 		const r = await this.db.query(
-			`SELECT 1 FROM offline_notify_channels WHERE channel = 'telegram' AND verified_at IS NULL AND code_expires_at > $1 LIMIT 1`,
-			[now]
+			`SELECT 1 FROM offline_notify_channels WHERE channel = $2 AND verified_at IS NULL AND code_expires_at > $1 LIMIT 1`,
+			[now, channel]
 		);
 		return (r.rowCount ?? 0) > 0;
 	}
@@ -669,12 +702,24 @@ export class OfflineNotifyStore {
 		sentAt: Date,
 		now: Date
 	): Promise<{ account: string; locale: string } | null> {
-		const mac = this.vault.mac('telegram-code', code);
+		return this.linkBotChat('telegram', code, chatId, sentAt, now);
+	}
+
+	/** As {@link linkTelegram}, for any bot-linked channel (v1.24.12: SimpleX,
+	 *  whose "chat" is the bot's contact number for her). */
+	async linkBotChat(
+		channel: BotLinkedChannel,
+		code: string,
+		chatId: string,
+		sentAt: Date,
+		now: Date
+	): Promise<{ account: string; locale: string } | null> {
+		const mac = this.vault.mac(`${channel}-code`, code);
 		const r = await this.db.query<{ account: string; locale: string }>(
 			`SELECT account, locale FROM offline_notify_channels
-			  WHERE channel = 'telegram' AND verified_at IS NULL AND code_mac = $1 AND code_expires_at > $2
+			  WHERE channel = $5 AND verified_at IS NULL AND code_mac = $1 AND code_expires_at > $2
 			    AND code_expires_at - ($4::text || ' milliseconds')::interval <= $3`,
-			[mac, now, sentAt, String(CODE_TTL_MS)]
+			[mac, now, sentAt, String(CODE_TTL_MS), channel]
 		);
 		const row = r.rows[0];
 		if (!row) return null;
@@ -685,7 +730,7 @@ export class OfflineNotifyStore {
 			        prev_address_sealed = NULL, prev_route_sealed = NULL,
 			        prev_verified_at = NULL, prev_link_net = NULL
 			  WHERE account = $1 AND channel = $2`,
-			[row.account, 'telegram', this.vault.seal(chatId, row.account, 'telegram', 'address'), now]
+			[row.account, channel, this.vault.seal(chatId, row.account, channel, 'address'), now]
 		);
 		return row;
 	}
@@ -756,13 +801,29 @@ export class OfflineNotifyStore {
 	 */
 	async remove(account: string, channel: Channel | 'all'): Promise<void> {
 		await this.tx(async (c) => {
+			if (channel === 'blurt') {
+				// Off, kept: removing the row would bring back the default (on).
+				await c.query(
+					`INSERT INTO offline_notify_channels (account, channel, locale, link_net)
+					 VALUES ($1, 'blurt',
+					   COALESCE((SELECT locale FROM offline_notify_channels WHERE account = $1 LIMIT 1), 'en'),
+					   COALESCE((SELECT link_net FROM offline_notify_channels WHERE account = $1 LIMIT 1), 'clearnet'))
+					 ON CONFLICT (account, channel) DO UPDATE SET
+					   address_sealed = NULL, verified_at = NULL,
+					   code_mac = NULL, code_expires_at = NULL, code_attempts = 0,
+					   prev_address_sealed = NULL, prev_route_sealed = NULL,
+					   prev_verified_at = NULL, prev_link_net = NULL`,
+					[account]
+				);
+			}
 			const where = channel === 'all' ? 'account = $1' : 'account = $1 AND channel = $2';
 			const params = channel === 'all' ? [account] : [account, channel];
-			await this.guardRooms(c, where, params, () =>
-				c.query(`DELETE FROM offline_notify_channels WHERE ${where}`, params)
-			);
+			if (channel !== 'blurt')
+				await this.guardRooms(c, where, params, () =>
+					c.query(`DELETE FROM offline_notify_channels WHERE ${where}`, params)
+				);
 			const left = await c.query(
-				`SELECT 1 FROM offline_notify_channels WHERE account = $1 LIMIT 1`,
+				`SELECT 1 FROM offline_notify_channels WHERE account = $1 AND NOT ${BLURT_OFF} LIMIT 1`,
 				[account]
 			);
 			if ((left.rowCount ?? 0) === 0) {
@@ -1026,7 +1087,53 @@ export class OfflineNotifyStore {
 				prev
 			});
 		}
+		// v1.24.12: Blurt notes are on by default once any other channel is on,
+		// to her own account — unless she turned them off (a 'blurt' row with
+		// no address) or on (a confirmed 'blurt' row, above).
+		if (out.length > 0 && !out.some((c) => c.channel === 'blurt')) {
+			const b = await this.db.query(
+				`SELECT 1 FROM offline_notify_channels WHERE account = $1 AND channel = 'blurt'`,
+				[account]
+			);
+			if ((b.rowCount ?? 0) === 0) {
+				out.push({ channel: 'blurt', address: account, linkNet: out[0]!.linkNet, prev: false });
+			}
+		}
 		return { channels: out, locale: r.rows[0]?.locale ?? 'en' };
+	}
+
+	/**
+	 * v1.24.12: Blurt notes to her own account, on or off. Her account is the
+	 * address (her signed request proves it is hers), so there is no code.
+	 * Off is kept as a row with no address, so the default (on once any other
+	 * channel is on) no longer applies to her.
+	 */
+	async setBlurt(
+		account: string,
+		on: boolean,
+		locale: string,
+		linkNet: LinkNet,
+		now: Date
+	): Promise<void> {
+		await this.db.query(
+			`INSERT INTO offline_notify_channels
+			   (account, channel, address_sealed, route_sealed, verified_at,
+			    code_mac, code_expires_at, code_attempts, locale, link_net)
+			 VALUES ($1, 'blurt', $2, NULL, $3, NULL, NULL, 0, $4, $5)
+			 ON CONFLICT (account, channel) DO UPDATE SET
+			   address_sealed = EXCLUDED.address_sealed, verified_at = EXCLUDED.verified_at,
+			   code_mac = NULL, code_expires_at = NULL, code_attempts = 0,
+			   prev_address_sealed = NULL, prev_route_sealed = NULL,
+			   prev_verified_at = NULL, prev_link_net = NULL,
+			   locale = EXCLUDED.locale, link_net = EXCLUDED.link_net`,
+			[
+				account,
+				on ? this.vault.seal(account, account, 'blurt', 'address') : null,
+				on ? now : null,
+				locale,
+				linkNet
+			]
+		);
 	}
 
 	/** Count one notice against today's cap; false when the cap is reached. */
@@ -1247,7 +1354,7 @@ export class OfflineNotifyStore {
 		]);
 		// Codes nobody typed: a change gives back the address she had; a new
 		// address goes (with what it held).
-		const expired = 'verified_at IS NULL AND (code_expires_at IS NULL OR code_expires_at < $1)';
+		const expired = `verified_at IS NULL AND (code_expires_at IS NULL OR code_expires_at < $1) AND NOT ${BLURT_OFF}`;
 		await this.tx((c) =>
 			this.guardRooms(c, expired, [now], async () => {
 				await c.query(
@@ -1284,11 +1391,13 @@ export class OfflineNotifyStore {
 		// Accounts left with nothing: their queue and links go too.
 		await this.db.query(
 			`DELETE FROM offline_notify_pending p WHERE NOT EXISTS (
-			   SELECT 1 FROM offline_notify_channels c WHERE c.account = p.account)`
+			   SELECT 1 FROM offline_notify_channels c WHERE c.account = p.account
+			      AND NOT (c.channel = 'blurt' AND c.verified_at IS NULL))`
 		);
 		await this.db.query(
 			`DELETE FROM offline_notify_links l WHERE NOT EXISTS (
-			   SELECT 1 FROM offline_notify_channels c WHERE c.account = l.account)`
+			   SELECT 1 FROM offline_notify_channels c WHERE c.account = l.account
+			      AND NOT (c.channel = 'blurt' AND c.verified_at IS NULL))`
 		);
 		// Users' addresses: the operator's own test address is not one.
 		return { removed: gone.rows.filter((r) => r.account !== TEST_ACCOUNT).length };

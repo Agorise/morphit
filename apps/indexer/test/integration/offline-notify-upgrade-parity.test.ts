@@ -8,8 +8,9 @@
  * texts are kept identical by hand, and nothing else compares them — so here
  * both paths are built and every column, default, index, constraint and
  * comment of the seven tables is compared — and of the one v71 adds
- * (offline_notify_matrix_rooms, and offline_notify_leave.address_mac): a node
- * at v68 upgrades through both. Neither path may create database
+ * (offline_notify_matrix_rooms, and offline_notify_leave.address_mac), and
+ * v79's wider channel check (v1.24.12: 'simplex', 'blurt'): a node at v68
+ * upgrades through all three. Neither path may create database
  * code (a function or trigger): the snapshot checks refuse it, and the older
  * indexer's rollback heal drops it and holds payouts.
  *
@@ -66,11 +67,11 @@ describe.skipIf(!INTEGRATION_ENABLED)('offline notifications: upgraded = fresh (
 		expect(t).toHaveLength(8);
 		await upgraded.pool.query(`DROP TABLE ${t.join(', ')} CASCADE`);
 		await upgraded.pool.query(
-			`DELETE FROM "${upgraded.schema}".schema_migrations WHERE version IN (69, 71)`
+			`DELETE FROM "${upgraded.schema}".schema_migrations WHERE version IN (69, 71, 79)`
 		);
 		const { runMigrations } = await import('../../src/db/migrations');
 		const r = await runMigrations(upgraded.db);
-		expect(r.applied).toEqual([69, 71]);
+		expect(r.applied).toEqual([69, 71, 79]);
 	}, 120_000);
 
 	afterAll(async () => {
@@ -83,6 +84,24 @@ describe.skipIf(!INTEGRATION_ENABLED)('offline notifications: upgraded = fresh (
 		const b = await shape(upgraded);
 		expect((a.tables as unknown[]).length).toBe(8);
 		expect(b).toEqual(a);
+	});
+
+	it('both take the v1.24.12 channels (simplex, blurt), and still refuse an unknown one', async () => {
+		for (const fx of [fresh, upgraded]) {
+			for (const ch of ['simplex', 'blurt'])
+				await fx.pool.query(
+					`INSERT INTO "${fx.schema}".offline_notify_channels (account, channel) VALUES ('parity-test', $1)`,
+					[ch]
+				);
+			await expect(
+				fx.pool.query(
+					`INSERT INTO "${fx.schema}".offline_notify_channels (account, channel) VALUES ('parity-test', 'sms')`
+				)
+			).rejects.toThrow(/check constraint/);
+			await fx.pool.query(
+				`DELETE FROM "${fx.schema}".offline_notify_channels WHERE account = 'parity-test'`
+			);
+		}
 	});
 
 	it('no database code on either path', async () => {

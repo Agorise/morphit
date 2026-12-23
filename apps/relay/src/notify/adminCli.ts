@@ -40,12 +40,21 @@ import { sendMatrix, testNoteBudgetMs, whoAmI } from './channels/matrix.ts';
 import { drainLeavesWithin } from './leaves.ts';
 import { newSessionIdentity } from './channels/session.ts';
 import { telegramBotName } from './channels/telegram.ts';
+import { simplexBot } from './channels/simplex.ts';
 import { registerXmpp, xmppArchiveOff, xmppRegistrationForm } from './channels/xmpp.ts';
 import type { NetPolicy } from './net.ts';
 import { openSealedStore, resetOfflineNotify, type OfflineNotifyStore } from './store.ts';
 import { VAULT_KEY_FILE, VaultUnavailableError } from './vault.ts';
 
-const CHANNELS: readonly Channel[] = ['matrix', 'session', 'xmpp', 'telegram', 'email'];
+const CHANNELS: readonly Channel[] = [
+	'matrix',
+	'session',
+	'simplex',
+	'xmpp',
+	'telegram',
+	'email',
+	'blurt'
+];
 /** purge-channel starts no leave this long after the tool started, and has
  *  every request done by PURGE_DONE_MS: morphit-ops stops waiting for this
  *  tool 180 s after starting it, and starting tsx takes a few seconds. */
@@ -245,7 +254,15 @@ async function main(): Promise<void> {
 	// token is known, so the settings would read as incomplete without one.
 	if (cmd === 'check' && a1 === 'telegram' && (env.MORPHIT_NOTIFY_TELEGRAM_USERNAME ?? '') === '')
 		env.MORPHIT_NOTIFY_TELEGRAM_USERNAME = 'not_known_yet';
-	const cfg: NotifyConfig = await notifyConfigFromEnv(env, net);
+	// v1.24.12: Blurt notes are signed with the relay's active key, which this
+	// tool never holds (it may be locked by a passphrase): it only reports
+	// whether the relay offers them, and never sends one.
+	const cfg: NotifyConfig = await notifyConfigFromEnv(env, net, {
+		from: rc.relayAccount,
+		send: async () => {
+			throw new Error('Blurt notes are sent by the relay only');
+		}
+	});
 	const site = {
 		site: cfg.siteName,
 		link: cfg.linkOrigin,
@@ -264,7 +281,10 @@ async function main(): Promise<void> {
 			telegram: cfg.telegram?.username ?? null,
 			matrix: cfg.matrix?.userId ?? null,
 			xmpp: cfg.xmpp?.jid ?? null,
-			email: cfg.email?.from ?? null
+			email: cfg.email?.from ?? null,
+			// v1.24.12
+			simplexPort: cfg.simplex?.port ?? null,
+			blurt: cfg.blurt !== null ? { from: cfg.blurt.from, dailyMax: cfg.blurt.dailyMax } : null
 		});
 	}
 
@@ -397,6 +417,9 @@ async function main(): Promise<void> {
 				out({ ok: true, username: await telegramBotName(cfg.telegram!.token, net) });
 			if (channel === 'matrix') out({ ok: true, userId: await whoAmI(cfg.matrix!, net) });
 			if (channel === 'session') out({ ok: true, sessionId: cfg.session!.sessionId });
+			// v1.24.12: the local SimpleX bot answers, and its address.
+			if (channel === 'simplex')
+				out({ ok: true, address: await simplexBot(cfg.simplex!.port).address() });
 			out({ ok: true });
 		} catch (err) {
 			out({ ok: false, error: 'failed', reason: reason(err) });
@@ -404,7 +427,10 @@ async function main(): Promise<void> {
 	}
 
 	if (cmd === 'send') {
-		if (channel === 'telegram') out({ ok: false, error: 'usage' });
+		// Linked by a code (Telegram, SimpleX) or her own account (Blurt): no
+		// address to send a test note to.
+		if (channel === 'telegram' || channel === 'simplex' || channel === 'blurt')
+			out({ ok: false, error: 'usage' });
 		const address = normalizeAddress(channel as AddressChannel, to);
 		if (address === null) out({ ok: false, error: 'invalid_address' });
 		const text =

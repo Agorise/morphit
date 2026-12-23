@@ -580,11 +580,11 @@
 			"amount_jitter_off_warning_body": "Quiconque observe la chaîne peut faire correspondre ce montant exact à votre ordre. Activez le randomiseur sauf raison spécifique.",
 			"reuse_warning_heading": "Adresse déjà utilisée",
 			"reuse_warning_body": "Vous avez déjà partagé cette adresse depuis cet appareil. Réutiliser la même adresse entre les transactions les lie sur la chaîne publique. Envisagez de dériver une nouvelle adresse depuis votre portefeuille pour cette transaction.",
-			"payjoin_summary": "Avancé : endpoint PayJoin (BIP-78)",
-			"payjoin_label": "URL de l'endpoint PayJoin (optionnel)",
-			"payjoin_explain": "Si votre portefeuille prend en charge PayJoin (BIP-78), collez son URL d'endpoint ici. Les acheteurs dont le portefeuille prend également en charge PayJoin utiliseront une transaction coopérative qui brise les heuristiques d'analyse en chaîne. Sans effet sur les portefeuilles sans PayJoin.",
+			"payjoin_summary": "Avancé : PayJoin",
+			"payjoin_label": "Lien PayJoin (facultatif)",
+			"payjoin_explain": "Si votre portefeuille prend en charge PayJoin, collez le lien de paiement qu'il affiche (bitcoin:…) ou son URL PayJoin. Les deux sortes fonctionnent : le PayJoin d'origine (BIP 78) et le plus récent, qui ne demande pas de serveur à vous (BIP 77, v2). Un acheteur dont le portefeuille prend en charge PayJoin paie par une transaction commune qui déjoue une règle courante de l'analyse de chaîne ; tout autre portefeuille paie normalement.",
 			"payjoin_badge": "PayJoin disponible",
-			"payjoin_badge_tooltip": "Le portefeuille du vendeur prend en charge PayJoin (BIP-78). Si le vôtre le prend aussi, ouvrir cette URI négociera une transaction coopérative qui améliore la confidentialité.",
+			"payjoin_badge_tooltip": "Le portefeuille du vendeur prend en charge PayJoin. Si le vôtre aussi, ouvrir ce lien de paiement crée une transaction commune qui améliore votre confidentialité à tous les deux.",
 			"address_placeholder_dash": "X… ou 7…",
 			"address_invalid_dash": "Cela ne ressemble pas à une adresse Dash valide.",
 			"pill_method_dash": "Adresse Dash",
@@ -635,7 +635,10 @@
 			"reuse_suggest_body": "Vous avez déjà partagé cette adresse. Une nouvelle adresse (ou sous-adresse) est préférable : un paiement vers une adresse réutilisée se distingue plus difficilement d'un paiement antérieur. Vous pouvez quand même l'utiliser : avant d'envoyer votre part, vérifiez dans votre portefeuille que le paiement de cet échange est arrivé, avec le montant demandé.",
 			"reuse_account_body": "Sur cette crypto, votre compte est votre adresse, la même à chaque échange : l'acheteur doit donc mettre le mémo de cet échange sur le paiement. Avant d'envoyer votre part, vérifiez dans votre portefeuille que ce paiement est arrivé maintenant, avec ce mémo et le montant demandé.",
 			"reuse_account_checked_body": "Sur cette crypto, votre compte est votre adresse, la même à chaque échange : l'acheteur doit donc mettre le mémo de cet échange sur le paiement. Le chat le vérifie par son identifiant de transaction : il doit arriver sur ce compte avec ce mémo et le montant demandé, après que vous l'avez partagé ici. N'envoyez votre part qu'une fois que le chat l'affiche reçu et confirmé.",
-			"ask_label": "Envoyez exactement ce montant"
+			"ask_label": "Envoyez exactement ce montant",
+			"payjoin_invalid": "Ce n'est pas un lien PayJoin. Collez le lien bitcoin: ou l'URL https:// PayJoin qu'affiche votre portefeuille.",
+			"payjoin_address_mismatch": "Ce lien de paiement est pour une autre adresse. Utilisez le lien que votre portefeuille a créé pour l'adresse ci-dessus.",
+			"payjoin_v2_ok": "Lien PayJoin v2 : votre portefeuille et celui de l'acheteur n'ont pas besoin d'être en ligne en même temps."
 		},
 		"funds_sent": {
 			"button": "Payer maintenant",
@@ -1160,14 +1163,15 @@
 	"explorer": {
 		"search": {
 			"heading": "Explorateur de blocs",
-			"subheading": "Cherche sur la blockchain par @utilisateur, ID de transaction ou numéro de bloc.",
+			"subheading": "Cherchez dans la blockchain par @utilisateur, identifiant de transaction, numéro de bloc ou date et heure.",
 			"label": "Rechercher",
-			"placeholder": "@alice / 1a2b3c… / 12345678",
+			"placeholder": "@alice / 1a2b3c… / 12345678 / 2026-12-01 11:10",
 			"submit": "Rechercher",
-			"hint": "Les noms de compte commencent par une lettre. Les ID de transaction font 40 caractères hex. Les numéros de bloc sont des entiers positifs.",
+			"hint": "Les noms de compte commencent par une lettre. Les identifiants de transaction font 40 caractères hexadécimaux. Les numéros de bloc sont des entiers positifs. Une date et une heure (UTC), comme 2026-12-01 11:10:09, ouvrent le premier bloc produit à ce moment.",
 			"error_invalid": "Cette saisie n'a pas pu être convertie en recherche valide.",
-			"error_unknown": "Je n'ai pas pu identifier ce que c'est. Essaie un utilisateur, un ID de transaction ou un numéro de bloc.",
-			"delay_notice": "Vous venez de faire une transaction ? Elle peut mettre jusqu'à une minute à apparaître. Ouvrez le compte et touchez actualiser pour charger les dernières données de la chaîne."
+			"error_unknown": "Je n'ai pas compris ce que c'est. Essayez un nom d'utilisateur, un identifiant de transaction, un numéro de bloc ou une date et une heure comme 2026-12-01 11:10.",
+			"delay_notice": "Vous venez de faire une transaction ? Elle peut mettre jusqu'à une minute à apparaître. Ouvrez le compte et touchez actualiser pour charger les dernières données de la chaîne.",
+			"error_time": "Impossible de trouver le bloc de cette heure pour l'instant. Réessayez dans un moment."
 		},
 		"nav": {
 			"back_to_search": "Retour à la recherche",
@@ -1295,7 +1299,20 @@
 			}
 		},
 		"more_explorers": "+{count} autres",
-		"more_explorers_aria": "{count} explorateurs alternatifs"
+		"more_explorers_aria": "{count} explorateurs alternatifs",
+		"market": {
+			"price_title": "Prix du BLURT",
+			"fees_title": "Frais du réseau Blurt",
+			"usd_label": "Dollar américain",
+			"btc_label": "Bitcoin",
+			"xmr_label": "Monero",
+			"flat_fee_label": "Chaque opération",
+			"kb_fee_label": "Par kilo-octet",
+			"fees_explain": "Chaque transaction sur Blurt paie les deux : les frais fixes pour chaque opération qu'elle contient, plus des frais pour sa taille. Les témoins les fixent.",
+			"updated": "Mis à jour toutes les {hours} heures. Dernière mise à jour : {time}.",
+			"unavailable": "Indisponible pour le moment.",
+			"loading": "Chargement…"
+		}
 	},
 	"faq": {
 		"search_dismiss": "Fermer les résultats de recherche",
@@ -1720,7 +1737,7 @@
 			},
 			"offline_notifications": {
 				"q": "Comment fonctionnent les notifications hors ligne, et comment mon adresse reste-t-elle privée ?",
-				"a": "Si quelqu'un vous envoie un message de chat pendant votre absence, {brand} peut vous envoyer une courte notification sur une application que vous utilisez déjà, pour que vous ne le manquiez pas. C'est désactivé tant que vous ne l'activez pas, dans **Paramètres → Notifications hors ligne**.\n\n**Pour l'activer.** Choisissez l'une des applications proposées par ce site : Matrix, Session, XMPP, Telegram ou e-mail. Chaque site choisit celles qu'il propose. Saisissez votre adresse pour cette application et nous vous y envoyons un code. Saisissez le code, et c'est activé. Pour Telegram, c'est l'inverse : c'est vous qui envoyez un code à notre bot, et le bouton le fait pour vous. Le code prouve que l'adresse est bien la vôtre, donc personne ne peut inscrire quelqu'un d'autre.\n\n**Ce que dit la notification.** Seulement « Quelqu'un vient de vous envoyer un message de chat sur {brand} », avec un lien. Elle ne dit jamais qui a écrit ni ce qui a été écrit. Le lien ouvre cette conversation, et seulement pour vous ; si quelqu'un d'autre le récupère, il n'ouvre rien. Il cesse de fonctionner au bout de 7 jours.\n\n**Quand elle arrive.** Pas tout de suite : 10 à 60 minutes après le message, et toujours à l'heure pile, à l'heure et quart, à l'heure et demie ou à l'heure moins le quart. (Pourquoi ? C'est expliqué plus bas.) Vous n'en recevez pas si vous êtes déjà sur le site, ni une fois que vous avez lu la conversation ou répondu. Vous recevez une notification par conversation jusqu'à ce que vous la regardiez, et au plus une par jour de la part de quelqu'un à qui vous n'avez jamais écrit.\n\n**Comment votre adresse reste privée.**\n• Elle est enregistrée chiffrée, et la clé qui l'ouvre est gardée à part de la base de données. Une copie de la base de données, à elle seule, n'ouvre rien.\n• Elle n'est jamais montrée à personne. Elle n'est pas sur votre profil, les personnes avec qui vous échangez ne la voient pas, et elle n'est jamais partagée avec d'autres sites. Une fois enregistrée, même vous ne voyez que « Activé ».\n• Elle est exclue des sauvegardes et des journaux du site.\n• Vous seul pouvez l'ajouter ou la modifier, car chaque modification est signée avec votre clé.\n• **Désactiver** retire une application ; **Supprimer toutes mes adresses** retire tout. Votre adresse est supprimée immédiatement. Si le site cesse de proposer une application, les adresses enregistrées pour elle sont supprimées, ou la carte affiche un bouton pour supprimer la vôtre.\n\n**La partie honnête.**\n• L'application qui vous apporte la notification peut la lire, comme n'importe quel message que vous y recevez : elle peut voir que vous utilisez ce site et quand une notification est arrivée, jamais qui a écrit ni quoi. Seul Session la chiffre de bout en bout. C'est pour cela que les notifications partent après une attente au hasard, à des heures communes à tous : d'après le moment où l'une d'elles arrive, il est bien plus difficile de savoir de quel message de chat il s'agit.\n• Pour vous faire parvenir une notification, le service par lequel le site l'envoie (son compte e-mail, Matrix, XMPP, Session ou Telegram) doit recevoir votre adresse, comme pour tout message qu'on vous envoie.\n• Les personnes qui gèrent ce site gèrent aussi le serveur qui garde la clé : vous leur confiez donc votre adresse, comme à tout service à qui vous donnez une adresse. Rien sur le site ne la leur montre, mais quiconque contrôle le serveur pourrait y accéder.\n\n**Astuce :** pour un maximum de confidentialité, utilisez une adresse qui ne vous sert à rien d'autre. Session ne demande ni numéro de téléphone ni adresse e-mail."
+				"a": "Si quelqu'un vous envoie un message de chat pendant votre absence, {brand} peut vous envoyer une courte notification sur une application que vous utilisez déjà, pour que vous ne le manquiez pas. C'est désactivé tant que vous ne l'activez pas, dans **Paramètres → Notifications hors ligne**.\n\n**Pour l'activer.** Choisissez l'une des applications proposées par ce site : Matrix, Session, SimpleX, XMPP, Telegram ou e-mail. Chaque site choisit celles qu'il propose. Saisissez votre adresse pour cette application et nous vous y envoyons un code. Saisissez le code, et c'est activé. Pour Telegram et SimpleX, c'est l'inverse : c'est vous qui envoyez un code à notre bot (la carte montre comment). Le code prouve que l'adresse est bien la vôtre, donc personne ne peut inscrire quelqu'un d'autre.\n\n**Sur Blurt aussi.** Les notifications peuvent aussi aller à votre compte Blurt (activé par défaut dès qu'une autre application l'est ; décochez pour arrêter) : un virement de 0,001 BLURT, payé par le site, avec la notification en mémo. Blurt est public : tout le monde peut voir que le site vous a envoyé une notification, et quand. Jamais qui a écrit ni quoi.\n\n**Ce que dit la notification.** Seulement « Quelqu'un vient de vous envoyer un message de chat sur {brand} », avec un lien. Elle ne dit jamais qui a écrit ni ce qui a été écrit. Le lien ouvre cette conversation, et seulement pour vous ; si quelqu'un d'autre le récupère, il n'ouvre rien. Il cesse de fonctionner au bout de 7 jours.\n\n**Quand elle arrive.** Pas tout de suite : 10 à 60 minutes après le message, et toujours à l'heure pile, à l'heure et quart, à l'heure et demie ou à l'heure moins le quart. (Pourquoi ? C'est expliqué plus bas.) Vous n'en recevez pas si vous êtes déjà sur le site, ni une fois que vous avez lu la conversation ou répondu. Vous recevez une notification par conversation jusqu'à ce que vous la regardiez, et au plus une par jour de la part de quelqu'un à qui vous n'avez jamais écrit.\n\n**Comment votre adresse reste privée.**\n• Elle est enregistrée chiffrée, et la clé qui l'ouvre est gardée à part de la base de données. Une copie de la base de données, à elle seule, n'ouvre rien.\n• Elle n'est jamais montrée à personne. Elle n'est pas sur votre profil, les personnes avec qui vous échangez ne la voient pas, et elle n'est jamais partagée avec d'autres sites. Une fois enregistrée, même vous ne voyez que « Activé ».\n• Elle est exclue des sauvegardes et des journaux du site.\n• Vous seul pouvez l'ajouter ou la modifier, car chaque modification est signée avec votre clé.\n• **Désactiver** retire une application ; **Supprimer toutes mes adresses** retire tout. Votre adresse est supprimée immédiatement. Si le site cesse de proposer une application, les adresses enregistrées pour elle sont supprimées, ou la carte affiche un bouton pour supprimer la vôtre.\n\n**La partie honnête.**\n• L'application qui vous apporte la notification peut la lire, comme n'importe quel message que vous y recevez : elle peut voir que vous utilisez ce site et quand une notification est arrivée, jamais qui a écrit ni quoi. Seuls Session et SimpleX la chiffrent de bout en bout. C'est pour cela que les notifications partent après une attente au hasard, à des heures communes à tous : d'après le moment où l'une d'elles arrive, il est bien plus difficile de savoir de quel message de chat il s'agit.\n• Pour vous faire parvenir une notification, le service par lequel le site l'envoie (son compte e-mail, Matrix, XMPP, Session, SimpleX ou Telegram) doit recevoir votre adresse, comme pour tout message qu'on vous envoie.\n• Les personnes qui gèrent ce site gèrent aussi le serveur qui garde la clé : vous leur confiez donc votre adresse, comme à tout service à qui vous donnez une adresse. Rien sur le site ne la leur montre, mais quiconque contrôle le serveur pourrait y accéder.\n\n**Astuce :** pour un maximum de confidentialité, utilisez une adresse qui ne vous sert à rien d'autre. Session et SimpleX ne demandent ni numéro de téléphone ni adresse e-mail."
 			},
 			"chat_key_changed": {
 				"q": "Que veut dire « Envoi sécurisé impossible » ?",
@@ -4929,7 +4946,9 @@
 				"matrix": "Matrix",
 				"xmpp": "XMPP (Jabber)",
 				"telegram": "Telegram",
-				"session": "Session"
+				"session": "Session",
+				"simplex": "SimpleX Chat",
+				"blurt": "Blurt"
 			},
 			"from_bot": "Les notifications viennent de {bot}.",
 			"send_code": "M'envoyer un code",
@@ -4969,7 +4988,17 @@
 				"busy": "Le site est occupé pour le moment. Réessayez dans un instant.",
 				"failed": "Une erreur s'est produite. Réessayez.",
 				"locked_session": "Déverrouillez d'abord votre compte."
-			}
+			},
+			"simplex_connect": "Connecter SimpleX",
+			"simplex_steps": "Dans SimpleX Chat, connectez-vous à l'adresse de ce site ci-dessous (touchez « Ouvrir dans SimpleX », scannez le code avec votre téléphone ou collez l'adresse dans « Se connecter via un lien »). Puis envoyez-lui ce code :",
+			"simplex_open": "Ouvrir dans SimpleX",
+			"simplex_copy": "Copier l'adresse",
+			"simplex_qr_alt": "L'adresse SimpleX de ce site en code QR",
+			"simplex_from": "Les avis viennent du propre bot SimpleX de ce site. SimpleX n'a pas de noms d'utilisateur : vous vous connectez une fois au bot et lui envoyez un code.",
+			"blurt_label": "Envoyer aussi mes avis à mon compte Blurt, @{account}",
+			"blurt_explain": "Chaque avis est un tout petit virement (0,001 BLURT, payé par ce site) de @{bot}, avec l'avis en mémo : vous le voyez dans votre portefeuille et vos notifications Blurt. Blurt est public : tout le monde peut voir que ce site a envoyé un avis à votre compte, et quand — jamais qui vous a écrit ni ce qui a été dit.",
+			"blurt_starts_later": "Ils commencent dès qu'une des applis ci-dessus est activée.",
+			"blurt_only": "Les envoyer sur Blurt maintenant, sans autre appli"
 		}
 	},
 	"shipment_modal": {

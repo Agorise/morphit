@@ -1653,7 +1653,9 @@ For the chat inbox, see "How does the chat inbox work? Can I mute or unmute some
 
 If someone sends you a chat message while you're away, Morphit can send you a short note on an app you already use, so you don't miss it. It's off until you turn it on, in **Settings → Offline Notifications**.
 
-**Turning it on.** Pick one of the apps this site offers: Matrix, Session, XMPP, Telegram or email. Each site chooses which ones it offers. Type your address for that app and we send a code to it. Type the code in, and it's on. For Telegram it works the other way round: you send our bot a code, and the button does that for you. The code proves the address is yours, so nobody can sign up someone else.
+**Turning it on.** Pick one of the apps this site offers: Matrix, Session, SimpleX, XMPP, Telegram or email. Each site chooses which ones it offers. Type your address for that app and we send a code to it. Type the code in, and it's on. For Telegram and SimpleX it works the other way round: you send our bot a code (the card shows how). The code proves the address is yours, so nobody can sign up someone else.
+
+**On Blurt too.** Notes can also go to your Blurt account (on by default once another app is on; untick it to stop): a 0.001 BLURT transfer, paid by the site, with the note as its memo. Blurt is public: anyone can see that the site sent you a note, and when. Never who wrote or what.
 
 **What the note says.** Only "Someone just sent you a chat message on Morphit", with a link. It never says who wrote or what they wrote. The link opens that conversation, and only for you; anyone else who gets hold of it gets nothing. It stops working after 7 days.
 
@@ -1667,11 +1669,11 @@ If someone sends you a chat message while you're away, Morphit can send you a sh
 • **Turn off** removes one app; **Delete all my addresses** removes everything. Your address is deleted right away. If the site stops offering an app, the addresses saved for it are deleted, or the card shows a button to delete yours.
 
 **The honest part.**
-• The app that brings you the note can read it, the same as any message you get there: it can see that you use this site and when a note came, never who wrote or what. Only Session encrypts it from end to end. That's why notes go out after a random wait, at times shared by everyone: from the moment one arrives, it's much harder to tell which chat message it was about.
-• To deliver a note, the service the site sends it through (its email, Matrix, XMPP, Session or Telegram account) has to be given your address, as with any message sent to you.
+• The app that brings you the note can read it, the same as any message you get there: it can see that you use this site and when a note came, never who wrote or what. Only Session and SimpleX encrypt it from end to end. That's why notes go out after a random wait, at times shared by everyone: from the moment one arrives, it's much harder to tell which chat message it was about.
+• To deliver a note, the service the site sends it through (its email, Matrix, XMPP, Session, SimpleX or Telegram account) has to be given your address, as with any message sent to you.
 • The people who run this site run the server that holds the key, so you're trusting them with your address, as with any service you give an address to. Nothing on the site shows it to them, but whoever controls the server could get at it.
 
-**Tip:** for the most privacy, use an address you don't use for anything else. Session needs no phone number or email address at all.
+**Tip:** for the most privacy, use an address you don't use for anything else. Session and SimpleX need no phone number or email address at all.
 
 ---
 

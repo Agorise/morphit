@@ -49,9 +49,13 @@ vi.mock('$net/fetchWithTimeout', () => ({
 		// Whatever each caller needs to return without throwing.
 		const answer: Record<string, unknown> =
 			action === 'set'
-				? (JSON.parse(init.body ?? '{}') as { channel: string }).channel === 'telegram'
-					? { status: 'telegram_code', code: '12345678', bot: 'Bot' }
-					: { status: 'code_sent' }
+				? ({
+						telegram: { status: 'telegram_code', code: '12345678', bot: 'Bot' },
+						simplex: { status: 'simplex_code', code: '12345678', bot: 'https://smp.test/a#x' },
+						blurt: { status: 'blurt_on' }
+					}[(JSON.parse(init.body ?? '{}') as { channel: string }).channel] ?? {
+						status: 'code_sent'
+					})
 				: action === 'verify'
 					? { status: 'verified' }
 					: action === 'open'
@@ -92,6 +96,10 @@ describe('offline notices: browser signature ↔ relay verifier', () => {
 		await web.setAddress('email', '  grandma.private@example.net ', 'es');
 		await web.setAddress('session', `05${'ab'.repeat(32)}`, 'fa');
 		await web.startTelegram('zh-HK');
+		// v1.24.12
+		await web.startBotLink('simplex', 'ru');
+		await web.setBlurtNotes(true, 'it');
+		await web.setBlurtNotes(false, 'it');
 		await web.verifyCode('matrix', '123 456');
 		await web.removeChannel('xmpp');
 		await web.removeChannel('all');
@@ -109,6 +117,9 @@ describe('offline notices: browser signature ↔ relay verifier', () => {
 			'set',
 			'set',
 			'set',
+			'set',
+			'set',
+			'remove',
 			'verify',
 			'remove',
 			'remove',

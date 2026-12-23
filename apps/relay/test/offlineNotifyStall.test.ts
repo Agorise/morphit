@@ -72,6 +72,8 @@ describe('offline notices: a stuck send', () => {
 			session: null,
 			xmpp: null,
 			telegram: null,
+			simplex: null,
+			blurt: null,
 			email: { host: 'mail.example' },
 			policy: { torSocks: '', hiddenOnly: false }
 		} as unknown as NotifyConfig;

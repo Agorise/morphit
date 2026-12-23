@@ -7,15 +7,32 @@
  * real address has.
  */
 
-export const CHANNELS = ['matrix', 'session', 'xmpp', 'telegram', 'email'] as const;
+// v1.24.12: 'simplex' (the relay's own SimpleX bot, linked by a code she sends
+// it, as Telegram) and 'blurt' (a BLURT transfer memo to her own account).
+export const CHANNELS = [
+	'matrix',
+	'session',
+	'simplex',
+	'xmpp',
+	'telegram',
+	'email',
+	'blurt'
+] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export function isChannel(v: unknown): v is Channel {
 	return typeof v === 'string' && (CHANNELS as readonly string[]).includes(v);
 }
 
-/** Channels where she types an address (Telegram links through its bot). */
-export type AddressChannel = Exclude<Channel, 'telegram'>;
+/** Channels where she types an address (Telegram and SimpleX link through
+ *  their bot; Blurt's address is her own account). */
+export type AddressChannel = Exclude<Channel, 'telegram' | 'simplex' | 'blurt'>;
+
+/** Channels linked by a code she sends the site's bot (v1.24.12: SimpleX too). */
+export type BotLinkedChannel = 'telegram' | 'simplex';
+export function isBotLinked(c: Channel): c is BotLinkedChannel {
+	return c === 'telegram' || c === 'simplex';
+}
 
 const DOMAIN = '(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z0-9][a-z0-9-]{0,61}[a-z0-9]';
 const EMAIL_RE = new RegExp(`^[a-z0-9.!#$%&'*+/=?^_\`{|}~-]{1,64}@${DOMAIN}$`, 'i');

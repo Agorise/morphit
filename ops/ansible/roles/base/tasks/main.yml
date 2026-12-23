@@ -165,6 +165,19 @@
     system: true
     state: present
 
+# v1.24.12: the site's SimpleX bot (offline notices on SimpleX Chat). Its
+# program, folder, settings and unit come from `morphit-ops` (the install's end
+# and every upgrade: apps/ops-cli/src/lib/simplexBotHeal.ts), which also makes
+# this user when it is missing; made here so a playbook run has it too.
+- name: Create morphit-simplex system user
+  ansible.builtin.user:
+    name: morphit-simplex
+    home: /var/lib/morphit-simplex
+    create_home: false
+    shell: /usr/sbin/nologin
+    system: true
+    state: present
+
 - name: Create morphit-indexer system group
   ansible.builtin.group:
     name: morphit-indexer

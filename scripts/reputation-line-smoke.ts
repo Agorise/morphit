@@ -98,6 +98,24 @@ for (const [suffix, what] of [
 	else bad('the profile draws it under the name and on both review lists', `${n} of 3`);
 }
 
+{
+	// v1.24.12: the 🌱 beside the profile's name, as on the order cards, until
+	// the fourth trade (a trader saw it on his orders but not on his profile).
+	const f = byName('routes/[lang]/[x+40][account=account]/+page.svelte');
+	if (
+		f &&
+		/<h1[^>]*>\s*\{effectiveDisplayName\}\s*<\/h1>\s*\{#if profileTrades !== null && profileTrades < 4\}\s*<span data-testid="profile-new-trader"><NewTraderChip \/><\/span>/.test(
+			f.src
+		)
+	)
+		ok('the profile shows the 🌱 beside the name, until the fourth trade');
+	else
+		bad(
+			'the profile shows the 🌱 beside the name, until the fourth trade',
+			'not found after the <h1>'
+		);
+}
+
 // ── 3. the parts ──────────────────────────────────────────────────────────
 {
 	const chip = byName('lib/components/RatingChip.svelte')?.src ?? '';

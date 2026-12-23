@@ -29,6 +29,8 @@ const cfg = {
 	matrix: null,
 	xmpp: null,
 	telegram: null,
+	simplex: null,
+	blurt: null,
 	session: null,
 	off: {}
 } as unknown as NotifyConfig;

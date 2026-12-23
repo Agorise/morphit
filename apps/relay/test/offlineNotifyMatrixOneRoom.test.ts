@@ -66,6 +66,8 @@ function notifyCfg(hs: Hs): NotifyConfig {
 		matrix: { homeserver: hs.url, accessToken: hs.token, userId: hs.bot },
 		xmpp: null,
 		telegram: null,
+		simplex: null,
+		blurt: null,
 		session: null,
 		off: {}
 	};

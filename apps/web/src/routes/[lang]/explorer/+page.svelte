@@ -23,22 +23,55 @@
 	import Head from '$components/Head.svelte';
 	import { onMount } from 'svelte';
 	import { currentPageNetwork } from '$lib/explorer/hiddenExplorers';
+	import { resolveOrigin, MORPHIT_INDEXER_ORIGIN } from '$net/config';
+	import { fetchBlockAtTime, fetchExplorerMarket, type ExplorerMarket } from '$lib/explorer/market';
+	import { formatBlurt, formatDayMonthTime, formatSignificant } from '$lib/i18n/formatters';
 
 	// v1.21.15 — blocks.blurtwallet.com is a clearnet site: offer it only on a
 	// clearnet page. Decided after mount (this page is prerendered once for
 	// every host), so a hidden page never carries the link, not even briefly.
 	let showClearnetFallback = $state(false);
+	// v1.24.12: the price and fee cards — one snapshot every 4 hours, taken by
+	// this instance's indexer (api/explorerMarket.ts).
+	let market = $state<ExplorerMarket | null>(null);
+	let marketLoaded = $state(false);
 	onMount(() => {
 		showClearnetFallback = currentPageNetwork() === 'clearnet';
 	});
+	onMount(() => {
+		void fetchExplorerMarket(resolveOrigin(MORPHIT_INDEXER_ORIGIN)).then((m) => {
+			market = m;
+			marketLoaded = true;
+		});
+	});
+	const priceValue = $derived(market?.price.value ?? null);
+	const feeValue = $derived(market?.fees.value ?? null);
+
+	let searching = $state(false);
 
 	let raw = $state('');
 	let lastError = $state<string | null>(null);
 
 	function submit(): void {
+		if (searching) return;
 		lastError = null;
 		const parsed: ParsedSearchTarget = parseSearchInput(raw);
 		switch (parsed.kind) {
+			case 'time': {
+				// v1.24.12: the first block at or after that time, found by the
+				// indexer from the head in a few block-header reads.
+				searching = true;
+				void fetchBlockAtTime(resolveOrigin(MORPHIT_INDEXER_ORIGIN), parsed.seconds)
+					.then((n) => {
+						const url = n === null ? null : morphitExplorerBlockUrl(n);
+						if (url) void goto(lp(url));
+						else lastError = $_('explorer.search.error_time');
+					})
+					.finally(() => {
+						searching = false;
+					});
+				return;
+			}
 			case 'account': {
 				const url = morphitExplorerAccountUrl(parsed.account);
 				if (url) void goto(lp(url));
@@ -107,7 +140,8 @@
 			<button
 				type="button"
 				onclick={submit}
-				class="rounded-lg bg-morphit-btn px-4 py-2 text-sm font-semibold text-morphit-btn-text transition hover:brightness-110 active:scale-[0.98]"
+				disabled={searching}
+				class="rounded-lg bg-morphit-btn px-4 py-2 text-sm font-semibold text-morphit-btn-text transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
 			>
 				{$_('explorer.search.submit')}
 			</button>
@@ -124,6 +158,88 @@
 				{lastError}
 			</p>
 		{/if}
+	</div>
+
+	<!-- v1.24.12: BLURT's price and Blurt's network fees, one snapshot every
+	     4 hours (the owner: "updated once every 4 hours and say so"). -->
+	<div class="mt-4 grid gap-4 sm:grid-cols-2" data-testid="explorer-market">
+		<div class="card" data-testid="explorer-price-card">
+			<h2 class="font-display text-base font-bold">{$_('explorer.market.price_title')}</h2>
+			{#if !marketLoaded}
+				<p class="mt-2 text-sm text-ink-500 dark:text-ink-400">{$_('explorer.market.loading')}</p>
+			{:else if priceValue === null}
+				<p class="mt-2 text-sm text-ink-500 dark:text-ink-400">
+					{$_('explorer.market.unavailable')}
+				</p>
+			{:else}
+				<dl class="mt-2 space-y-1 text-sm">
+					{#if priceValue.usd !== null}
+						<div class="flex justify-between gap-3">
+							<dt class="text-ink-500 dark:text-ink-400">{$_('explorer.market.usd_label')}</dt>
+							<dd class="font-mono tabular-nums">${formatSignificant(priceValue.usd)}</dd>
+						</div>
+					{/if}
+					{#if priceValue.btc !== null}
+						<div class="flex justify-between gap-3">
+							<dt class="text-ink-500 dark:text-ink-400">{$_('explorer.market.btc_label')}</dt>
+							<dd class="font-mono tabular-nums">{formatSignificant(priceValue.btc)} BTC</dd>
+						</div>
+					{/if}
+					{#if priceValue.xmr !== null}
+						<div class="flex justify-between gap-3">
+							<dt class="text-ink-500 dark:text-ink-400">{$_('explorer.market.xmr_label')}</dt>
+							<dd class="font-mono tabular-nums">{formatSignificant(priceValue.xmr)} XMR</dd>
+						</div>
+					{/if}
+				</dl>
+			{/if}
+			{#if market}
+				<p class="mt-3 text-xs text-ink-500 dark:text-ink-400" data-testid="explorer-price-updated">
+					{$_('explorer.market.updated', {
+						values: { hours: market.every_hours, time: formatDayMonthTime(market.price.updated_at) }
+					})}
+				</p>
+			{/if}
+		</div>
+		<div class="card" data-testid="explorer-fees-card">
+			<h2 class="font-display text-base font-bold">{$_('explorer.market.fees_title')}</h2>
+			{#if !marketLoaded}
+				<p class="mt-2 text-sm text-ink-500 dark:text-ink-400">{$_('explorer.market.loading')}</p>
+			{:else if feeValue === null}
+				<p class="mt-2 text-sm text-ink-500 dark:text-ink-400">
+					{$_('explorer.market.unavailable')}
+				</p>
+			{:else}
+				<dl class="mt-2 space-y-1 text-sm">
+					<div class="flex justify-between gap-3">
+						<dt class="text-ink-500 dark:text-ink-400">{$_('explorer.market.flat_fee_label')}</dt>
+						<dd class="font-mono tabular-nums">
+							{feeValue.operation_flat_fee_blurt === null
+								? '—'
+								: `${formatBlurt(feeValue.operation_flat_fee_blurt)} BLURT`}
+						</dd>
+					</div>
+					<div class="flex justify-between gap-3">
+						<dt class="text-ink-500 dark:text-ink-400">{$_('explorer.market.kb_fee_label')}</dt>
+						<dd class="font-mono tabular-nums">
+							{feeValue.bandwidth_kbytes_fee_blurt === null
+								? '—'
+								: `${formatBlurt(feeValue.bandwidth_kbytes_fee_blurt)} BLURT`}
+						</dd>
+					</div>
+				</dl>
+				<p class="mt-2 text-xs text-ink-500 dark:text-ink-400">
+					{$_('explorer.market.fees_explain')}
+				</p>
+			{/if}
+			{#if market}
+				<p class="mt-3 text-xs text-ink-500 dark:text-ink-400" data-testid="explorer-fees-updated">
+					{$_('explorer.market.updated', {
+						values: { hours: market.every_hours, time: formatDayMonthTime(market.fees.updated_at) }
+					})}
+				</p>
+			{/if}
+		</div>
 	</div>
 
 	<aside class="mt-8 grid gap-4 sm:grid-cols-2">

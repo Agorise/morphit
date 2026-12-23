@@ -580,11 +580,11 @@
 			"amount_jitter_off_warning_body": "Cualquiera que observe la cadena puede vincular esta cantidad exacta a tu orden. Activa el aleatorizador a menos que tengas una razón específica.",
 			"reuse_warning_heading": "Dirección usada antes",
 			"reuse_warning_body": "Ya compartiste esta dirección desde este dispositivo. Reutilizar la misma dirección en distintas operaciones las vincula en la cadena pública. Considera derivar una dirección nueva desde tu monedero para esta operación.",
-			"payjoin_summary": "Avanzado: endpoint PayJoin (BIP-78)",
-			"payjoin_label": "URL del endpoint PayJoin (opcional)",
-			"payjoin_explain": "Si tu monedero admite PayJoin (BIP-78), pega aquí su URL de endpoint. Los compradores con monederos compatibles usarán una transacción cooperativa que rompe las heurísticas de análisis en cadena. Sin efecto en monederos sin PayJoin.",
+			"payjoin_summary": "Avanzado: PayJoin",
+			"payjoin_label": "Enlace de PayJoin (opcional)",
+			"payjoin_explain": "Si tu billetera admite PayJoin, pega el enlace de pago que muestra (bitcoin:…) o su URL de PayJoin. Sirven ambos tipos: el PayJoin original (BIP 78) y el más nuevo, que no necesita un servidor propio (BIP 77, v2). Un comprador cuya billetera admita PayJoin paga con una transacción conjunta que rompe una regla común del análisis de cadena; cualquier otra billetera simplemente paga de forma normal.",
 			"payjoin_badge": "PayJoin disponible",
-			"payjoin_badge_tooltip": "El monedero del vendedor admite PayJoin (BIP-78). Si el tuyo también lo admite, abrir esta URI negociará una transacción cooperativa que mejora la privacidad.",
+			"payjoin_badge_tooltip": "La billetera del vendedor admite PayJoin. Si la tuya también, abrir este enlace de pago crea una transacción conjunta que mejora la privacidad de ambos.",
 			"address_placeholder_dash": "X… o 7…",
 			"address_invalid_dash": "Esto no parece una dirección Dash válida.",
 			"pill_method_dash": "Dirección Dash",
@@ -635,7 +635,10 @@
 			"reuse_suggest_body": "Ya compartiste esta dirección antes. Lo mejor es una dirección nueva (o subdirección): un pago a una dirección reutilizada es más difícil de distinguir de uno anterior. Aun así puedes usar esta: antes de enviar tu parte, comprueba en tu billetera que llegó el pago de esta operación, con el importe que pediste.",
 			"reuse_account_body": "En esta moneda tu cuenta es tu dirección, la misma en cada operación, así que el comprador debe poner el memo de esta operación en el pago. Antes de enviar tu parte, comprueba en tu cartera que este pago llegó ahora, con este memo y el importe que pediste.",
 			"reuse_account_checked_body": "En esta moneda tu cuenta es tu dirección, la misma en cada operación, así que el comprador debe poner el memo de esta operación en el pago. El chat lo comprueba por su ID de transacción: debe llegar a esta cuenta con este memo y la cantidad que pediste, después de que la compartieras aquí. Envía tu parte solo cuando el chat lo muestre recibido y confirmado.",
-			"ask_label": "Envía exactamente esta cantidad"
+			"ask_label": "Envía exactamente esta cantidad",
+			"payjoin_invalid": "Eso no es un enlace de PayJoin. Pega el enlace bitcoin: o la URL https:// de PayJoin que muestra tu billetera.",
+			"payjoin_address_mismatch": "Ese enlace de pago es para otra dirección. Usa el enlace que tu billetera creó para la dirección de arriba.",
+			"payjoin_v2_ok": "Enlace de PayJoin v2: tu billetera y la del comprador no necesitan estar conectadas al mismo tiempo."
 		},
 		"funds_sent": {
 			"button": "Pagar ahora",
@@ -1160,14 +1163,15 @@
 	"explorer": {
 		"search": {
 			"heading": "Explorador de bloques",
-			"subheading": "Busca en la blockchain por @usuario, ID de transacción o número de bloque.",
+			"subheading": "Busca en la blockchain por @usuario, id de transacción, número de bloque o una fecha y hora.",
 			"label": "Buscar",
-			"placeholder": "@alice / 1a2b3c… / 12345678",
+			"placeholder": "@alice / 1a2b3c… / 12345678 / 2026-12-01 11:10",
 			"submit": "Buscar",
-			"hint": "Los nombres de cuenta empiezan con una letra. Los ID de transacción son 40 caracteres hex. Los números de bloque son enteros positivos.",
+			"hint": "Los nombres de cuenta empiezan con una letra. Los ids de transacción tienen 40 caracteres hexadecimales. Los números de bloque son enteros positivos. Una fecha y hora (UTC), como 2026-12-01 11:10:09, abre el primer bloque de ese momento.",
 			"error_invalid": "Esa entrada no se pudo convertir en una búsqueda válida.",
-			"error_unknown": "No pude identificar qué es eso. Prueba con un usuario, ID de transacción o número de bloque.",
-			"delay_notice": "¿Acabas de hacer una transacción? Puede tardar hasta un minuto en aparecer. Abre la cuenta y toca actualizar para cargar lo último de la cadena."
+			"error_unknown": "No pude saber qué es eso. Prueba con un usuario, un id de transacción, un número de bloque o una fecha y hora como 2026-12-01 11:10.",
+			"delay_notice": "¿Acabas de hacer una transacción? Puede tardar hasta un minuto en aparecer. Abre la cuenta y toca actualizar para cargar lo último de la cadena.",
+			"error_time": "No se pudo encontrar el bloque de esa hora ahora mismo. Inténtalo de nuevo en un momento."
 		},
 		"nav": {
 			"back_to_search": "Volver a la búsqueda",
@@ -1295,7 +1299,20 @@
 			}
 		},
 		"more_explorers": "+{count} más",
-		"more_explorers_aria": "{count} exploradores alternativos"
+		"more_explorers_aria": "{count} exploradores alternativos",
+		"market": {
+			"price_title": "Precio de BLURT",
+			"fees_title": "Comisiones de la red Blurt",
+			"usd_label": "Dólar estadounidense",
+			"btc_label": "Bitcoin",
+			"xmr_label": "Monero",
+			"flat_fee_label": "Cada operación",
+			"kb_fee_label": "Por kilobyte",
+			"fees_explain": "Cada transacción en Blurt paga ambas: la comisión fija por cada operación que contiene, más una comisión por su tamaño. Las fijan los testigos.",
+			"updated": "Se actualiza cada {hours} horas. Última actualización: {time}.",
+			"unavailable": "No disponible en este momento.",
+			"loading": "Cargando…"
+		}
 	},
 	"faq": {
 		"search_dismiss": "Cerrar resultados de búsqueda",
@@ -1720,7 +1737,7 @@
 			},
 			"offline_notifications": {
 				"q": "¿Cómo funcionan los avisos sin conexión y cómo se mantiene privada mi dirección?",
-				"a": "Si alguien te envía un mensaje de chat mientras no estás, {brand} puede mandarte un aviso corto en una app que ya usas, para que no te lo pierdas. Está apagado hasta que lo actives, en **Ajustes → Avisos sin conexión**.\n\n**Cómo activarlo.** Elige una de las apps que ofrece este sitio: Matrix, Session, XMPP, Telegram o correo electrónico. Cada sitio decide cuáles ofrece. Escribe tu dirección de esa app y te enviamos un código a ella. Escribe el código y listo, queda activado. Con Telegram es al revés: tú le envías un código a nuestro bot, y el botón lo hace por ti. El código demuestra que la dirección es tuya, así que nadie puede inscribir a otra persona.\n\n**Qué dice el aviso.** Solo \"Alguien acaba de enviarte un mensaje de chat en {brand}\", con un enlace. Nunca dice quién escribió ni qué escribió. El enlace abre esa conversación, y solo para ti; si otra persona lo consigue, no le abre nada. Deja de funcionar a los 7 días.\n\n**Cuándo llega.** No enseguida: entre 10 y 60 minutos después del mensaje, y siempre a la hora en punto, y cuarto, y media o menos cuarto. (Más abajo te explicamos por qué.) No te llega si ya estás en el sitio, ni después de que hayas leído la conversación o respondido. Recibes un aviso por conversación hasta que la mires, y como mucho uno al día de alguien a quien nunca le has escrito.\n\n**Cómo se mantiene privada tu dirección.**\n• Se guarda cifrada, y la clave que la abre se guarda aparte de la base de datos. Una copia de la base de datos, por sí sola, no abre nada.\n• Nunca se le muestra a nadie. No aparece en tu perfil, no la ven las personas con las que comercias y nunca se comparte con otros sitios. Una vez guardada, incluso tú solo ves \"Activado\".\n• Queda fuera de las copias de seguridad y de los registros del sitio.\n• Solo tú puedes añadirla o cambiarla, porque cada cambio va firmado con tu clave.\n• **Desactivar** quita una app; **Borrar todas mis direcciones** lo quita todo. Tu dirección se borra en ese momento. Si el sitio deja de ofrecer una app, se borran las direcciones guardadas para ella, o la tarjeta muestra un botón para borrar la tuya.\n\n**La parte honesta.**\n• La app que te trae el aviso puede leerlo, igual que cualquier mensaje que recibes ahí: puede ver que usas este sitio y cuándo llegó un aviso, nunca quién escribió ni qué. Solo Session lo cifra de extremo a extremo. Por eso los avisos salen tras una espera al azar, a horas que comparten todos: por el momento en que llega uno es mucho más difícil saber de qué mensaje de chat se trata.\n• Para entregar un aviso, el servicio por el que el sitio lo envía (su cuenta de correo electrónico, Matrix, XMPP, Session o Telegram) tiene que recibir tu dirección, como con cualquier mensaje que te envían.\n• Quienes llevan este sitio llevan también el servidor que guarda la clave, así que les confías tu dirección, como a cualquier servicio al que le das una dirección. Nada en el sitio se la muestra, pero quien controle el servidor podría llegar a ella.\n\n**Consejo:** para tener la máxima privacidad, usa una dirección que no uses para nada más. Session no necesita número de teléfono ni correo electrónico."
+				"a": "Si alguien te envía un mensaje de chat mientras no estás, {brand} puede mandarte un aviso corto en una app que ya usas, para que no te lo pierdas. Está apagado hasta que lo actives, en **Ajustes → Avisos sin conexión**.\n\n**Cómo activarlo.** Elige una de las apps que ofrece este sitio: Matrix, Session, SimpleX, XMPP, Telegram o correo electrónico. Cada sitio decide cuáles ofrece. Escribe tu dirección de esa app y te enviamos un código a ella. Escribe el código y listo, queda activado. Con Telegram y SimpleX es al revés: tú le envías un código a nuestro bot (la tarjeta muestra cómo). El código demuestra que la dirección es tuya, así que nadie puede inscribir a otra persona.\n\n**También en Blurt.** Los avisos también pueden llegar a tu cuenta de Blurt (activado por defecto en cuanto otra app está activada; desmárcalo para dejarlo): una transferencia de 0,001 BLURT, pagada por el sitio, con el aviso como memo. Blurt es público: cualquiera puede ver que el sitio te envió un aviso, y cuándo. Nunca quién escribió ni qué.\n\n**Qué dice el aviso.** Solo \"Alguien acaba de enviarte un mensaje de chat en {brand}\", con un enlace. Nunca dice quién escribió ni qué escribió. El enlace abre esa conversación, y solo para ti; si otra persona lo consigue, no le abre nada. Deja de funcionar a los 7 días.\n\n**Cuándo llega.** No enseguida: entre 10 y 60 minutos después del mensaje, y siempre a la hora en punto, y cuarto, y media o menos cuarto. (Más abajo te explicamos por qué.) No te llega si ya estás en el sitio, ni después de que hayas leído la conversación o respondido. Recibes un aviso por conversación hasta que la mires, y como mucho uno al día de alguien a quien nunca le has escrito.\n\n**Cómo se mantiene privada tu dirección.**\n• Se guarda cifrada, y la clave que la abre se guarda aparte de la base de datos. Una copia de la base de datos, por sí sola, no abre nada.\n• Nunca se le muestra a nadie. No aparece en tu perfil, no la ven las personas con las que comercias y nunca se comparte con otros sitios. Una vez guardada, incluso tú solo ves \"Activado\".\n• Queda fuera de las copias de seguridad y de los registros del sitio.\n• Solo tú puedes añadirla o cambiarla, porque cada cambio va firmado con tu clave.\n• **Desactivar** quita una app; **Borrar todas mis direcciones** lo quita todo. Tu dirección se borra en ese momento. Si el sitio deja de ofrecer una app, se borran las direcciones guardadas para ella, o la tarjeta muestra un botón para borrar la tuya.\n\n**La parte honesta.**\n• La app que te trae el aviso puede leerlo, igual que cualquier mensaje que recibes ahí: puede ver que usas este sitio y cuándo llegó un aviso, nunca quién escribió ni qué. Solo Session y SimpleX lo cifran de extremo a extremo. Por eso los avisos salen tras una espera al azar, a horas que comparten todos: por el momento en que llega uno es mucho más difícil saber de qué mensaje de chat se trata.\n• Para entregar un aviso, el servicio por el que el sitio lo envía (su cuenta de correo electrónico, Matrix, XMPP, Session, SimpleX o Telegram) tiene que recibir tu dirección, como con cualquier mensaje que te envían.\n• Quienes llevan este sitio llevan también el servidor que guarda la clave, así que les confías tu dirección, como a cualquier servicio al que le das una dirección. Nada en el sitio se la muestra, pero quien controle el servidor podría llegar a ella.\n\n**Consejo:** para tener la máxima privacidad, usa una dirección que no uses para nada más. Session y SimpleX no necesitan número de teléfono ni correo electrónico."
 			},
 			"chat_key_changed": {
 				"q": "¿Qué significa \"No pudimos enviar de forma segura\"?",
@@ -4929,7 +4946,9 @@
 				"matrix": "Matrix",
 				"xmpp": "XMPP (Jabber)",
 				"telegram": "Telegram",
-				"session": "Session"
+				"session": "Session",
+				"simplex": "SimpleX Chat",
+				"blurt": "Blurt"
 			},
 			"from_bot": "Los avisos llegan de {bot}.",
 			"send_code": "Envíame un código",
@@ -4969,7 +4988,17 @@
 				"busy": "El sitio está ocupado ahora mismo. Inténtalo de nuevo en un momento.",
 				"failed": "Algo salió mal. Inténtalo de nuevo.",
 				"locked_session": "Primero desbloquea tu cuenta."
-			}
+			},
+			"simplex_connect": "Conectar SimpleX",
+			"simplex_steps": "En SimpleX Chat, conéctate a la dirección de este sitio que aparece abajo (toca «Abrir en SimpleX», escanea el código con el teléfono o pega la dirección en «Conectar mediante enlace»). Luego envíale este código:",
+			"simplex_open": "Abrir en SimpleX",
+			"simplex_copy": "Copiar dirección",
+			"simplex_qr_alt": "La dirección de SimpleX de este sitio como código QR",
+			"simplex_from": "Los avisos llegan del bot de SimpleX propio de este sitio. SimpleX no tiene nombres de usuario: te conectas al bot una vez y le envías un código.",
+			"blurt_label": "Enviar también mis avisos a mi cuenta de Blurt, @{account}",
+			"blurt_explain": "Cada aviso es una transferencia diminuta (0,001 BLURT, pagada por este sitio) desde @{bot}, con el aviso como memo: lo ves en tu billetera y tus notificaciones de Blurt. Blurt es público: cualquiera puede ver que este sitio envió un aviso a tu cuenta, y cuándo — nunca quién te escribió ni qué dijo.",
+			"blurt_starts_later": "Empiezan en cuanto una de las apps de arriba esté activada.",
+			"blurt_only": "Enviarlos a Blurt ya, sin otra app"
 		}
 	},
 	"shipment_modal": {

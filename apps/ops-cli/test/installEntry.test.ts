@@ -71,7 +71,11 @@ afterEach(() => {
 });
 
 const ctx = { flags: {}, positional: [], colorEnabled: false };
-const quiet = { offerPathSymlink: async () => undefined, finishInstall: () => undefined };
+const quiet = {
+	offerPathSymlink: async () => undefined,
+	finishInstall: () => undefined,
+	setupSimplex: async () => undefined
+};
 
 describe('the guided install from an installed node', () => {
 	it('run from apps/ops-cli (the launcher), it installs from the install root', async () => {

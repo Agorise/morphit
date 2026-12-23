@@ -31,6 +31,10 @@
  * On a zero-clearnet (Tor-only) site only .onion servers can be used, and
  * Telegram and Session cannot be offered at all.
  *
+ * v1.24.12: SimpleX is the site's own bot (lib/simplexBotHeal.ts, which every
+ * upgrade runs): its entry sets it up now and shows its address, or makes a new
+ * one, or turns it off. Blurt notes need nothing here; the status shows both.
+ *
  * Never prints a password, a token or the Session recovery words. Text that
  * comes from a server (a Matrix user ID, a Telegram bot name, an error's
  * reason) is printed as plain text on one line (cleanLabel), never as
@@ -62,6 +66,13 @@ import {
 } from '../lib/offlineNotifyEnv.ts';
 import { RELAY_ENV_FILES } from '../lib/relayHiddenHeal.ts';
 import { runAsync } from '../lib/spinRun.ts';
+import type { HealResult } from '../lib/healTypes.ts';
+import {
+	OPT_OUT_KEY,
+	forgetSimplexProfile,
+	healSimplexBot,
+	setSimplexWanted
+} from '../lib/simplexBotHeal.ts';
 import {
 	XMPP_PASSWORD_MIN,
 	XMPP_SUGGESTED_SERVERS,
@@ -72,6 +83,16 @@ import {
 	validXmppDomain,
 	xmppEndpoint
 } from '../lib/xmppAccount.ts';
+
+/** What the SimpleX entry uses (lib/simplexBotHeal.ts); tests replace it. */
+export interface SimplexWizardDeps {
+	/** Install / update / start the bot and tell the relay (the upgrade's heal). */
+	readonly heal: () => Promise<HealResult>;
+	/** Want the bot (or not: MORPHIT_NOTIFY_SIMPLEX=off). */
+	readonly setWanted: (wanted: boolean) => boolean;
+	/** Stop the bot and delete its profile (a new SimpleX address next start). */
+	readonly forgetProfile: () => boolean;
+}
 
 export interface OfflineNotifyCtx {
 	readonly positional: readonly string[];
@@ -115,6 +136,8 @@ export interface OfflineNotifyDeps {
 	readonly resolveSrv?: Parameters<typeof xmppEndpoint>[1];
 	readonly isRoot?: () => boolean;
 	readonly isTTY?: boolean;
+	/** v1.24.12: the site's SimpleX bot (lib/simplexBotHeal.ts). */
+	readonly simplex?: SimplexWizardDeps;
 	readonly print?: (line: string) => void;
 }
 
@@ -132,6 +155,55 @@ const OFF_REASON: Record<string, string> = {
 	incomplete: 'off — its settings are incomplete',
 	no_tor: 'off — Session notes go through Tor, and this relay has no Tor set up'
 };
+
+/**
+ * v1.24.12: the two apps this site offers without setup here — SimpleX (its
+ * own bot, installed and checked by `morphit-ops upgrade`) and Blurt notes (to
+ * the user's own Blurt account, from the relay's). PURE.
+ */
+export function autoChannelLines(
+	st: AdminAnswer
+): Array<{ label: string; text: string; ok: boolean; warn: boolean }> {
+	const offered = (st.offered as string[] | undefined) ?? [];
+	const off = (st.off as Record<string, string> | undefined) ?? {};
+	const blurt = st.blurt as { from?: unknown; dailyMax?: unknown } | null | undefined;
+	const sx = offered.includes('simplex')
+		? {
+				text: 'on — the site’s own SimpleX bot (morphit-ops upgrade keeps it running)',
+				ok: true,
+				warn: false
+			}
+		: off.simplex === 'no_tor'
+			? {
+					text: 'off — SimpleX notes go through Tor, and this relay has no Tor set up',
+					ok: false,
+					warn: true
+				}
+			: off.simplex
+				? { text: `off (${clean(off.simplex)})`, ok: false, warn: true }
+				: {
+						text: 'not running — sudo morphit-ops upgrade --heals sets it up (or says why not)',
+						ok: false,
+						warn: false
+					};
+	const max = typeof blurt?.dailyMax === 'number' ? blurt.dailyMax : 0;
+	const bl =
+		offered.includes('blurt') && blurt
+			? {
+					text: `on — 0.001 BLURT notes from @${clean(blurt.from)}, at most ${max} a day (MORPHIT_NOTIFY_BLURT_DAILY_MAX)`,
+					ok: true,
+					warn: false
+				}
+			: {
+					text: 'off (MORPHIT_NOTIFY_BLURT=off or MORPHIT_NOTIFY_BLURT_DAILY_MAX=0)',
+					ok: false,
+					warn: false
+				};
+	return [
+		{ label: 'SimpleX', ...sx },
+		{ label: 'Blurt', ...bl }
+	];
+}
 
 /** Server-supplied (or otherwise outside) text as plain text on one line. */
 const clean = (v: unknown): string => cleanLabel(String(v ?? ''));
@@ -532,6 +604,11 @@ export async function runOfflineNotify(
 					: dim('not set up');
 			print(`    ${LABEL[ch].padEnd(14)} ${line}`);
 		}
+		// v1.24.12: set up by `morphit-ops upgrade`, not here.
+		for (const l of autoChannelLines(st))
+			print(
+				`    ${l.label.padEnd(14)} ${l.ok ? green(l.text) : l.warn ? yellow(l.text) : dim(l.text)}`
+			);
 		const notice = keyNotice(st.key, st.keyDetail);
 		if (notice !== null) {
 			print('');
@@ -1328,6 +1405,103 @@ export async function runOfflineNotify(
 		);
 	};
 
+	/**
+	 * v1.24.12 — SimpleX: the site's own bot, nothing to type. Set up (installed,
+	 * started, answering, offered); then keep it, make a new one (a new SimpleX
+	 * address), or turn it off.
+	 */
+	const simplex: SimplexWizardDeps = deps.simplex ?? {
+		heal: () =>
+			healSimplexBot(
+				{
+					info: (m) => print(`  ${m}`),
+					warn: (m) => print(yellow(`  ${m}`)),
+					spinner: (label) => startDotsSpinner(label)
+				},
+				{ installDir: ctx.repoRoot }
+			),
+		setWanted: (w) => setSimplexWanted(w),
+		forgetProfile: () => forgetSimplexProfile()
+	};
+	const simplexAddress = async (): Promise<void> => {
+		const a = await withSpinner('Asking the SimpleX bot for its address…', () =>
+			admin(['check', 'simplex'], {})
+		);
+		if (a.ok && typeof a.address === 'string') {
+			print(green('  ✓ This site’s SimpleX address (users connect to it from the card):'));
+			print(`    ${clean(a.address)}`);
+		} else print(yellow(`  ⚠ The bot did not give its address: ${plainWhy(a)}`));
+	};
+	const runSimplexHeal = async (): Promise<boolean> => {
+		const r = await simplex.heal();
+		if (r.detail !== '')
+			print(r.verified ? green(`  ✓ ${clean(r.detail)}`) : yellow(`  ✗ ${clean(r.detail)}`));
+		else print(green('  ✓ The SimpleX bot is running and answers.'));
+		return r.verified;
+	};
+	const purgeSimplex = async (): Promise<boolean> => {
+		const purged = await withSpinner("Deleting users' SimpleX links…", () =>
+			admin(['purge-channel', 'simplex'], {})
+		);
+		if (!purged.ok) {
+			print(yellow(`  ✗ Could not delete them: ${plainWhy(purged)}.`));
+			return false;
+		}
+		print(green(`  ✓ ${count(purged.removed)} users' SimpleX links deleted.`));
+		return true;
+	};
+	const setupSimplex = async (): Promise<void> => {
+		print(
+			dim('  This site’s own SimpleX bot: users connect to it once in SimpleX Chat and send it')
+		);
+		print(
+			dim('  a code; notes come end-to-end encrypted, through Tor. Nothing to type: it runs on')
+		);
+		print(dim('  this server (sudo systemctl status morphit-simplex).'));
+		const on = ((st.offered as string[] | undefined) ?? []).includes('simplex');
+		if (!on) {
+			if (!(await askYesNo('  Set up this site’s SimpleX bot now?', true))) return;
+			if ((readEnv()[OPT_OUT_KEY] ?? '').toLowerCase() === 'off' && !simplex.setWanted(true)) {
+				print(yellow(`  ✗ Could not change ${NOTIFY_ENV_PATH}. Nothing was changed.`));
+				return;
+			}
+			if (await runSimplexHeal()) await simplexAddress();
+			return;
+		}
+		await simplexAddress();
+		const how = await askChoice('SimpleX:', [
+			'Keep it as it is',
+			'Make a new SimpleX bot for this site (a new address; users link SimpleX again)',
+			'Turn SimpleX off'
+		]);
+		if (how === 0) return;
+		if (how === 1) {
+			print(
+				dim('  The bot’s SimpleX identity and its contacts are deleted, and every SimpleX link')
+			);
+			print(dim('  users saved here; they see SimpleX as not linked and can link it again.'));
+			if (!(await askYesNo('  Make a new SimpleX bot?', false))) return;
+			if (!(await purgeSimplex())) return;
+			if (!simplex.forgetProfile()) {
+				print(yellow('  ✗ Could not delete the bot’s profile folder (/var/lib/morphit-simplex).'));
+				return;
+			}
+			if (await runSimplexHeal()) await simplexAddress();
+			return;
+		}
+		print(
+			dim('  Users who chose SimpleX stop getting notes there; their other apps keep working.')
+		);
+		print(dim('  Every SimpleX link users saved here is deleted too. The bot’s profile is kept.'));
+		if (!(await askYesNo('  Turn SimpleX off?', false))) return;
+		if (!(await purgeSimplex())) return;
+		if (!simplex.setWanted(false)) {
+			print(yellow(`  ✗ Could not change ${NOTIFY_ENV_PATH}.`));
+			return;
+		}
+		await runSimplexHeal();
+	};
+
 	const SETUP: Record<NotifyChannel, () => Promise<void>> = {
 		matrix: setupMatrix,
 		session: setupSession,
@@ -1352,6 +1526,13 @@ export async function runOfflineNotify(
 				}
 			}))
 		];
+		// v1.24.12: after Session, as on the card.
+		options.splice(possible.indexOf('session') + 1, 0, {
+			label: `${offered.includes('simplex') ? 'Change' : 'Set up'} SimpleX`,
+			run: async () => {
+				if (!linkMissing()) await setupSimplex();
+			}
+		});
 		const testable = offered.filter(
 			(ch): ch is NotifyChannel => ch !== 'telegram'
 		) as NotifyChannel[];

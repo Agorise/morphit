@@ -50,6 +50,7 @@ import { syncInstanceOrigin } from '../lib/instanceOrigin.ts';
 import { sanitizeForTerm } from '../render/term.ts';
 import { startDotsSpinner, withSpinner } from '../init/spinner.ts';
 import { runAsync } from '../lib/spinRun.ts';
+import { healSimplexBot } from '../lib/simplexBotHeal.ts';
 
 export interface InstallCtx {
 	readonly flags: Readonly<Record<string, string>>;
@@ -76,6 +77,31 @@ export interface InstallDeps {
 	readonly probePresent?: (cmd: string) => Promise<boolean>;
 	readonly offerPathSymlink?: (repoRoot: string) => Promise<void>;
 	readonly finishInstall?: (repoRoot: string) => void;
+	/** v1.24.12: the site's SimpleX bot for offline notices (lib/simplexBotHeal.ts). */
+	readonly setupSimplex?: (repoRoot: string, root: string) => Promise<void>;
+}
+
+/**
+ * v1.24.12: the site's SimpleX bot (offline notices on SimpleX Chat), as every
+ * upgrade sets it up — here so a new site offers SimpleX from the start. Only
+ * once the services are installed (else the next upgrade does it). Never
+ * fails the install: what happened is said in one line.
+ */
+async function setupSimplex(repoRoot: string, root: string): Promise<void> {
+	if (!systemdUnitsInstalled(root) || process.getuid?.() !== 0) return;
+	const r = await healSimplexBot(
+		{
+			info: (m) => console.log(`  ${m}`),
+			warn: (m) => console.log(`  ${m}`),
+			spinner: (label) => startDotsSpinner(label)
+		},
+		{ installDir: repoRoot }
+	).catch((e: unknown) => ({
+		strategy: 'failed',
+		verified: false,
+		detail: `SimpleX notes: not set up (${e instanceof Error ? e.message : String(e)}); the next upgrade tries again.`
+	}));
+	if (r.detail !== '') console.log(`  ${sanitizeForTerm(r.detail)}`);
 }
 
 /** The Ansible playbook's morphit_repo_path (ops/ansible/group_vars/all.yml). */
@@ -416,6 +442,7 @@ export async function runInstall(ctx: InstallCtx, deps: InstallDeps = {}): Promi
 	console.log('Step 6 — convenience.');
 	await (deps.offerPathSymlink ?? offerPathSymlink)(repoRoot);
 	finish(repoRoot);
+	await (deps.setupSimplex ?? setupSimplex)(repoRoot, deps.root ?? '');
 
 	console.log('');
 	console.log('━'.repeat(60));

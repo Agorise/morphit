@@ -1627,6 +1627,23 @@ COMMENT ON COLUMN feedback.proven_by_transfer IS
 				sql: `TRUNCATE trade_transfers`
 			}
 		]
+	},
+	{
+		version: 79,
+		description:
+			"offline_notify_channels.channel also 'simplex' and 'blurt' (v1.24.12): offline notices through the relay's SimpleX bot and as a BLURT transfer memo to her own account. Local only; a wider CHECK.",
+		sql: `
+-- ─── v79: offline notices on SimpleX and to a Blurt account (v1.24.12) ───
+-- Two more channels (relay notify/): 'simplex' (the relay's own SimpleX bot,
+-- linked by a code she sends it, like Telegram) and 'blurt' (a 0.001 BLURT
+-- transfer with a memo, from the relay's account, to her own Blurt account).
+-- A 'blurt' row with no address and no verified time records that she turned
+-- Blurt notes off; no row at all means the default (on, once any other
+-- channel is on).
+ALTER TABLE offline_notify_channels DROP CONSTRAINT IF EXISTS offline_notify_channels_channel_check;
+ALTER TABLE offline_notify_channels ADD CONSTRAINT offline_notify_channels_channel_check
+    CHECK (channel IN ('email', 'matrix', 'xmpp', 'telegram', 'session', 'simplex', 'blurt'));
+`
 	}
 ];
 

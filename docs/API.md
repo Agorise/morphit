@@ -1085,6 +1085,59 @@ the chain could not be read (`source: "fallback"`, asked again within
 10 minutes) or when the node read gave more than 1 BLURT (a value that
 implausible is not used; browsers then use the chain's known rates).
 
+#### `GET /v1/chain/block-at?time=<ISO-8601 or unix seconds>` (v1.24.12)
+
+Tier: `chain`
+
+The first block produced at or after `time`: the explorer's search takes a
+date and time with it. `time` is unix seconds, or an ISO-8601 date and time
+that names its zone (`2026-12-22T10:00:00Z`, `…+02:00`); anything else is a
+400.
+
+```json
+{ "block": 65811712, "block_time": "2026-12-22T10:00:09.000Z", "reads": 6, "after_head": false }
+```
+
+Found from the chain head by block headers alone (`get_block_header`), never
+by reading blocks in turn: Blurt makes a block every 3 seconds, and a missed
+slot only makes blocks later, so each header read gives a hard bound on how
+far the answer can be, and the search jumps by the time left over 3 seconds,
+then halves the range (after @khrom's article and @drakernoise's reply on
+blurt.blog). `reads` counts the header reads (at most 48). `after_head`:
+`time` is after the head's, and `block` is the head. An answer more than ten
+minutes behind the head never changes and is cached (`immutable`); one near the
+head is not. 502 when the Blurt network did not answer.
+
+#### `GET /v1/explorer-market` (v1.24.12)
+
+Tier: `resource`
+
+The two cards under the explorer's search: BLURT's price and the network's
+fees, one snapshot every 4 hours for every visitor (a part that could not be
+read is tried again 10 minutes later).
+
+```json
+{
+  "every_hours": 4,
+  "price": {
+    "value": { "usd": 0.0021, "btc": 2.2e-8, "xmr": 0.0000061, "denomination": "USD" },
+    "updated_at": "2026-12-22T08:00:02.120Z",
+    "next_update_at": "2026-12-22T12:00:02.120Z"
+  },
+  "fees": {
+    "value": { "operation_flat_fee_blurt": 0.05, "bandwidth_kbytes_fee_blurt": 0.2 },
+    "updated_at": "2026-12-22T08:00:01.954Z",
+    "next_update_at": "2026-12-22T12:00:01.954Z"
+  },
+  "price_warning": ""
+}
+```
+
+`price.value` is this instance's own price feed: BTC and XMR are BLURT's price
+over theirs in the same currency; `usd` is given only when the feed quotes in
+USD (`denomination`), else `null`. A part's `value` is `null` when it could not
+be read; the fees as `GET /v1/chain-fee` reads them.
+
 #### `GET /v1/release`
 
 Tier: `resource`

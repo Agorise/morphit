@@ -39,6 +39,13 @@ export interface NotifyConfig {
 	readonly xmpp: XmppConfig | null;
 	readonly telegram: TelegramConfig | null;
 	readonly session: { readonly mnemonic: string; readonly sessionId: string } | null;
+	/** v1.24.12: the SimpleX bot — the local simplex-chat program's WebSocket
+	 *  port (it listens on localhost only), set by the server's install. */
+	readonly simplex: { readonly port: number } | null;
+	/** v1.24.12: notes to her own Blurt account, as a transfer from the relay's
+	 *  account with the note as its memo. `send` is the relay's signer;
+	 *  `dailyMax` bounds what the site spends on them in a day. */
+	readonly blurt: BlurtNoteSender | null;
 	/** Why a channel with settings is still off: its server is not an .onion on
 	 *  a zero-clearnet site, its settings are incomplete, or (Session) this server
 	 *  runs no Tor. */
@@ -46,6 +53,19 @@ export interface NotifyConfig {
 }
 
 type Env = Record<string, string | undefined>;
+
+export interface BlurtNoteSender {
+	/** The relay's account: the notes come from it. */
+	readonly from: string;
+	/** Sends `amount` BLURT to `to` with `memo`; throws when it was not sent. */
+	readonly send: (to: string, memo: string) => Promise<void>;
+	/** Notes the site sends to Blurt accounts in one day, at most. */
+	readonly dailyMax: number;
+}
+
+/** v1.24.12: what a Blurt note costs the site besides the network fee. */
+export const BLURT_NOTE_AMOUNT = 0.001;
+export const BLURT_NOTES_DAILY_MAX_DEFAULT = 200;
 
 const v = (env: Env, k: string): string => (env[k] ?? '').trim().replace(/^(['"])(.*)\1$/, '$2');
 
@@ -123,7 +143,12 @@ function port(raw: string, dflt: number): number {
 	return Number.isInteger(n) && n > 0 && n < 65536 ? n : dflt;
 }
 
-export async function notifyConfigFromEnv(env: Env, net: NetPolicy): Promise<NotifyConfig> {
+export async function notifyConfigFromEnv(
+	env: Env,
+	net: NetPolicy,
+	/** v1.24.12: the relay's signer for Blurt notes (main.ts), when it has one. */
+	blurtSigner: { readonly from: string; readonly send: BlurtNoteSender['send'] } | null = null
+): Promise<NotifyConfig> {
 	const off: NotifyConfig['off'] = {};
 	const reachable = (host: string): boolean => !net.hiddenOnly || isOnionHost(host);
 
@@ -199,6 +224,28 @@ export async function notifyConfigFromEnv(env: Env, net: NetPolicy): Promise<Not
 		else session = { mnemonic, sessionId };
 	}
 
+	// v1.24.12: SimpleX, when the server's install runs the bot (simplex-chat
+	// on localhost; it reaches SimpleX's servers through this server's Tor).
+	let simplex: NotifyConfig['simplex'] = null;
+	if (v(env, 'MORPHIT_NOTIFY_SIMPLEX_PORT') !== '') {
+		const p = port(v(env, 'MORPHIT_NOTIFY_SIMPLEX_PORT'), 0);
+		if (p === 0) off.simplex = 'incomplete';
+		else if (net.torSocks === '') off.simplex = 'no_tor';
+		else simplex = { port: p };
+	}
+
+	// v1.24.12: Blurt notes, unless the operator turned them off.
+	let blurt: NotifyConfig['blurt'] = null;
+	if (blurtSigner !== null && v(env, 'MORPHIT_NOTIFY_BLURT').toLowerCase() !== 'off') {
+		// Unset (or not a whole number): the default. 0 turns the notes off.
+		const raw = v(env, 'MORPHIT_NOTIFY_BLURT_DAILY_MAX');
+		const max = /^[0-9]{1,7}$/.test(raw) ? Number(raw) : NaN;
+		blurt = {
+			...blurtSigner,
+			dailyMax: Number.isInteger(max) && max >= 0 ? max : BLURT_NOTES_DAILY_MAX_DEFAULT
+		};
+	}
+
 	return {
 		siteName: siteNameFromEnv(env),
 		audience: v(env, 'MORPHIT_RELAY_ACCOUNT') || siteNameFromEnv(env),
@@ -210,6 +257,8 @@ export async function notifyConfigFromEnv(env: Env, net: NetPolicy): Promise<Not
 		xmpp,
 		telegram,
 		session,
+		simplex,
+		blurt,
 		off
 	};
 }
@@ -221,8 +270,10 @@ export function offeredChannels(cfg: NotifyConfig): Channel[] {
 	// In the order the Settings card shows them.
 	if (cfg.matrix) out.push('matrix');
 	if (cfg.session) out.push('session');
+	if (cfg.simplex) out.push('simplex');
 	if (cfg.xmpp) out.push('xmpp');
 	if (cfg.telegram) out.push('telegram');
 	if (cfg.email) out.push('email');
+	if (cfg.blurt && cfg.blurt.dailyMax > 0) out.push('blurt');
 	return out;
 }
