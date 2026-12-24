@@ -1111,8 +1111,9 @@ console.log('');
 				'message was to us'
 		);
 
-	// The work still happens — this is deferral, not discarding.
-	const deadline = Date.now() + 8_000;
+	// The work still happens — this is deferral, not discarding. (A ceiling: the
+	// wait ends as soon as all are verified; 30 s for a busy CI runner.)
+	const deadline = Date.now() + 30_000;
 	while (intake.stats().verified < BATCH_MAX && Date.now() < deadline) await sleep(50);
 	if (intake.stats().verified === BATCH_MAX)
 		ok(`and all ${BATCH_MAX} were verified afterwards — deferred, not dropped`);

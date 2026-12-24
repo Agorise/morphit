@@ -126,11 +126,15 @@ describe('fetchPublicBytes: a redirect chain (review, v1.23.2)', () => {
 			});
 		});
 
+	// Each hop takes 400 ms against a 750 ms limit: one deadline for the chain
+	// gives up at about 750 ms, during the second hop; a fresh deadline per hop
+	// would finish all three (1.2 s) and resolve. Wide enough apart that late
+	// timers on a busy CI runner cannot blur the two (it was 80 / 150 / 220).
 	it('has ONE deadline for the whole chain, not a fresh one per hop', async () => {
 		vi.stubGlobal(
 			'fetch',
 			vi.fn(async (url: string, init: RequestInit) => {
-				await delay(80, init.signal);
+				await delay(400, init.signal);
 				if (url.endsWith('/a')) return redirect('/b');
 				if (url.endsWith('/b')) return redirect('/c');
 				return image();
@@ -138,9 +142,9 @@ describe('fetchPublicBytes: a redirect chain (review, v1.23.2)', () => {
 		);
 		const t0 = Date.now();
 		await expect(
-			fetchPublicBytes(A, { timeoutMs: 150, sameOriginRedirects: 2, resolve: async () => PUBLIC })
+			fetchPublicBytes(A, { timeoutMs: 750, sameOriginRedirects: 2, resolve: async () => PUBLIC })
 		).rejects.toThrow();
-		expect(Date.now() - t0).toBeLessThan(220);
+		expect(Date.now() - t0).toBeLessThan(1_100);
 	});
 
 	it("closes each hop's pinned connection before the next hop starts", async () => {

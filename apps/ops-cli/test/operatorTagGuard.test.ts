@@ -64,10 +64,13 @@ describe('fetchRegisteredTag', () => {
 	it('an address that takes the request and never answers cannot stretch the wait past the limit', async () => {
 		const hung = [await indexer({ hang: true }), await indexer({ hang: true })];
 		const started = Date.now();
+		// One 2 s limit for all three addresses; a limit per address would take
+		// 6 s. 4 s sits between the two with room for a busy CI runner (it was
+		// 1 s against 1.8 s).
 		expect(
-			await fetchRegisteredTag('alice', { bases: [...hung, hung[0]!], timeoutMs: 1_000 })
+			await fetchRegisteredTag('alice', { bases: [...hung, hung[0]!], timeoutMs: 2_000 })
 		).toBeNull();
-		expect(Date.now() - started).toBeLessThan(1_800);
+		expect(Date.now() - started).toBeLessThan(4_000);
 	});
 
 	it('an address that is not the indexer is passed over for the next one', async () => {

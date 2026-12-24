@@ -133,8 +133,10 @@ for (const [label, path] of [
 			encoding: 'utf8',
 			env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env }
 		}).stdout.trim();
-	// v1.24.12: all six slow smokes, by name. Asking about three let the chunk
-	// runner lose bunkerweb16-migration-smoke from its list unnoticed.
+	// v1.24.12: all eight slow smokes, by name. Asking about three let the chunk
+	// runner lose bunkerweb16-migration-smoke from its list unnoticed. The two
+	// lint-gate halves joined after the v1.24.12 release run: prettier over
+	// ~2,900 files, beside a toolchain smoke in another shard, ran past 240 s.
 	const got = [
 		ask({ SMOKE_TIMEOUT: '240' }, 'vitest-must-pass-smoke'),
 		ask({ SMOKE_TIMEOUT: '240' }, 'workspace-typecheck-smoke'),
@@ -142,13 +144,15 @@ for (const [label, path] of [
 		ask({ SMOKE_TIMEOUT: '240' }, 'bunkerweb-no-phone-home-smoke'),
 		ask({ SMOKE_TIMEOUT: '240' }, 'bunkerweb16-migration-smoke'),
 		ask({ SMOKE_TIMEOUT: '240' }, 'kubo-no-phone-home-smoke'),
+		ask({ SMOKE_TIMEOUT: '240' }, 'lint-gate-smoke'),
+		ask({ SMOKE_TIMEOUT: '240' }, 'lint-gate-eslint-smoke'),
 		ask({ SMOKE_TIMEOUT: '240' }, 'some-other-smoke'),
 		ask({ SMOKE_TIMEOUT: '900' }, 'vitest-must-pass-smoke'),
 		ask({ SMOKE_TIMEOUT: '90', MORPHIT_SLOW_SMOKE_TIMEOUT: '700' }, 'web-build-smoke')
 	].join(',');
-	const want = '2400,2400,2400,2400,2400,2400,240,2400,700';
+	const want = '2400,2400,2400,2400,2400,2400,2400,2400,240,2400,700';
 	if (got === want)
-		ok(`${label}: the six slow smokes get ≥2400 s, the rest keep MORPHIT_SMOKE_TIMEOUT`);
+		ok(`${label}: the eight slow smokes get ≥2400 s, the rest keep MORPHIT_SMOKE_TIMEOUT`);
 	else bad(`${label}: smoke_timeout_for() answers ${got}`, `expected ${want}`);
 	if (
 		/timeout --signal=TERM --kill-after=5 "\$\(smoke_timeout_for "\$name"\)"|this_timeout="\$\(smoke_timeout_for "\$name"\)"/.test(

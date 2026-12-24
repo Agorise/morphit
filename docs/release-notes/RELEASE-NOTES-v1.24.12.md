@@ -290,9 +290,18 @@ line of their own; the go-ahead comes when every clearnet node and a majority of
   before use. `ci-workflow-hardening-smoke`: no job may declare a postgres service; every job that
   runs the suite starts its own database first; the integration job installs psql 16 through the
   script.
-- The lint gate in two smokes (`lint-gate-smoke`: prettier, over the governed files dealt between
-  up to four processes; new `lint-gate-eslint-smoke`): together they passed the 240 s a smoke may
-  take on the busy runner.
+- The lint gate in two smokes (`lint-gate-smoke`: prettier; new `lint-gate-eslint-smoke`):
+  together they passed the 240 s a smoke may take on the busy runner. Both now have the long
+  smoke limit. Prettier runs as one process in a CI shard and at most two otherwise: each
+  process peaks at about 550-700 MB, and four at once beside a toolchain smoke in another shard
+  starved the runner (the first release run's second pulse).
+- Timing on a busy runner (the same pulse): the fast-sync and launcher Ctrl+C tests send it once
+  the stand-in restore or CLI has started, not after a fixed delay that could land before the
+  handlers existed; the MCP smoke waits up to 30 s for a freshly built server's first answer
+  (was 5 s), ends the wait as soon as the server exits, and prints what the server said; five
+  tight time limits are wider apart (the e-mail check, the keystore floor, the redirect chain's
+  single deadline, the operator-tag lookup, the federation smoke's deferred verification), each
+  still failing against the fault it guards.
 - The settings card's SimpleX test waits for its QR picture on real time (the library loads from
   disk), not on event-loop turns.
 - Installing PostgreSQL in the job also brings Debian 12's systemd (252), so the timer tests that

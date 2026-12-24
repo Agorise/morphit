@@ -89,14 +89,28 @@ function governedFiles(): Set<string> {
 }
 
 /**
- * Governed files prettier would change. (v1.24.12) The governed list, dealt
- * between up to four prettier processes side by side: one process over ~2,900
- * files took most of the 240 s a smoke may take on a CI runner busy with other
- * jobs. Every governed file is in exactly one part.
+ * How many prettier processes to run side by side. Each one peaks at about
+ * 550-700 MB whatever its share of the files (measured 2026-12-23), and in CI
+ * the three shard jobs share about 4.8 GB, one of them running a toolchain
+ * smoke: four at once there starved the runner and the gate was killed (the
+ * v1.24.12 release run). So a shard (MORPHIT_SMOKE_SHARD=i/n, n > 1) runs one,
+ * which costs a pulse nothing (shard 1 is the longest); a whole run (the
+ * battery) runs at most two, which halves the wait on two CPUs. The lint-gate
+ * smokes have the long smoke timeout either way (run-smokes.sh).
+ */
+export function prettierProcesses(shardSpec: string | undefined, cpus: number): number {
+	const n = /^[1-9][0-9]*\/([1-9][0-9]*)$/.exec(shardSpec ?? '')?.[1];
+	if (n !== undefined && Number(n) > 1) return 1;
+	return Math.max(1, Math.min(2, cpus));
+}
+
+/**
+ * Governed files prettier would change: the governed list dealt between
+ * prettierProcesses() processes. Every governed file is in exactly one part.
  */
 async function unformattedFiles(files: ReadonlySet<string>): Promise<Set<string>> {
 	const all = [...files].sort();
-	const k = Math.max(1, Math.min(4, availableParallelism()));
+	const k = prettierProcesses(process.env['MORPHIT_SMOKE_SHARD'], availableParallelism());
 	const parts = Array.from({ length: k }, (_, i) => all.filter((_f, j) => j % k === i)).filter(
 		(p) => p.length > 0
 	);
@@ -176,6 +190,25 @@ const baseline = new Set(baselineLines);
 	if (baselineLines.length === baseline.size && sorted.every((l, i) => l === baselineLines[i]))
 		ok(`the grandfather list is sorted and has no duplicates (${baseline.size} files)`);
 	else bad('the grandfather list is unsorted or has duplicates');
+}
+
+// ── how many prettier processes ─────────────────────────────────────────────
+{
+	const got = [
+		prettierProcesses('2/3', 16),
+		prettierProcesses('1/2', 2),
+		prettierProcesses('1/1', 16),
+		prettierProcesses(undefined, 16),
+		prettierProcesses(undefined, 1),
+		prettierProcesses('nonsense', 16)
+	].join(',');
+	if (got === '1,1,2,2,1,2')
+		ok('prettier runs as one process in a CI shard and at most two otherwise');
+	else
+		bad(
+			'prettier process count is wrong',
+			`got ${got}, want 1,1,2,2,1,2 — four at once starved the CI runner`
+		);
 }
 
 async function main(): Promise<void> {

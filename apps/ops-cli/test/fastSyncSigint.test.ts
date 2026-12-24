@@ -69,9 +69,19 @@ function repo(script: string): string {
 	return root;
 }
 
+/**
+ * A stand-in restore that says it has started (a line on its output, which the
+ * restore shares with fast-sync), then runs `rest`. The tests send Ctrl+C once
+ * it has: on a CI runner busy with other jobs, node and the bundle can take
+ * longer than any fixed delay to reach the restore (v1.24.12 release run: 1.5 s
+ * landed before fast-sync's handler existed).
+ */
+const STARTED = 'STAND-IN RESTORE STARTED';
+const startsThen = (rest: string): string => `echo '${STARTED}'\n${rest}`;
+
 function run(
 	file: string,
-	ctrlCAfterMs: number | null,
+	ctrlC: boolean,
 	signal: NodeJS.Signals = 'SIGINT'
 ): Promise<{ code: number | null; signal: NodeJS.Signals | null; out: string }> {
 	return new Promise((res) => {
@@ -80,26 +90,42 @@ function run(
 			stdio: ['ignore', 'pipe', 'pipe']
 		});
 		let out = '';
-		p.stdout.on('data', (b) => (out += String(b)));
+		let sent = false;
+		let closed = false;
+		const send = (): void => {
+			if (sent || closed) return;
+			sent = true;
+			process.kill(-p.pid!, signal);
+		};
+		// After 30 s it is sent anyway, so a restore that never starts still fails
+		// the test on what it printed.
+		const fallback = ctrlC ? setTimeout(send, 30_000) : null;
+		p.stdout.on('data', (b) => {
+			out += String(b);
+			if (ctrlC && out.includes(STARTED)) send();
+		});
 		p.stderr.on('data', (b) => (out += String(b)));
-		if (ctrlCAfterMs !== null) setTimeout(() => process.kill(-p.pid!, signal), ctrlCAfterMs);
-		p.on('close', (code, signal) => res({ code, signal, out }));
+		p.on('close', (code, signal) => {
+			closed = true;
+			if (fallback) clearTimeout(fallback);
+			res({ code, signal, out });
+		});
 	});
 }
 
 describe('fast-sync and Ctrl+C (plain node)', () => {
 	it('Ctrl+C during the restore stops the restore only; fast-sync returns to its caller', async () => {
-		const r0 = repo('sleep 5');
+		const r0 = repo(startsThen('sleep 5'));
 		const file = bundle(r0, r0, true);
-		const r = await run(file, 1500);
+		const r = await run(file, true);
 		expect(r.out).toContain('Fast-sync did not complete');
 		expect(r.out).toMatch(/AFTER rc=\d+/);
 		expect(r.signal).toBeNull();
 	}, 60_000);
 
 	it('the terminal closing (SIGHUP) during the restore: fast-sync still returns to its caller', async () => {
-		const r0 = repo('sleep 5');
-		const r = await run(bundle(r0, r0, true), 1500, 'SIGHUP');
+		const r0 = repo(startsThen('sleep 5'));
+		const r = await run(bundle(r0, r0, true), true, 'SIGHUP');
 		// Before: morphit-ops died with the terminal, and the indexer it had
 		// stopped stayed stopped.
 		expect(r.out).toMatch(/AFTER rc=\d+/);
@@ -130,7 +156,7 @@ describe('fast-sync and Ctrl+C (plain node)', () => {
 				'exit 129'
 			].join('\n')
 		);
-		const r = await run(bundle(r0, r0, true), null);
+		const r = await run(bundle(r0, r0, true), false);
 		expect(r.out).toContain('AFTER rc=4');
 		expect(r.out).toContain('left STOPPED');
 	}, 60_000);
@@ -142,18 +168,18 @@ describe('fast-sync and Ctrl+C (plain node)', () => {
 		const script =
 			'echo "CALLER_STARTS=${MORPHIT_SNAPSHOT_CALLER_STARTS_INDEXER:-}" > "$PWD/env.txt"; exit 0';
 		const r0 = repo(script);
-		const started = await run(bundle(r0, r0, true), null);
+		const started = await run(bundle(r0, r0, true), false);
 		expect(readFileSync(join(r0, 'env.txt'), 'utf8').trim()).toBe('CALLER_STARTS=1');
 		expect(started.out).not.toContain('sudo systemctl start morphit-indexer');
 		const r1 = repo(script);
-		const r = await run(bundle(r1, r1, false), null);
+		const r = await run(bundle(r1, r1, false), false);
 		expect(readFileSync(join(r1, 'env.txt'), 'utf8').trim()).toBe('CALLER_STARTS=1');
 		expect(r.out.split('sudo systemctl start morphit-indexer').length - 1).toBe(1);
 	}, 60_000);
 
 	it('passes exit 4 (database replaced, not usable) on, and says not to start the indexer', async () => {
 		const r0 = repo('exit 4');
-		const r = await run(bundle(r0, r0, true), null);
+		const r = await run(bundle(r0, r0, true), false);
 		expect(r.out).toContain('AFTER rc=4');
 		expect(r.out).toContain('left STOPPED');
 		expect(existsSync(join(r0, 'env.txt'))).toBe(false);

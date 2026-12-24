@@ -105,6 +105,16 @@ function fail(name: string, detail: string) {
 	results.push({ name, passed: false, detail });
 }
 
+/** What the last server child wrote to stderr (the tail), shown when a
+ *  scenario gets no answer. */
+let lastStderr = '';
+
+/** How long a dialog may wait for its answers. The wait ends as soon as every
+ *  answer is in (or the server exits), so this is only a ceiling: the first
+ *  dialog starts a freshly built, cold server, and on a CI runner busy with
+ *  other jobs that took longer than the old 5 s (v1.24.12 release run, "got 0"). */
+const DIALOG_MAX_MS = 30_000;
+
 /** Run an MCP server child process, send the request list, and
  *  collect the responses. */
 async function runMcpDialog(
@@ -128,6 +138,12 @@ async function runMcpDialog(
 
 	const responses: JsonRpcResponse[] = [];
 	let buf = '';
+	let exited = false;
+	lastStderr = '';
+	child.on('exit', () => (exited = true));
+	child.stderr.on('data', (chunk: Buffer) => {
+		lastStderr = (lastStderr + chunk.toString('utf-8')).slice(-2000);
+	});
 
 	child.stdout.on('data', (chunk: Buffer) => {
 		buf += chunk.toString('utf-8');
@@ -162,17 +178,16 @@ async function runMcpDialog(
 		child.stdin.write(JSON.stringify(req) + '\n');
 	}
 
-	// Wait up to 5s for all requests + initialize to respond.
-	const deadline = Date.now() + 5_000;
-	while (responses.length < requests.length + 1 && Date.now() < deadline) {
+	// Wait for all requests + initialize to respond (see DIALOG_MAX_MS).
+	const deadline = Date.now() + DIALOG_MAX_MS;
+	while (responses.length < requests.length + 1 && !exited && Date.now() < deadline) {
 		await new Promise((r) => setTimeout(r, 50));
 	}
 
-	child.kill('SIGTERM');
-	try {
-		await once(child, 'exit');
-	} catch {
-		// ignore
+	if (!exited) {
+		const gone = once(child, 'exit').catch(() => undefined);
+		child.kill('SIGTERM');
+		await gone;
 	}
 
 	// Drop the initialize response, return only the test ones.
@@ -259,7 +274,8 @@ async function main() {
 	} else {
 		fail(
 			'ListTools advertises exactly the 5 expected tools',
-			`got ${tools.length}: ${tools.map((t) => t.name).join(',')}`
+			`got ${tools.length}: ${tools.map((t) => t.name).join(',')}` +
+				(tools.length === 0 && lastStderr ? `\n    server said: ${lastStderr.trim()}` : '')
 		);
 	}
 

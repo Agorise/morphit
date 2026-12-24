@@ -35,10 +35,20 @@ function pkg(cli: string): string {
 	return root;
 }
 
-/** Run the launcher in its own process group; Ctrl+C the group after `ms`. */
+/** What a stand-in CLI prints once it is running (and its own Ctrl+C handler,
+ *  if it has one, is in place). The launcher listens before it starts the CLI. */
+const READY = 'CLI: ready';
+
+/**
+ * Run the launcher in its own process group; Ctrl+C the group once the CLI has
+ * printed READY. Waited for, not timed: on a CI runner busy with other jobs a
+ * fixed delay can land before the handlers exist (fastSyncSigint.test.ts failed
+ * that way in the v1.24.12 release run). After 30 s it is sent anyway, so a CLI
+ * that never gets going still fails on what it printed.
+ */
 function run(
 	root: string,
-	ctrlCAfterMs: number | null
+	ctrlC: boolean
 ): Promise<{ code: number | null; signal: NodeJS.Signals | null; out: string }> {
 	return new Promise((res) => {
 		const p = spawn(process.execPath, [join(root, 'bin', 'morphit-ops.mjs')], {
@@ -46,10 +56,24 @@ function run(
 			stdio: ['ignore', 'pipe', 'pipe']
 		});
 		let out = '';
-		p.stdout.on('data', (b) => (out += String(b)));
+		let sent = false;
+		let closed = false;
+		const send = (): void => {
+			if (sent || closed) return;
+			sent = true;
+			process.kill(-p.pid!, 'SIGINT');
+		};
+		const fallback = ctrlC ? setTimeout(send, 30_000) : null;
+		p.stdout.on('data', (b) => {
+			out += String(b);
+			if (ctrlC && out.includes(READY)) send();
+		});
 		p.stderr.on('data', (b) => (out += String(b)));
-		if (ctrlCAfterMs !== null) setTimeout(() => process.kill(-p.pid!, 'SIGINT'), ctrlCAfterMs);
-		p.on('close', (code, signal) => res({ code, signal, out }));
+		p.on('close', (code, signal) => {
+			closed = true;
+			if (fallback) clearTimeout(fallback);
+			res({ code, signal, out });
+		});
 	});
 }
 
@@ -62,21 +86,24 @@ process.on('SIGINT', () => {
 	setTimeout(() => { console.log('CLI: started the indexer again'); process.exit(7); }, CLEAN_UP_MS);
 });
 setTimeout(() => {}, STAY_UP_MS);
+console.log(${JSON.stringify(READY)});
 `);
-		const r = await run(root, 700);
+		const r = await run(root, true);
 		expect(r.out).toContain('CLI: started the indexer again');
 		expect([r.code, r.signal]).toEqual([7, null]);
 	}, 20_000);
 
 	it('dies by the signal when the CLI does', async () => {
-		const root = pkg(`const STAY_UP_MS = 10000; setTimeout(() => {}, STAY_UP_MS);`);
-		const r = await run(root, 700);
+		const root = pkg(
+			`const STAY_UP_MS = 10000; setTimeout(() => {}, STAY_UP_MS); console.log(${JSON.stringify(READY)});`
+		);
+		const r = await run(root, true);
 		expect(r.signal).toBe('SIGINT');
 	}, 20_000);
 
 	it('passes a plain exit code on', async () => {
 		const root = pkg(`process.exit(5);`);
-		const r = await run(root, null);
+		const r = await run(root, false);
 		expect([r.code, r.signal]).toEqual([5, null]);
 	}, 20_000);
 });

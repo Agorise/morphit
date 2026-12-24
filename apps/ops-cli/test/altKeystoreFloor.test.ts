@@ -23,7 +23,9 @@ describe('alt keystore scrypt floor', () => {
 		]) {
 			const t = Date.now();
 			expect(() => decryptAltKey({ ...good, kdf_params: kdf }, PASS)).toThrow(/refusing scrypt/);
-			expect(Date.now() - t).toBeLessThan(200);
+			// Refused before any derivation (microseconds); 2 s leaves a busy CI
+			// runner room to pause the process without hiding a real derivation.
+			expect(Date.now() - t).toBeLessThan(2_000);
 		}
 	});
 });

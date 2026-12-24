@@ -38,13 +38,17 @@ SMOKE_TIMEOUT="${MORPHIT_SMOKE_TIMEOUT:-240}"
 # a 2-CPU host (2026-09-29, ~3,300 unit tests): right at the 240 s default. They
 # get at least MORPHIT_SLOW_SMOKE_TIMEOUT (2400 s; vitest-must-pass took 528 s on an
 # idle 2-CPU host on 2026-10-06, ~4,800 unit tests, and about 1,350 s on 2026-10-30,
-# ~7,800 unit tests, ops-cli alone 676 s); every other smoke keeps
+# ~7,800 unit tests, ops-cli alone 676 s). The two lint-gate halves too (since the
+# v1.24.12 release run): prettier over ~2,900 files took 92 s on an idle 2-CPU
+# host and ran past 240 s on the CI runner beside a toolchain smoke in another
+# shard. They stay light on memory and are dealt to the shards like any
+# other smoke. Every other smoke keeps
 # SMOKE_TIMEOUT. smoke-runner-env-parity-smoke runs this function from both
 # runners, so run-smokes.sh and run-smokes-chunk.sh cannot drift apart.
 SLOW_SMOKE_TIMEOUT="${MORPHIT_SLOW_SMOKE_TIMEOUT:-2400}"
 smoke_timeout_for() {
 	case "$1" in
-	vitest-must-pass-smoke | workspace-typecheck-smoke | web-build-smoke | bunkerweb-no-phone-home-smoke | bunkerweb16-migration-smoke | kubo-no-phone-home-smoke)
+	vitest-must-pass-smoke | workspace-typecheck-smoke | web-build-smoke | bunkerweb-no-phone-home-smoke | bunkerweb16-migration-smoke | kubo-no-phone-home-smoke | lint-gate-smoke | lint-gate-eslint-smoke)
 		if [ "$SLOW_SMOKE_TIMEOUT" -gt "$SMOKE_TIMEOUT" ]; then echo "$SLOW_SMOKE_TIMEOUT"; else echo "$SMOKE_TIMEOUT"; fi
 		;;
 	*) echo "$SMOKE_TIMEOUT" ;;
