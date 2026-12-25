@@ -42,15 +42,14 @@
 	import BusyButton from '$components/BusyButton.svelte';
 	import ConfirmModal from '$components/ConfirmModal.svelte';
 	import StatusLine from '$components/StatusLine.svelte';
-	// byte-budget: FeaturedOrders + FeaturedAuctionHistory are
-	// lazy-imported below.  Both render below the orderbook fold
-	// AND each fires an HTTP fetch on onMount — for visitors who
+	// byte-budget: FeaturedBox (with FeaturedOrders in it) is
+	// lazy-imported below.  It renders below the orderbook fold
+	// AND fires an HTTP fetch on onMount — for visitors who
 	// don't scroll, that's bytes downloaded and requests issued
 	// they never benefit from.  Converting to {#await} means the
 	// chunks ship only when the orderbook list has scrolled
 	// past them.
-	// import FeaturedOrders from '$components/FeaturedOrders.svelte';
-	// import FeaturedAuctionHistory from '$components/FeaturedAuctionHistory.svelte';
+	// import FeaturedBox from '$components/FeaturedBox.svelte';
 	import WelcomeFirstBuyHero from '$components/WelcomeFirstBuyHero.svelte';
 	import AssetFilterSelect from '$components/AssetFilterSelect.svelte';
 	import FiatCurrencySelect from '$components/FiatCurrencySelect.svelte';
@@ -192,11 +191,10 @@
 	// byte-budget: lazy-load below-the-fold featured components.
 	// Each kicks off a network fetch in its onMount, so deferring the
 	// import also defers the fetch for visitors who don't scroll past
-	// the orderbook list. FeaturedAuctionHistory now pulls in
+	// the orderbook list. FeaturedBox pulls in
 	// FeaturedOrders itself (the live cards render inside its card), so the
 	// orderbook only lazy-loads the one component.
-	const loadFeaturedAuctionHistory = () =>
-		import('$components/FeaturedAuctionHistory.svelte').then((m) => m.default);
+	const loadFeaturedBox = () => import('$components/FeaturedBox.svelte').then((m) => m.default);
 	/** Batch L: payment-method display lookup.  Reading
 	 *  `$instanceAdditions` here triggers the lazy fetch of the
 	 *  instance-additions store; the value itself is ignored,
@@ -1595,12 +1593,10 @@
 		{/if}
 	</section>
 
-	<!-- the LIVE featured orders now render INSIDE the unified
-	     "🎉 Featured" card (FeaturedAuctionHistory), above the clearing-price
-	     history + window selector, instead of a separate section here (which
-	     read as a jumbled second featured block). Self-hides when empty. -->
-	{#await loadFeaturedAuctionHistory() then FeaturedAuctionHistory}
-		<FeaturedAuctionHistory
+	<!-- the LIVE featured orders, inside one "🎉 Featured" box. Self-hides
+	     when empty. (v1.24.13: the clearing-price history under them is gone.) -->
+	{#await loadFeaturedBox() then FeaturedBox}
+		<FeaturedBox
 			onFeaturedKeys={(keys) => {
 				featuredKeys = new Set(keys);
 				featuredKnown = true;

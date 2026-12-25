@@ -7,8 +7,8 @@
  * under the featured card. Now: once, in the Featured card, whatever the
  * filters; no history note while one is featured; and a search that finds it
  * flashes its border twice (never on a plain visit or a live update).
- * featuredInList.test.ts covers the decision; FeaturedAuctionHistory.test.ts
- * the note; this pins the wiring.
+ * featuredInList.test.ts covers the decision; FeaturedBox.test.ts the box
+ * (orders only since v1.24.13, no price history); this pins the wiring.
  *
  * Tamper tests (each must turn this red): list `visibleItems` again; drop the
  * keys hand-off or the flash prop; stop recording which search the list
@@ -23,7 +23,7 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p: string): string => readFileSync(join(WEB, p), 'utf8');
 const page = read('src/routes/[lang]/orderbook/+page.svelte');
 const orders = read('src/lib/components/FeaturedOrders.svelte');
-const history = read('src/lib/components/FeaturedAuctionHistory.svelte');
+const box = read('src/lib/components/FeaturedBox.svelte');
 
 let passed = 0;
 let failed = 0;
@@ -41,10 +41,10 @@ check(
 );
 check(
 	'the Featured card hands its orders up and takes the flash down',
-	/<FeaturedAuctionHistory\s+onFeaturedKeys=\{\(keys\) => \{\s*featuredKeys = new Set\(keys\);\s*featuredKnown = true;\s*\}\}\s+flashKeys=\{featuredFlash\}/.test(
+	/<FeaturedBox\s+onFeaturedKeys=\{\(keys\) => \{\s*featuredKeys = new Set\(keys\);\s*featuredKnown = true;\s*\}\}\s+flashKeys=\{featuredFlash\}/.test(
 		page
 	) &&
-		/onkeys=\{onFeaturedKeys\}\s*\{flashKeys\}/.test(history) &&
+		/onkeys=\{onFeaturedKeys\}\s*\{flashKeys\}/.test(box) &&
 		/onkeys\?\.\(visibleSlots\.map\(\(s\) => `\$\{s\.order\.account\}\/\$\{s\.order\.permlink\}`\)\);/.test(
 			orders
 		)
@@ -88,9 +88,8 @@ check(
 		)
 );
 check(
-	'no empty-history note under a featured order',
-	/\{:else if liveFeaturedCount === 0 && !switching\}/.test(history) &&
-		!history.includes('no_history_yet_active')
+	'no price history under the featured orders (v1.24.13)',
+	!/getClearingPriceHistory|clearing-price-history\?|<svg|<button/.test(box)
 );
 
 console.log(`\n${passed} passed, ${failed} failed`);

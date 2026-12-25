@@ -88,7 +88,7 @@ The smoke suite (more than 750 runners in `scripts/run-smokes.sh`) is the source
 bash scripts/run-smokes.sh
 ```
 
-Triple-pulse it (run three times back-to-back) to filter flakes before submitting changes. It prints one line per smoke with the seconds it took. CI runs the suite as three shards side by side on every push, and three such pulses before a release (the shard setting is described in `scripts/run-smokes.sh`).
+Triple-pulse it (run three times back-to-back) to filter flakes before submitting changes. It prints one line per smoke with the seconds it took. CI runs the suite as three shards side by side on every push, and three such pulses before a release, one for a tag signed as a hotfix (the shard setting is described in `scripts/run-smokes.sh`).
 
 ## Reporting bugs
 

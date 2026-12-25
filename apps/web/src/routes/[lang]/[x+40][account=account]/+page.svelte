@@ -97,6 +97,7 @@
 	import { extractLabelPropsFromProfile } from '$lib/indexer/profileProps';
 	import { displayNamesForMethods } from '$lib/payments/display';
 	import OrderCard from '$lib/components/OrderCard.svelte';
+	import PartnersLine from '$lib/components/PartnersLine.svelte';
 	import { formatOrderPriceModel } from '$lib/orders/priceModelDisplay';
 	import { isOrderLive } from '$lib/orders/orderExpiry';
 	import { byTradeTimeDesc, tradeTimeOf } from '$lib/orders/tradeTime';
@@ -1003,12 +1004,13 @@
 						})}
 					</span>
 					{#if independentPartners !== null && independentPartners > 0}
-						<span
+						<!-- v1.24.13: "3 different trading partners", with a tooltip. -->
+						<PartnersLine
 							class="mt-1 text-xs font-semibold text-ink-700 dark:text-ink-200"
-							data-testid="profile-partners"
-						>
-							{$_('reputation.partners_line', { values: { n: independentPartners } })}
-						</span>
+							n={independentPartners}
+							{account}
+							testid="profile-partners"
+						/>
 					{/if}
 					{#if reputationScore !== null}
 						<span class="mt-1 text-xs text-ink-500">

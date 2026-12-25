@@ -486,7 +486,6 @@ apps/web/src/lib/components/AvatarMenu.svelte
 apps/web/src/lib/components/BusyButton.svelte
 apps/web/src/lib/components/CoinCarousel.svelte
 apps/web/src/lib/components/FaqSearch.svelte
-apps/web/src/lib/components/FeaturedAuctionHistory.svelte
 apps/web/src/lib/components/FeaturedOrders.svelte
 apps/web/src/lib/components/FiatCurrencySelect.svelte
 apps/web/src/lib/components/FirstPostStarterPack.svelte

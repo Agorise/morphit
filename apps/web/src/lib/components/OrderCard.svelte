@@ -40,6 +40,7 @@
 	import OrderPosterIdentity from '$lib/components/OrderPosterIdentity.svelte';
 	import TrustMarker from '$lib/components/TrustMarker.svelte';
 	import Tooltip from '$lib/components/Tooltip.svelte';
+	import FeaturedBadge from '$lib/components/FeaturedBadge.svelte';
 	import OrderExpiryChip from '$lib/components/OrderExpiryChip.svelte';
 	import StablecoinPriceSubline from '$lib/components/StablecoinPriceSubline.svelte';
 	import { isStablecoinSublineTicker } from '$lib/assets/stablecoinSubline';
@@ -188,7 +189,14 @@
 	     line, the stablecoin peg subline, then the (optional) Message button.
 	     On phones the pill, price-model line, and message button are hidden —
 	     they fold into the full-width button at the foot of the card. -->
-	<div class="absolute top-3 z-10 flex flex-col items-end gap-1.5 ltr:right-3 rtl:left-3 sm:top-4 sm:ltr:right-4 sm:rtl:left-4">
+	<div class="absolute top-3 z-10 flex flex-col items-end gap-1.5 ltr:right-3 rtl:left-3 {featured ? 'sm:top-[23px]' : 'sm:top-4'} sm:ltr:right-4 sm:rtl:left-4">
+		<!-- v1.24.13: on a FEATURED card these facts sit side by side on the
+		     badge's row (expiry outermost), so the title under it has the whole
+		     width. On every other card `contents` leaves them stacked. -->
+		<div
+			class={featured ? 'flex flex-row-reverse items-center gap-2.5' : 'contents'}
+			data-testid="card-facts"
+		>
 		{#if order.expires_at}
 			<div class="hidden sm:block">
 				<!-- v1.7.5 — `created_at`, NOT `updated_at`. The tooltip says
@@ -209,11 +217,14 @@
 		{#if isStablecoinSublineTicker(order.asset)}
 			<StablecoinPriceSubline asset={order.asset} compact />
 		{/if}
+		</div>
 		{#if messageHref && !hidden && !blocked}
 			<a
 				href={messageHref}
 				onclick={() => onMessageClick?.()}
-				class="mt-0.5 hidden flex-col items-center rounded-lg border border-morphit-emerald px-3 py-1 text-center leading-tight text-morphit-emerald transition hover:bg-morphit-emerald/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald sm:flex"
+				class="{featured
+					? 'mt-8'
+					: 'mt-0.5'} hidden flex-col items-center rounded-lg border border-morphit-emerald px-3 py-1 text-center leading-tight text-morphit-emerald transition hover:bg-morphit-emerald/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald sm:flex"
 				aria-label={$_('chat.message_button_aria', { values: { peer: order.account } }) as string}
 			>
 				<span class="inline-flex items-center gap-1 text-sm font-semibold">
@@ -228,12 +239,8 @@
 	<!-- featured badge sits on its own line above the title (top-left),
 	     so it never collides with the top-right expiry / message cluster. -->
 	{#if featured}
-		<p class="mb-2">
-			<span
-				class="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-morphit-emerald to-morphit-teal px-2.5 py-0.5 text-xs font-bold text-ink-950"
-			>
-				🎉 {$_('featured.badge')}
-			</span>
+		<p class="mb-2 flex">
+			<FeaturedBadge />
 		</p>
 	{/if}
 
@@ -247,9 +254,13 @@
 	     space after short LTR titles). RTL mirrors to the LEFT because the
 	     cluster does too. MOBILE: at most two lines (line-clamp-2); the cluster
 	     is hidden there, so we pad only when the stablecoin subline is present
-	     (pr-20), otherwise a hair (pr-2). -->
+	     (pr-20), otherwise a hair (pr-2). FEATURED: the badge's row is above,
+	     and the cluster keeps to it (its button starts below the title), so
+	     no space is reserved at any width (v1.24.13). -->
 	<h3
-		class="font-display line-clamp-2 text-lg font-bold sm:line-clamp-1 sm:ltr:pr-36 sm:rtl:pl-[13.5rem] {hasMobileTopRight
+		class="font-display line-clamp-2 text-lg font-bold sm:line-clamp-1 {featured
+			? ''
+			: 'sm:ltr:pr-36 sm:rtl:pl-[13.5rem]'} {hasMobileTopRight && !featured
 			? 'ltr:pr-20 rtl:pl-20'
 			: 'ltr:pr-2 rtl:pl-2'}"
 	>

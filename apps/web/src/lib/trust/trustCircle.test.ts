@@ -45,7 +45,7 @@ describe('the circle', () => {
 		'me',
 		[p('alice', 5), p('bob', 4), p('carol', 2), p('dave', null), p('erin', 3)],
 		new Map([
-			['alice', [p('frank', 5), p('gina', 3), p('me', 5)]],
+			['alice', [p('frank', 5), p('gina', 3), p('me', 5), p('bob', 5)]],
 			['bob', [p('frank', 4), p('harry', 4)]],
 			['erin', [p('ivan', 5)]], // I rated erin 3: not trusted, her word does not count
 			['ring1', [p('ring2', 5)]] // not my partner at all
@@ -54,6 +54,26 @@ describe('the circle', () => {
 	it('people I rated: the stars, amber at 2★ or fewer', () => {
 		expect(trustMarkerFor(circle, 'alice')).toEqual({ kind: 'you_rated', rating: 5, poor: false });
 		expect(trustMarkerFor(circle, 'carol')).toEqual({ kind: 'you_rated', rating: 2, poor: true });
+	});
+	it('in a chat, my own good rating is left out (an earlier good trade says nothing about this one); a poor one still warns', () => {
+		// v1.24.13: alice I rated 5★ — nothing in the chat (no one I trust rated her).
+		expect(trustMarkerFor(circle, 'alice', 'chat')).toBeNull();
+		// bob I rated 4★, and alice (whom I trust) rated him 5★: the circle's word shows.
+		expect(trustMarkerFor(circle, 'bob', 'chat')).toEqual({ kind: 'vouched', n: 1 });
+		expect(trustMarkerFor(circle, 'carol', 'chat')).toEqual({
+			kind: 'you_rated',
+			rating: 2,
+			poor: true
+		});
+		expect(trustMarkerFor(circle, 'dave', 'chat')).toEqual({ kind: 'traded_before' });
+		expect(trustMarkerFor(circle, 'frank', 'chat')).toEqual({ kind: 'vouched', n: 2 });
+		// Order cards are unchanged: my own good rating shows there.
+		expect(trustMarkerFor(circle, 'bob')).toEqual({ kind: 'you_rated', rating: 4, poor: false });
+		expect(trustMarkerFor(circle, 'alice', 'card')).toEqual({
+			kind: 'you_rated',
+			rating: 5,
+			poor: false
+		});
 	});
 	it('traded, not rated', () => {
 		expect(trustMarkerFor(circle, 'dave')).toEqual({ kind: 'traded_before' });

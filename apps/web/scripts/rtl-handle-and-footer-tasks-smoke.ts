@@ -7,7 +7,7 @@
  *           the two inline non-i18n render sites (profile <h1>, backup card).
  *           "set in stone" — a translator or a new string can't reintroduce it.
  *   Task 2  The "🎉 Featured" auction card self-hides when nothing is featured
- *           (no live featured order AND no clearing-price history) instead of
+ *           (no live featured order) instead of
  *           showing an empty "be the first" card.
  *   Task 5  The footer link block is 5 titled, responsive columns; the
  *           "Peer-to-peer…" tagline and the "Also reachable via" heading are gone.
@@ -177,14 +177,14 @@ for (const loc of LOCALES) {
 }
 
 // ─── Task 2: the Featured card self-hides when empty ────────────
-const fah = read('src/lib/components/FeaturedAuctionHistory.svelte');
+const box = read('src/lib/components/FeaturedBox.svelte');
 check(
-	'FeaturedAuctionHistory computes a showCard gate (history OR live count)',
-	/showCard\s*=\s*\$derived\([^)]*hasAnyClearing[^)]*liveFeaturedCount/.test(fah)
+	'FeaturedBox computes a showCard gate (a live featured order)',
+	/showCard\s*=\s*\$derived\(liveFeaturedCount > 0\)/.test(box)
 );
 check(
-	'FeaturedAuctionHistory display:none-hides the card when !showCard (child stays mounted)',
-	/class:hidden=\{!showCard\}/.test(fah)
+	'FeaturedBox display:none-hides the card when !showCard (child stays mounted)',
+	/class:hidden=\{!showCard\}/.test(box)
 );
 
 // ─── Task 6: run-a-node repo button → /download ─────────────────

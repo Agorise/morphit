@@ -52,10 +52,10 @@ afterEach(() => {
 	apps = [];
 	document.body.innerHTML = '';
 });
-async function render(account: string) {
+async function render(account: string, where?: 'card' | 'chat') {
 	const target = document.createElement('div');
 	document.body.appendChild(target);
-	apps.push(mount(TrustMarker, { target, props: { account } }));
+	apps.push(mount(TrustMarker, { target, props: { account, ...(where ? { where } : {}) } }));
 	await vi.waitFor(() => {
 		flushSync();
 		expect(target.querySelector('[data-testid="trust-marker"]')).not.toBeNull();
@@ -72,6 +72,15 @@ describe('TrustMarker', () => {
 		const carol = await render('carol');
 		expect(carol.className).toContain('amber');
 		expect((await render('frank')).textContent).toContain('trust.vouched{"n":1}');
+	});
+	it('in a chat: no line for my own good rating, but the warning for a poor one stays', async () => {
+		const carol = await render('carol', 'chat');
+		expect(carol.className).toContain('amber');
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		apps.push(mount(TrustMarker, { target, props: { account: 'alice', where: 'chat' } }));
+		flushSync();
+		expect(target.querySelector('[data-testid="trust-marker"]')).toBeNull();
 	});
 	it('nothing for a stranger to my circle', async () => {
 		await render('alice');

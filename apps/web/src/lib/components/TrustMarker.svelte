@@ -4,7 +4,9 @@
 	 * `account` sits in the viewer's own circle of trust: "You rated them
 	 * ★★★★★", "You traded with them before", or "Rated 4★ or more by 3
 	 * people you trust". Nothing when there is no link (or no session).
-	 * See lib/trust/trustCircle.ts.
+	 * `where="chat"` (v1.24.13): the chat header leaves out a good rating you
+	 * gave (it would read like a promise about this trade); a poor one still
+	 * shows, in amber. See lib/trust/trustCircle.ts.
 	 */
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
@@ -13,14 +15,15 @@
 
 	interface Props {
 		account: string;
+		where?: 'card' | 'chat';
 	}
-	let { account }: Props = $props();
+	let { account, where = 'card' }: Props = $props();
 
 	const me = getUserBlurtAccount();
 	onMount(() => {
 		if (me) void ensureTrustCircle(me);
 	});
-	const marker = $derived(trustMarkerFor($trustCircle, account));
+	const marker = $derived(trustMarkerFor($trustCircle, account, where));
 
 	/** v1.24.12: the stars inside "You rated them ★★★★☆" are gold, like every
 	 *  star on the site, while the sentence keeps its colour. The sentence is

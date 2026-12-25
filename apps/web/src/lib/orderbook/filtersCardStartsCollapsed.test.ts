@@ -53,7 +53,7 @@ vi.mock('svelte-i18n', () => ({
 }));
 vi.mock('$components/Head.svelte', () => ({ default: () => {} }));
 vi.mock('$components/WelcomeFirstBuyHero.svelte', () => ({ default: () => {} }));
-vi.mock('$components/FeaturedAuctionHistory.svelte', () => ({ default: () => {} }));
+vi.mock('$components/FeaturedBox.svelte', () => ({ default: () => {} }));
 vi.mock('$lib/components/OrderCard.svelte', () => ({ default: () => {} }));
 vi.mock('$lib/indexer/client', () => ({
 	getOrderbook: async () => ({ ok: true, data: { items: [], next_cursor: null } }),

@@ -645,7 +645,10 @@ registration lacks or differs from the resolved fees account, it
 re-publishes the registration unattended (exactly the payload this
 indexer last applied — `/v1/operator-registration/<account>` — plus
 `fee_recipient`) and reads it back; otherwise it prints one line telling
-you to run `sudo morphit-ops register` on the server.
+you to run `sudo morphit-ops register` on the server. From v1.24.13 it
+does this too when your fees account is the shared Morphit treasury:
+every instance accepts that account either way, but the Operators page
+counts your site's BLURT fees only once the registration names it.
 
 **Fallback / safety.** If you leave
 `MORPHIT_INDEXER_FEE_RECIPIENT` empty or set it to a
@@ -6535,6 +6538,20 @@ prints these as Blocks 3–6, filled in and in order (payload,
 broadcast, then the upgrade, which needs the on-chain record),
 so the anchor values flow from the release job into the payload
 build without hand-copying.
+
+**Hotfix releases (v1.24.13).** `release.yml` normally runs the
+smoke suite three times on the tagged commit before it publishes.
+When a fix protects people now, print the ceremony with `--hotfix`:
+Block 2 then signs the tag with the line `Hotfix: yes`, and the
+suite runs once (the pulse 2 and pulse 3 jobs read the tag with
+`scripts/ci-release-lane.sh` and end at once). Everything else is
+as in any release: ci.yml's green run before the tag, the signature
+check, the reproducible build, the on-chain record. Add `--security`
+as well when servers should install it by themselves:
+
+```sh
+bash scripts/eli5-release.sh 1.2.4 "v1.2.4: the fix" --hotfix --security
+```
 
 Anyone can then verify what they got — **not** against any
 Morphit server, so a compromised host can't fake a match.  Two

@@ -110,34 +110,47 @@ MESSAGE="${2:-Morphit v${VERSION}}"
 # servers that install security releases by themselves (the default since
 # v1.24.7) install it at their next early-morning check. BLOCK 3's payload
 # line gets --security.
+# --hotfix (v1.24.13): the signed tag's message gets the line `Hotfix: yes`,
+# and release.yml runs the smoke suite once instead of three times
+# (scripts/ci-release-lane.sh). For a fix people need now; ci.yml ran the
+# suite on the same commit before the tag.
 RECUT=""
 SECURITY=""
+HOTFIX=""
 for opt in "${@:3}"; do
 	case "$opt" in
 		--recut) RECUT="--recut" ;;
 		--security) SECURITY="--security" ;;
+		--hotfix) HOTFIX="--hotfix" ;;
 		*)
-			echo "unknown option: $opt (the options are --recut and --security)" >&2
+			echo "unknown option: $opt (the options are --recut, --security and --hotfix)" >&2
 			exit 1
 			;;
 	esac
 done
 if [[ -z "$VERSION" ]]; then
-	echo "usage: bash scripts/eli5-release.sh <version> [commit message] [--recut] [--security]" >&2
+	echo "usage: bash scripts/eli5-release.sh <version> [commit message] [--recut] [--security] [--hotfix]" >&2
 	echo "   eg: bash scripts/eli5-release.sh 1.3.0 \"v1.3.0 — active-key unlock\"" >&2
 	exit 1
 fi
 
+TAG_CMD="git tag -s v${VERSION} -m \"Morphit v${VERSION}\"${HOTFIX:+ -m \"Hotfix: yes\"}"
 if [[ "$RECUT" == "--recut" ]]; then
 	TAG_INTRO='**BLOCK 2** — move the tag to the fixed commit and push it (laptop, repo root; signed). The failed run published no release, so the tag is deleted here and on the server, then signed anew. Pushing it fires `release.yml` again, which builds, hashes, signs when the signing secret is set, **publishes the Forgejo release, and attaches the tarball + `.sha256` + `distribution-anchor.env` + the offline bundle** — you download and upload nothing:'
 	TAG_LINES="git tag -d v${VERSION}
 git push origin :refs/tags/v${VERSION}
-git tag -s v${VERSION} -m \"Morphit v${VERSION}\"
+${TAG_CMD}
 git push origin v${VERSION}"
 else
 	TAG_INTRO='**BLOCK 2** — tag + push (laptop, repo root; signed). Pushing the tag fires `release.yml`, which builds, hashes, signs when the signing secret is set, **publishes the Forgejo release, and attaches the tarball + `.sha256` + `distribution-anchor.env` + the offline bundle** — you download and upload nothing:'
-	TAG_LINES="git tag -s v${VERSION} -m \"Morphit v${VERSION}\"
+	TAG_LINES="${TAG_CMD}
 git push origin v${VERSION}"
+fi
+
+# --hotfix: one note after BLOCK 2.
+HOTFIX_NOTE=""
+if [[ -n "$HOTFIX" ]]; then
+	HOTFIX_NOTE=" **Hotfix:** this tag runs the smoke suite once instead of three times; the pulse 2 and pulse 3 jobs still appear in the run and turn green right away."
 fi
 
 # --security: one note after BLOCK 3 (set here: an apostrophe inside a
@@ -174,7 +187,7 @@ ${TAG_LINES}
 
 ---
 
-**GATE: wait for \`release.yml\` to go green.** The v${VERSION} release now exists on Forgejo with every asset attached. \`release.yml\` also copies it to codeberg.org and gitea.com when their tokens are set (best-effort); the other mirrors get the commits and the tag through git push, not the release page.
+**GATE: wait for \`release.yml\` to go green.** The v${VERSION} release now exists on Forgejo with every asset attached. \`release.yml\` also copies it to codeberg.org and gitea.com when their tokens are set (best-effort); the other mirrors get the commits and the tag through git push, not the release page.${HOTFIX_NOTE}
 
 ---
 

@@ -16,14 +16,20 @@
  *
  * WHAT IT DOES (the heal mandate: check → act → VERIFY by observing → say
  * which strategy worked → degrade to one calm line with the exact command):
- *   1. Nothing when the resolved fees account IS the canonical treasury (a
- *      single 100 % leg verifies everywhere), or this account never registered
- *      (not in the federation directory — first-online's opt-in owns that).
+ *   1. Nothing when this account never registered (not in the federation
+ *      directory — first-online's opt-in owns that).
  *   2. Reads what the chain has: this node's indexer's own verdict when it
  *      reports one (v1.20+), else the newest register op in the relay
  *      account's chain history (read through this node's indexer — the full
  *      RPC pool — which is what a v1.19 indexer still running during the
  *      upgrade offers). Equal to the resolved account → done, one ✓ line.
+ *      When the resolved account IS the canonical treasury (v1.24.13), the
+ *      indexer's verdict is no answer: it calls the treasury registered
+ *      whatever the chain says, a single 100 % leg being accepted everywhere.
+ *      The operators list is read instead: it names the fees account the
+ *      registration carries. Until v1.24.13 this case was skipped, and
+ *      /operators, which credits a fee only to a REGISTERED fees account,
+ *      showed morphit.io as having earned 0 BLURT.
  *   3. Otherwise re-publishes the registration the chain ACCEPTED — verbatim,
  *      only fee_recipient added or changed (V3-4) — read from this node's
  *      indexer's event log (v1.20+), or, under an older indexer, the newest
@@ -70,7 +76,6 @@ import { BroadcastOutcomeUnknownError } from './chainAccess.ts';
 import { consensusV2Active } from '../../../indexer/src/indexer/consensusActivation.ts';
 
 export type FeeRecipientHealOutcome =
-	| 'not_needed_canonical'
 	| 'not_registered'
 	| 'already_registered'
 	| 'published_verified'
@@ -136,8 +141,10 @@ export async function healFeeRecipientRegistration(
 	const acct = sanitizeForTerm(env.account);
 	const fees = sanitizeForTerm(env.feeRecipient);
 
-	// 1. The canonical treasury needs no registration.
-	if (env.feeRecipient === CANONICAL_BLURT_TREASURY) return 'not_needed_canonical';
+	// The shared treasury as fees account (morphit.io, or a site that set none
+	// of its own): accepted everywhere either way, but credited on the operators
+	// page only once the registration names it (step 2).
+	const isTreasury = env.feeRecipient === CANONICAL_BLURT_TREASURY;
 
 	// Whether the 1-November rule is in force: this node's indexer's own answer
 	// when step 2 reads it (it advertises the treasury instead of an
@@ -145,6 +152,15 @@ export async function healFeeRecipientRegistration(
 	// time the next block will carry).
 	let feesToTreasury: boolean | null = null;
 	const calm = (why: string): FeeRecipientHealOutcome => {
+		if (isTreasury) {
+			// Nothing is lost or hidden here, so it reads as a hint, not a warning.
+			deps.info(
+				`  The operators page does not count this site's BLURT fees yet: your on-chain registration ` +
+					`does not name its fees account @${fees}, the shared Morphit treasury${why}. ` +
+					`Nothing else is affected. To publish it, run on this server:  ${COMMAND_LINE}`
+			);
+			return 'needs_operator';
+		}
 		const after = feesToTreasury ?? consensusV2Active(new Date(now()));
 		deps.info(
 			`  Your fees account @${fees} is not in your on-chain operator registration yet${why}. ` +
@@ -161,7 +177,9 @@ export async function healFeeRecipientRegistration(
 
 	// 1b. Registered at all? (this node's indexer, authoritative for the tag)
 	let stop = deps.spinner('Checking your on-chain operator registration…');
-	const reg = await (deps.localRegistration ?? ((a: string) => localRegistration(a)))(env.account);
+	const readRegistration = (): Promise<LocalRegistration> =>
+		(deps.localRegistration ?? ((a: string) => localRegistration(a)))(env.account);
+	const reg = await readRegistration();
 	stop();
 	if (reg.state === 'unknown') {
 		deps.info(
@@ -179,8 +197,11 @@ export async function healFeeRecipientRegistration(
 	let already: boolean | null = null;
 	let via = '';
 	try {
-		const view = await (deps.localFeeView ?? (() => localFeeView()))();
-		if (
+		const view = isTreasury ? null : await (deps.localFeeView ?? (() => localFeeView()))();
+		if (isTreasury && reg.feeAccount !== undefined) {
+			already = reg.feeAccount === env.feeRecipient;
+			via = "this node's indexer";
+		} else if (
 			view !== null &&
 			view.reportsRegistration &&
 			view.registered !== null &&
@@ -261,8 +282,10 @@ export async function healFeeRecipientRegistration(
 	}
 	deps.info(
 		`  Publishing your fees account @${fees} in your on-chain operator registration for @${acct} ` +
-			`(your accepted registration, read from ${accepted.source}, unchanged otherwise; other ` +
-			'Morphit instances need it to show your users’ BLURT-paid orders)…'
+			`(your accepted registration, read from ${accepted.source}, unchanged otherwise; ` +
+			(isTreasury
+				? "the operators page counts this site's BLURT fees once it is there)…"
+				: 'other Morphit instances need it to show your users’ BLURT-paid orders)…')
 	);
 	// Differences between the config and the chain are ADVICE, never published here.
 	const other = otherRegistrationChanges(accepted.payload, buildRegisterPayload(env, tag));
@@ -316,8 +339,14 @@ export async function healFeeRecipientRegistration(
 	try {
 		while (now() < deadline) {
 			try {
-				const view = await (deps.localFeeView ?? (() => localFeeView()))();
-				if (view !== null && view.reportsRegistration) {
+				const seen = isTreasury ? await readRegistration() : null;
+				const view = isTreasury ? null : await (deps.localFeeView ?? (() => localFeeView()))();
+				if (seen !== null && seen.state === 'registered' && seen.feeAccount !== undefined) {
+					if (seen.feeAccount === env.feeRecipient) {
+						confirmedVia = "this node's indexer";
+						break;
+					}
+				} else if (view !== null && view.reportsRegistration) {
 					if (
 						view.registered === true &&
 						configuredAccountOf(view, () => env.feeRecipient) === env.feeRecipient

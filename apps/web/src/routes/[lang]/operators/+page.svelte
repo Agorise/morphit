@@ -16,9 +16,6 @@
 	// still publish one — e.g. time.relay shows on /instances but not /operators).
 	let instanceContactByTag = $state<Record<string, string>>({});
 	import CopyButton from '$lib/components/CopyButton.svelte';
-	// The canonical treasury: an operator whose fees account IS it (morphit.io,
-	// or an instance that left its fees account blank) collects into it.
-	import { FEE_RECIPIENT } from '$lib/orders/fee';
 	import { normalizeContactUrl, detectContactProtocol } from '@morphit/operator-config/contact';
 
 	// Loading states are explicit so empty-data and failed-fetch
@@ -181,7 +178,7 @@
 				{@const labelProps = extractLabelPropsFromProfile(profileMap[op.account])}
 				<!-- min-w-0: a grid item is otherwise as wide as its longest word, so a
 				     long operator name or tag widened the page at 320 px. -->
-				<li class="card min-w-0 border border-ink-200 dark:border-ink-800">
+				<li class="op-card card min-w-0 border border-ink-200 dark:border-ink-800">
 					<header class="flex items-start gap-3">
 						<!--
 							IdentityLabel carries the identicon avatar + display_name
@@ -224,7 +221,12 @@
 					</p>
 
 					{#if op.stats}
-						<dl class="mt-5 grid grid-cols-2 gap-3 text-sm">
+						<!-- v1.24.13: the amount and "BLURT" never wrap (a 4-digit total
+						     used to break onto two lines). The layout follows the CARD's
+						     width, never the amount, so every card in a row looks alike:
+						     stacked on a narrow card, side by side (values level) on a wide
+						     one. See the style block at the end. -->
+						<dl class="op-stats mt-5 text-sm" data-testid="operator-stats">
 							<div>
 								<dt class="text-xs uppercase tracking-wider text-ink-500">
 									{$_('operators.orders_attributed')}
@@ -237,13 +239,13 @@
 								<dt class="text-xs uppercase tracking-wider text-ink-500">
 									{$_('operators.earnings_lifetime')}
 								</dt>
-								<dd class="mt-0.5 font-display text-lg font-semibold">
+								<dd
+									class="mt-0.5 whitespace-nowrap font-display text-lg font-semibold"
+									data-testid="operator-earnings"
+								>
 									{formatBlurtTotal(op.stats.cumulative_blurt_earned)}
 									<span class="text-sm font-normal text-ink-600 dark:text-ink-400">BLURT</span>
 								</dd>
-								{#if op.fee_account === FEE_RECIPIENT}
-									<dd class="mt-0.5 text-xs text-ink-500">{$_('operators.earnings_to_treasury')}</dd>
-								{/if}
 							</div>
 						</dl>
 					{/if}
@@ -281,3 +283,36 @@
 		</ul>
 	{/if}
 </section>
+
+<style>
+	/* v1.24.13 — the stats on each operator card. The amount never wraps
+	   (whitespace-nowrap on it); the layout depends on the card's own width
+	   (a container query), not on the amount, so cards side by side match.
+	   Below 280 px of content (the 3-column grid): stacked, each figure on
+	   its own line. From 280 px: two columns, labels on the first row and
+	   values on the second, so the values stay level whatever each label
+	   wraps to; 280 px leaves room for a 7-digit total beside the orders. */
+	.op-card {
+		container-type: inline-size;
+	}
+	.op-stats {
+		display: grid;
+		gap: 0.75rem;
+	}
+	@container (min-width: 280px) {
+		.op-stats {
+			grid-template-columns: minmax(0, 1fr) auto;
+			grid-template-rows: auto auto;
+			grid-auto-flow: column;
+			column-gap: 0.75rem;
+			row-gap: 0;
+		}
+		.op-stats > div {
+			display: contents;
+		}
+		.op-stats dt {
+			align-self: end;
+			overflow-wrap: anywhere;
+		}
+	}
+</style>

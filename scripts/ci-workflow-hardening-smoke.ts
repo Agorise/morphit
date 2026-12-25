@@ -39,8 +39,11 @@
  * than wrong (the patterns require literal indentation depths).
  */
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
+import { parse as parseYaml } from 'yaml';
 
 const ANSI_GREEN = '\x1b[32m';
 const ANSI_RED = '\x1b[31m';
@@ -725,6 +728,108 @@ for (const file of workflowFiles) {
 			`${publisher.name} does not need ${order[2]!.name}: it would publish before the last pulse passed`
 		);
 	else pass(`${name3} (${order.map((j) => j.name).join(' → ')} → ${publisher.name})`);
+}
+
+/* ---------------- invariant: a hotfix tag runs one pulse, and nothing else is skipped ----------------
+ *
+ * (v1.24.13) Three pulses take hours on the CI runner, too long when a fix
+ * protects people now. A signed tag whose message has the line `Hotfix: yes`
+ * (scripts/eli5-release.sh --hotfix) runs pulse 1 only: the jobs of pulses 2
+ * and 3 start, read the tag (scripts/ci-release-lane.sh) and end green with
+ * every other step skipped, so the release job's `needs` hold as always. Any
+ * doubt means three pulses. The script is RUN here, against scratch
+ * repositories.
+ */
+{
+	const wf = parseYaml(readFileSync(join(WORKFLOWS_DIR, 'release.yml'), 'utf8')) as {
+		jobs: Record<
+			string,
+			{
+				if?: unknown;
+				steps: { id?: string; if?: unknown; run?: string; env?: Record<string, string> }[];
+			}
+		>;
+	};
+	const COND = "steps.lane.outputs.hotfix != 'yes'";
+	const LANE = 'sh scripts/ci-release-lane.sh';
+	const name = 'release.yml: a hotfix tag skips pulses 2 and 3, and only those';
+	const problems: string[] = [];
+	for (const [id, j] of Object.entries(wf.jobs)) {
+		if (j.if !== undefined)
+			problems.push(`${id} has a job-level \`if\`: a skipped job is not a pass`);
+		const later = id === 'release-smokes-pulse-2' || id === 'release-smokes-pulse-3';
+		const at = j.steps.findIndex((s) => s.id === 'lane');
+		if (!later) {
+			if (at >= 0 || j.steps.some((s) => s.if !== undefined && /lane|hotfix/i.test(String(s.if))))
+				problems.push(`${id} has a hotfix step or condition; only pulses 2 and 3 may`);
+			continue;
+		}
+		const lane = j.steps[at];
+		if (at !== 2 || lane?.run?.trim() !== LANE || lane.env?.TAG !== '${{ github.ref_name }}')
+			problems.push(`${id}: step 3 is not \`id: lane\` running \`${LANE}\` with TAG`);
+		j.steps.forEach((s, i) => {
+			if (i > 2 && s.if !== COND)
+				problems.push(`${id}: step ${i + 1} is not under \`if: ${COND}\``);
+			if (i <= 2 && s.if !== undefined) problems.push(`${id}: step ${i + 1} has a condition`);
+		});
+	}
+	if (problems.length === 0) pass(name);
+	else fail(name, problems.join('; '));
+
+	const tmp = mkdtempSync(join(tmpdir(), 'morphit-lane-'));
+	try {
+		const origin = join(tmp, 'origin');
+		const env = {
+			...process.env,
+			GIT_CONFIG_GLOBAL: '/dev/null',
+			GIT_CONFIG_SYSTEM: '/dev/null',
+			GIT_AUTHOR_NAME: 't',
+			GIT_AUTHOR_EMAIL: 't@example.invalid',
+			GIT_COMMITTER_NAME: 't',
+			GIT_COMMITTER_EMAIL: 't@example.invalid'
+		};
+		const git = (cwd: string, ...a: string[]): void => {
+			execFileSync('git', a, { cwd, env, stdio: 'ignore' });
+		};
+		git(tmp, 'init', '-q', '-b', 'main', origin);
+		git(origin, 'commit', '-q', '--allow-empty', '-m', 'fix', '-m', 'Hotfix: yes');
+		git(origin, 'tag', '-a', 'v1.0.0', '-m', 'Morphit v1.0.0');
+		git(origin, 'tag', '-a', 'v1.0.1', '-m', 'Morphit v1.0.1', '-m', 'Hotfix: yes');
+		git(origin, 'tag', 'v1.0.2');
+		git(origin, 'tag', '-a', 'v1.0.3', '-m', 'Morphit v1.0.3', '-m', 'not a Hotfix: yes');
+		git(tmp, 'clone', '-q', origin, 'work');
+		const work = join(tmp, 'work');
+		// What actions/checkout leaves: the tag as a plain pointer at the commit.
+		git(work, 'update-ref', 'refs/tags/v1.0.1', 'HEAD');
+		const lane = (tag: string): string => {
+			const out = join(tmp, 'output');
+			writeFileSync(out, '');
+			const r = spawnSync('sh', [join(REPO_ROOT, 'scripts', 'ci-release-lane.sh')], {
+				cwd: work,
+				env: { ...env, TAG: tag, GITHUB_OUTPUT: out },
+				encoding: 'utf8'
+			});
+			return `${r.status}:${readFileSync(out, 'utf8').trim()}`;
+		};
+		const expect: [string, string, string][] = [
+			[
+				'a tag signed with `Hotfix: yes` (as checkout leaves it) is a hotfix',
+				'v1.0.1',
+				'0:hotfix=yes'
+			],
+			['a normal tag is not, whatever the commit message says', 'v1.0.0', '0:hotfix=no'],
+			['a lightweight tag is not', 'v1.0.2', '0:hotfix=no'],
+			['the words inside another line are not the mark', 'v1.0.3', '0:hotfix=no'],
+			['a tag that cannot be fetched is not', 'v9.9.9', '0:hotfix=no']
+		];
+		for (const [what, tag, want] of expect) {
+			const got = lane(tag);
+			if (got === want) pass(`ci-release-lane.sh: ${what}`);
+			else fail(`ci-release-lane.sh: ${what}`, `got ${got}`);
+		}
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
 }
 
 let failed = 0;

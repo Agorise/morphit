@@ -526,6 +526,41 @@ check('there is no stray BLOCK 7 (ceremony is 6 blocks)', !/BLOCK 7/.test(out));
 	);
 }
 
+// ─── --hotfix: one smoke pulse on the tag instead of three (v1.24.13) ───
+// Only BLOCK 2 changes: the signed tag's message gains the line `Hotfix: yes`,
+// which scripts/ci-release-lane.sh reads in release.yml.
+{
+	const gen = (...o: string[]): string =>
+		spawnSync('bash', [GEN, '9.9.9', 'test message', ...o], { encoding: 'utf8' }).stdout;
+	const hot = gen('--hotfix');
+	check(
+		'--hotfix: BLOCK 2 signs the tag with the line `Hotfix: yes`',
+		hot.includes(
+			'\ngit tag -s v9.9.9 -m "Morphit v9.9.9" -m "Hotfix: yes"\ngit push origin v9.9.9\n'
+		)
+	);
+	check(
+		'--hotfix: one note says the tag runs the smoke suite once instead of three times',
+		hot.split('runs the smoke suite once instead of three times').length === 2
+	);
+	check(
+		'--hotfix: nothing else changes',
+		hot.replace(' -m "Hotfix: yes"', '').replace(/ \*\*Hotfix:\*\* [^\n]*/, '') === out
+	);
+	check('a normal run is never marked as a hotfix', !/hotfix/i.test(out));
+	check(
+		'--hotfix works with --recut and --security',
+		/git tag -d v9\.9\.9\n[^\n]*\ngit tag -s v9\.9\.9 -m "Morphit v9\.9\.9" -m "Hotfix: yes"\n/.test(
+			gen('--recut', '--hotfix', '--security')
+		)
+	);
+	check(
+		'release.yml reads the same mark',
+		existsSync(join(REPO, 'scripts', 'ci-release-lane.sh')) &&
+			readFileSync(join(REPO, 'scripts', 'ci-release-lane.sh'), 'utf8').includes("'Hotfix: yes'")
+	);
+}
+
 console.log('');
 if (fail === 0) console.log(`\u2713 all ${pass} eli5-release-blocks scenarios passed`);
 else {

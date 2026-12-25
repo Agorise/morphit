@@ -366,12 +366,79 @@ describe('upgrade heal: publish the fees account when the chain lacks it', () =>
 		expect([...a.sent, ...b.sent]).toEqual([]);
 	});
 
-	it('does nothing for the canonical treasury or an unregistered account', async () => {
-		const a = harness({ env: () => ({ ...ENV, feeRecipient: 'morphit-fees' }) });
-		expect(await healFeeRecipientRegistration(a.deps as never)).toBe('not_needed_canonical');
+	it('does nothing for an unregistered account', async () => {
 		const b = harness({ localRegistration: async () => ({ state: 'not_registered' }) });
 		expect(await healFeeRecipientRegistration(b.deps as never)).toBe('not_registered');
-		expect([...a.sent, ...b.sent, ...a.lines, ...b.lines]).toEqual([]);
+		expect([...b.sent, ...b.lines]).toEqual([]);
+	});
+
+	describe('a site whose fees account IS the shared treasury (v1.24.13)', () => {
+		// morphit.io: its BLURT earnings showed 0 on /operators, which credits a
+		// fee only to a REGISTERED fees account, and this heal skipped the case.
+		// This node's indexer calls the treasury "registered" whatever the chain
+		// says (accepted everywhere), so that answer must not count here.
+		const treasury = (feeAccountNow: () => string | null | undefined, over = {}) =>
+			harness({
+				env: () => ({ ...ENV, feeRecipient: 'morphit-fees' }),
+				localFeeView: async () => ({
+					feeRecipient: 'morphit-fees',
+					registered: true,
+					reportsRegistration: true
+				}),
+				localRegistration: async () => ({
+					state: 'registered' as const,
+					tag: 'b-node',
+					displayName: 'B market (web)',
+					contactUrl: 'https://b.example/contact',
+					feeAccount: feeAccountNow()
+				}),
+				...over
+			});
+
+		it('publishes it when the registration names no fees account, and reads it back from the operators list', async () => {
+			let polls = 0;
+			const h = treasury(() => (h.sent.length > 0 && ++polls > 2 ? 'morphit-fees' : null));
+			expect(await healFeeRecipientRegistration(h.deps as never)).toBe('published_verified');
+			expect(h.sent).toEqual([{ ...ACCEPTED, fee_recipient: 'morphit-fees' }]);
+			expect(polls).toBe(3);
+			expect(h.lines.at(-1)).toMatch(/✓ Fees account @morphit-fees published /);
+			expect(h.lines.join('\n')).not.toMatch(
+				/you earn none|hide the orders|other Morphit instances need/
+			);
+		});
+
+		it('does nothing once the registration names it', async () => {
+			const h = treasury(() => 'morphit-fees');
+			expect(await healFeeRecipientRegistration(h.deps as never)).toBe('already_registered');
+			expect(h.sent).toEqual([]);
+		});
+
+		it('asks the chain when an older indexer does not list fees accounts', async () => {
+			const h = treasury(() => undefined, {
+				chainRegistration: async () => ({
+					found: true as const,
+					trxId: 'old-trx',
+					block: 5,
+					feeRecipient: 'morphit-fees',
+					payload: {}
+				})
+			});
+			expect(await healFeeRecipientRegistration(h.deps as never)).toBe('already_registered');
+			expect(h.sent).toEqual([]);
+		});
+
+		it('when it cannot publish: one line about the operators page, with no warning about lost fees', async () => {
+			const h = treasury(() => null, {
+				loadKey: async () => {
+					throw new Error('locked');
+				}
+			});
+			expect(await healFeeRecipientRegistration(h.deps as never)).toBe('needs_operator');
+			expect(h.lines).toHaveLength(1);
+			expect(h.lines[0]).toMatch(/operators page/);
+			expect(h.lines[0]).toMatch(/run on this server: {2}sudo morphit-ops register$/);
+			expect(h.lines[0]).not.toMatch(/you earn none|hide the orders|is not in your on-chain/);
+		});
 	});
 
 	it('one calm line with the exact command when the key cannot be unlocked unattended', async () => {

@@ -6,7 +6,8 @@
  * people THEY rated 4★ or more. Order cards and the chat header show the
  * nearest link:
  *
- *   "You rated them ★★★★★"            (amber at 2★ or fewer)
+ *   "You rated them ★★★★★"            (amber at 2★ or fewer; in a chat,
+ *                                       only the amber warning — v1.24.13)
  *   "You traded with them before"
  *   "Rated 4★ or more by 3 people you trust"
  *
@@ -75,13 +76,26 @@ export function buildTrustCircle(
 	return { me, mine: m, vouchedBy };
 }
 
-/** PURE: what to show about `account`, or null. */
-export function trustMarkerFor(circle: TrustCircle | null, account: string): TrustMarker | null {
+/**
+ * PURE: what to show about `account`, or null.
+ *
+ * `where` (v1.24.13): on an order card ('card', the default) your own rating
+ * of them shows. In a chat ('chat') a GOOD rating you gave is left out — you
+ * are already talking to them, and an earlier trade that went well says
+ * nothing about this one — so the chat shows the circle's word instead, if
+ * any. A poor rating (2★ or fewer) still shows there, as a warning.
+ */
+export function trustMarkerFor(
+	circle: TrustCircle | null,
+	account: string,
+	where: 'card' | 'chat' = 'card'
+): TrustMarker | null {
 	if (circle === null || account === circle.me) return null;
 	if (circle.mine.has(account)) {
 		const r = circle.mine.get(account) ?? null;
-		if (r !== null) return { kind: 'you_rated', rating: r, poor: r <= POOR_MAX_RATING };
-		return { kind: 'traded_before' };
+		if (r === null) return { kind: 'traded_before' };
+		const poor = r <= POOR_MAX_RATING;
+		if (poor || where === 'card') return { kind: 'you_rated', rating: r, poor };
 	}
 	const n = circle.vouchedBy.get(account)?.size ?? 0;
 	return n > 0 ? { kind: 'vouched', n } : null;

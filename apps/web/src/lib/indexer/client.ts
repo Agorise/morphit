@@ -33,7 +33,6 @@ import type {
 	OrderResponse,
 	SybilTierResponse,
 	FeaturedOrderbookResponse,
-	ClearingPriceHistoryResponse,
 	FeaturedBidHistoryResponse,
 	HealthResponse,
 	InstanceResponse,
@@ -387,20 +386,6 @@ export function getFeaturedOrderbook(
 	signal?: AbortSignal
 ): Promise<Result<FeaturedOrderbookResponse>> {
 	return request<FeaturedOrderbookResponse>('/v1/orderbook/featured', { signal });
-}
-
-/** GET /v1/orderbook/featured/clearing-price-history — daily
- *  clearing-price series over the last 7 / 30 / 90 days.
- *  Returned points are sorted oldest-first. */
-export function getClearingPriceHistory(
-	opts: { window?: 7 | 30 | 90; signal?: AbortSignal } = {}
-): Promise<Result<ClearingPriceHistoryResponse>> {
-	const params = new URLSearchParams();
-	if (opts.window !== undefined) params.set('window', String(opts.window));
-	return request<ClearingPriceHistoryResponse>('/v1/orderbook/featured/clearing-price-history', {
-		signal: opts.signal,
-		query: params
-	});
 }
 
 /** GET /v1/orderbook/featured/bids?account=X — recent featured-

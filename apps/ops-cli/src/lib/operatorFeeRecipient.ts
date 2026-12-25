@@ -69,6 +69,9 @@ export type LocalRegistration =
 			/** The APPLIED display name / contact, as this indexer holds them. */
 			readonly displayName: string | null;
 			readonly contactUrl: string | null;
+			/** The fees account the applied registration names: null when it names
+			 *  none, undefined when this indexer does not list it (before v1.21.8). */
+			readonly feeAccount?: string | null;
 	  }
 	| { readonly state: 'not_registered' }
 	| { readonly state: 'unknown'; readonly why: string };
@@ -84,6 +87,7 @@ export async function localRegistration(
 				tag?: unknown;
 				display_name?: unknown;
 				contact_url?: unknown;
+				fee_account?: unknown;
 			}>;
 		}>('/v1/operators', {}, { timeoutMs: opts.timeoutMs ?? 8_000, bases: opts.bases });
 		if (!Array.isArray(body?.operators))
@@ -94,7 +98,13 @@ export async function localRegistration(
 					state: 'registered',
 					tag: row.tag,
 					displayName: typeof row.display_name === 'string' ? row.display_name : null,
-					contactUrl: typeof row.contact_url === 'string' ? row.contact_url : null
+					contactUrl: typeof row.contact_url === 'string' ? row.contact_url : null,
+					feeAccount:
+						typeof row.fee_account === 'string'
+							? row.fee_account
+							: row.fee_account === null
+								? null
+								: undefined
 				}
 			: { state: 'not_registered' };
 	} catch (err) {

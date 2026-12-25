@@ -705,8 +705,6 @@ const ALLOW_LIST: AllowEntry[] = [
 	{ key: 'relative_time.terse.minutes', locale: 'it', reason: '(b) "m" = "minuti" abbreviation' },
 	{ key: 'relative_time.terse.minutes', locale: 'pl', reason: '(b) "m" = "minuty" abbreviation' },
 	{ key: 'relative_time.terse.months', locale: 'fr', reason: '(b) "mo" = "mois" — unusual but used' },
-	{ key: 'clearing_price.window_label', locale: 'es', reason: '(b) "{days}d" duration shorthand' },
-	{ key: 'clearing_price.window_label', locale: 'pl', reason: '(b) "{days}d" duration shorthand' },
 	// later+ — wallet brand/product names: invariant across all locales
 	{ key: 'post_order.fee_method.tx_key_how_to_monerujo_heading', locale: 'es', reason: '(c) "Monerujo" is a brand/product name' },
 	{ key: 'post_order.fee_method.tx_key_how_to_monerujo_heading', locale: 'fr', reason: '(c) "Monerujo" is a brand/product name' },

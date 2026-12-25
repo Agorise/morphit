@@ -433,7 +433,7 @@ They can try, but it's slow, it costs money, and it tends to show. Here's what s
 
 **Newcomers are clearly marked.** Until an account has 4 completed trades, a 🌱 sprout shows next to its name. That isn't a red flag, just a reminder to start small.
 
-**Your own circle counts most.** Order cards and chats show how a trader sits in YOUR circle: "You rated them ★★★★★", "You traded with them before", or "Rated 4★ or more by 3 people you trust" (people you rated 4★ or more, and the people they rated 4★ or more). A ring of fake accounts can rate itself 5★ all day, but it never gets into your circle unless you, or someone you trust, rated one of them well.
+**Your own circle counts most.** Order cards show how a trader sits in YOUR circle: "You rated them ★★★★★", "You traded with them before", or "Rated 4★ or more by 3 people you trust" (people you rated 4★ or more, and the people they rated 4★ or more). A chat shows the same, except your own good rating of them: an earlier trade that went well says nothing about this one. If you rated them 2★ or less, the chat reminds you. A ring of fake accounts can rate itself 5★ all day, but it never gets into your circle unless you, or someone you trust, rated one of them well.
 
 **Big orders wait for a track record.** Until an account has completed 5 trades, its orders are capped: $100 with no trades yet, $250 after the first, $500 after the third. An honest first trade fits easily; a scammer's new account can't post a big bait order.
 

@@ -165,6 +165,7 @@
 	import ShipmentModal from '$components/ShipmentModal.svelte';
 	import PayBlurtModal from '$components/PayBlurtModal.svelte';
 	import TrustMarker from '$components/TrustMarker.svelte';
+	import PartnersLine from '$components/PartnersLine.svelte';
 	import { decodePayload, encodeFundsSentPayload, type FundsSentPayload } from '$lib/chat/payload';
 	import { legLedger, legPaymentsFor, recordLegPayment } from '$lib/chat/legLedger';
 	import { chainAckedFor, rememberChainAck } from '$lib/chat/chainAckMemory';
@@ -3211,16 +3212,20 @@
 						</div>
 						{#if peerReputation && peerReputation.partners > 0}
 							<!-- v1.24.10 (ADR-0055 M1): one plain trust line — how many
-							     different, independent people this trader has traded with. -->
-							<div
-								class="mt-0.5 text-xs text-ink-500 dark:text-ink-400"
-								data-testid="chat-peer-partners"
-							>
-								{$_('reputation.partners_line', { values: { n: peerReputation.partners } })}
+							     different, independent people this trader has traded with.
+							     v1.24.13: "3 different trading partners", with a tooltip. -->
+							<div class="mt-0.5 text-xs text-ink-500 dark:text-ink-400">
+								<PartnersLine
+									n={peerReputation.partners}
+									account={peer}
+									testid="chat-peer-partners"
+								/>
 							</div>
 						{/if}
-						<!-- v1.24.11 (ADR-0055 M3): how the peer sits in YOUR circle of trust. -->
-						<TrustMarker account={peer} />
+						<!-- v1.24.11 (ADR-0055 M3): how the peer sits in YOUR circle of trust.
+						     v1.24.13: in the chat, not your own good rating of them (it reads
+						     like a promise about this trade); a poor one still warns. -->
+						<TrustMarker account={peer} where="chat" />
 					</div>
 
 					<!-- Kebab: last item of the identity row, so its top is level with

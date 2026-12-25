@@ -47,6 +47,11 @@ vi.mock('$lib/chat/chatService', () => ({
 	})
 }));
 vi.mock('$blurt/accountKeys', () => ({ fetchAccountKeys: async () => null }));
+// v1.24.13: the signed-in account, for the circle of trust (TrustMarker).
+vi.mock('$blurt/ops/profile', async (orig) => ({
+	...(await orig<Record<string, unknown>>()),
+	getUserBlurtAccount: () => 'buyer'
+}));
 let liquid = 4;
 vi.mock('$lib/balance/liquidBlurt', () => ({
 	watchLiquidBlurt: () => readable({ kind: 'ok', liquidBlurt: liquid })
@@ -72,6 +77,8 @@ let aboutMe: Record<string, unknown>[] = [];
 let topUpEligible = true;
 /** The peer's independent partners on the receipt (null: no receipt). */
 let partners: number | null = null;
+/** v1.24.13: the rating I (ME) gave the peer, for my circle of trust. */
+let myRatingOfPeer: number | null = null;
 /** How many times each stubbed indexer read was called (a wait that ends when
  *  a read has happened, not after a fixed time). */
 const calls: Record<string, number> = {};
@@ -124,6 +131,26 @@ vi.mock('$lib/indexer/client', () => ({
 		return { ok: true, data: { items: aboutMe } };
 	},
 	getFeedbackStatus: async () => ({ ok: true, data: { state: 'unknown' } }),
+	getPartners: async (a: string) => {
+		called('getPartners');
+		return {
+			ok: true,
+			data: {
+				account: a,
+				partners:
+					a === 'buyer'
+						? [
+								{
+									account: 'khrom',
+									rating_given: myRatingOfPeer,
+									rating_received: null,
+									last_at: null
+								}
+							]
+						: []
+			}
+		};
+	},
 	getAccountTopup: async (account: string) => ({
 		ok: true,
 		data: {
@@ -145,6 +172,7 @@ afterEach(() => {
 	liquid = 4;
 	topUpEligible = true;
 	partners = null;
+	myRatingOfPeer = null;
 });
 
 function order(owner: string, status = 'live', completed: string | null = null) {
@@ -266,7 +294,7 @@ describe('running low on BLURT (v1.24.10)', () => {
 	});
 });
 
-describe('"Traded with N different people" in the chat header (ADR-0055 M1)', () => {
+describe('"N different trading partners" in the chat header (ADR-0055 M1)', () => {
 	it('shows the independent-partner count from the receipt', async () => {
 		partners = 3;
 		const v = await open({ owner: PEER });
@@ -276,6 +304,10 @@ describe('"Traded with N different people" in the chat header (ADR-0055 M1)', ()
 				`reputation.partners_line${JSON.stringify({ n: 3 })}`
 			);
 		});
+		// v1.24.13: a tooltip says what it counts, naming the trader.
+		expect(v.q('chat-peer-partners')?.querySelector('button')?.getAttribute('aria-label')).toBe(
+			`reputation.partners_tip${JSON.stringify({ account: PEER })}`
+		);
 		v.close();
 	});
 
@@ -284,6 +316,33 @@ describe('"Traded with N different people" in the chat header (ADR-0055 M1)', ()
 		const v = await open({ owner: PEER });
 		await settledAfter('getReputationReceipt', v.flushSync);
 		expect(v.q('chat-peer-partners')).toBeNull();
+		v.close();
+	});
+});
+
+describe('"You rated them" in the chat header (v1.24.13)', () => {
+	it('a poor rating I gave still warns, in amber', async () => {
+		const { _resetTrustCircle } = await import('$lib/trust/trustCircle');
+		_resetTrustCircle();
+		myRatingOfPeer = 1;
+		const v = await open({ owner: PEER });
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.q('trust-marker')?.className).toContain('amber');
+		});
+		v.close();
+	});
+
+	it('a good rating I gave is not shown: an earlier good trade says nothing about this one', async () => {
+		const { _resetTrustCircle, trustCircle } = await import('$lib/trust/trustCircle');
+		const { get } = await import('svelte/store');
+		_resetTrustCircle();
+		myRatingOfPeer = 5;
+		const v = await open({ owner: PEER });
+		// Wait until my circle is read (it holds the 5★), so "no line" is the answer, not "not yet".
+		await vi.waitFor(() => expect(get(trustCircle)?.mine.get(PEER)).toBe(5));
+		await settledAfter('getPartners', v.flushSync);
+		expect(v.q('trust-marker')).toBeNull();
 		v.close();
 	});
 });

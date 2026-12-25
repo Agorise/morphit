@@ -8,7 +8,9 @@
 # the deploy. The smoke suite runs three times (three pulses, each as
 # three shards side by side: `release-smokes`, `release-smokes-pulse-2`,
 # `release-smokes-pulse-3`) and the release job starts only after all
-# three passed.
+# three passed. A tag signed as a hotfix (the line `Hotfix: yes` in its
+# message) runs pulse 1 only: pulses 2 and 3 read the tag and end right
+# away (scripts/ci-release-lane.sh).
 #
 # Tag format: `v<MAJOR>.<MINOR>.<PATCH>` (e.g. `v1.0.0-beta.1`).
 #
@@ -160,12 +162,23 @@ jobs:
           [ "$(umask)" = 0022 ] || { echo "::error::this step runs with umask $(umask), not 0022: defaults.run.shell did not apply" >&2; exit 1; }
           chmod -R go-w .
 
+      - name: Is this a hotfix tag? (then this pulse is skipped)
+        # Every step below runs only when it is not. A step-level condition, not
+        # a job-level one: the job still ends green, so the `needs` of the jobs
+        # after it hold as in any release (ci-workflow-hardening-smoke checks).
+        id: lane
+        env:
+          TAG: ${{ github.ref_name }}
+        run: sh scripts/ci-release-lane.sh
+
       - name: Install Node.js 22 LTS
+        if: steps.lane.outputs.hotfix != 'yes'
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4.0.3
         with:
           node-version: 22
 
       - name: Install build tools + pip
+        if: steps.lane.outputs.hotfix != 'yes'
         run: |
           # Plain apt-get as root in the container executor (no sudo, no
           # source-list overrides — see ci.yml); the retry loop rides out a
@@ -179,6 +192,7 @@ jobs:
             build-essential python3 python3-pip
 
       - name: Install workspace dependencies
+        if: steps.lane.outputs.hotfix != 'yes'
         # No install scripts: the lockfile's packages are unpacked, nothing they
         # ship is run. The two native add-ons the Matrix bot's smokes load are
         # then put in place and checked against pinned SHA-256s
@@ -189,17 +203,20 @@ jobs:
           node scripts/fetch-matrix-bot-natives.mjs .
 
       - name: Install ansible-lint (pinned, hash-checked; for ansible-lint-smoke)
+        if: steps.lane.outputs.hotfix != 'yes'
         run: |
           pip3 install --break-system-packages --quiet --require-hashes \
             -r .forgejo/ansible-lint-requirements.txt
 
       - name: Start this job's own PostgreSQL 16 (scripts/ci-local-postgres.sh)
+        if: steps.lane.outputs.hotfix != 'yes'
         # Not a service sidecar: the runner puts all jobs on one shared network
         # and names every service container by its key, so jobs side by side
         # reached each other's databases (v1.24.12; see the script).
         run: sh scripts/ci-local-postgres.sh
 
       - name: Smoke suite (pulse 2 of 3, shard ${{ matrix.shard }} of 3)
+        if: steps.lane.outputs.hotfix != 'yes'
         env:
           # This job's own PostgreSQL 16 (the step above), `postgres` in its /etc/hosts.
           TEST_DATABASE_URL: postgres://morphit_test:test@postgres:5432/morphit_test
@@ -242,12 +259,23 @@ jobs:
           [ "$(umask)" = 0022 ] || { echo "::error::this step runs with umask $(umask), not 0022: defaults.run.shell did not apply" >&2; exit 1; }
           chmod -R go-w .
 
+      - name: Is this a hotfix tag? (then this pulse is skipped)
+        # Every step below runs only when it is not. A step-level condition, not
+        # a job-level one: the job still ends green, so the `needs` of the jobs
+        # after it hold as in any release (ci-workflow-hardening-smoke checks).
+        id: lane
+        env:
+          TAG: ${{ github.ref_name }}
+        run: sh scripts/ci-release-lane.sh
+
       - name: Install Node.js 22 LTS
+        if: steps.lane.outputs.hotfix != 'yes'
         uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4.0.3
         with:
           node-version: 22
 
       - name: Install build tools + pip
+        if: steps.lane.outputs.hotfix != 'yes'
         run: |
           # Plain apt-get as root in the container executor (no sudo, no
           # source-list overrides — see ci.yml); the retry loop rides out a
@@ -261,6 +289,7 @@ jobs:
             build-essential python3 python3-pip
 
       - name: Install workspace dependencies
+        if: steps.lane.outputs.hotfix != 'yes'
         # No install scripts: the lockfile's packages are unpacked, nothing they
         # ship is run. The two native add-ons the Matrix bot's smokes load are
         # then put in place and checked against pinned SHA-256s
@@ -271,17 +300,20 @@ jobs:
           node scripts/fetch-matrix-bot-natives.mjs .
 
       - name: Install ansible-lint (pinned, hash-checked; for ansible-lint-smoke)
+        if: steps.lane.outputs.hotfix != 'yes'
         run: |
           pip3 install --break-system-packages --quiet --require-hashes \
             -r .forgejo/ansible-lint-requirements.txt
 
       - name: Start this job's own PostgreSQL 16 (scripts/ci-local-postgres.sh)
+        if: steps.lane.outputs.hotfix != 'yes'
         # Not a service sidecar: the runner puts all jobs on one shared network
         # and names every service container by its key, so jobs side by side
         # reached each other's databases (v1.24.12; see the script).
         run: sh scripts/ci-local-postgres.sh
 
       - name: Smoke suite (pulse 3 of 3, shard ${{ matrix.shard }} of 3)
+        if: steps.lane.outputs.hotfix != 'yes'
         env:
           # This job's own PostgreSQL 16 (the step above), `postgres` in its /etc/hosts.
           TEST_DATABASE_URL: postgres://morphit_test:test@postgres:5432/morphit_test
@@ -295,7 +327,8 @@ jobs:
 
   release:
     name: Build + publish release tarball
-    # Only after the three pulses of the smoke suite passed on this commit.
+    # Only after the three pulses of the smoke suite passed on this commit (for
+    # a tag signed as a hotfix, pulse 1: the other two jobs end right away).
     needs: release-smokes-pulse-3
     runs-on: ubuntu-24.04
     # NB: Forgejo does NOT implement GitHub's `permissions:` key (it warns

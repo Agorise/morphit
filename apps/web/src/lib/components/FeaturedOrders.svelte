@@ -26,8 +26,8 @@
 	 *   - variant='grid'   — responsive grid (home showcase).
 	 *   - variant='stack'  — one card per row (orderbook, matches the list).
 	 *   - embedded=true    — render ONLY the <ul> of cards (no heading / section
-	 *     wrapper), so it can live INSIDE the unified "🎉 Featured" card next to
-	 *     the clearing-price history. Self-hides (renders nothing) when empty.
+	 *     wrapper), so it can live INSIDE the "🎉 Featured" box
+	 *     (FeaturedBox). Self-hides (renders nothing) when empty.
 	 */
 
 	import { onMount, onDestroy } from 'svelte';
@@ -42,6 +42,11 @@
 	import type { FeaturedSlot, ProfileResponse } from '@morphit/indexer-client';
 	import OrderCard from '$components/OrderCard.svelte';
 	import { networkChipFor } from '$lib/orders/networkChip';
+	import { recordOrderView } from '$lib/orders/views';
+	import { hiddenAccounts } from '$lib/utils/hiddenAccounts';
+	import { blockedAccounts } from '$lib/chat/blocks';
+	import { getUserBlurtAccount } from '$blurt/ops/profile';
+	import { isUnlocked } from '$stores/identity';
 	import {
 		pendingFeatured,
 		mergeablePending,
@@ -57,10 +62,7 @@
 		 *  list, no heading/section chrome, and nothing at all when empty. */
 		embedded?: boolean;
 		/** reports the number of LIVE featured orders whenever it
-		 *  changes. FeaturedAuctionHistory uses it to suppress a misleading
-		 *  "no bids yet — be the first" prompt while a featured order is live
-		 *  (the clearing-price *history* endpoint can be empty even when a
-		 *  current bid exists). */
+		 *  changes. FeaturedBox hides itself while there are none. */
 		oncount?: (n: number) => void;
 		/** v1.21.17 — the `account/permlink` of every order shown, whenever it
 		 *  changes: the orderbook leaves them out of its list (one card per
@@ -108,9 +110,8 @@
 		)
 	]);
 
-	// surface the live count to a parent (FeaturedAuctionHistory) so it
-	// can tell "no featured order at all" apart from "a featured order is live
-	// but there's no settled clearing-price history yet".
+	// surface the live count to a parent (FeaturedBox), which hides itself
+	// while nothing is featured.
 	$effect(() => {
 		oncount?.(visibleSlots.length);
 	});
@@ -118,6 +119,20 @@
 		if (!loaded) return;
 		onkeys?.(visibleSlots.map((s) => `${s.order.account}/${s.order.permlink}`));
 	});
+
+	// v1.24.13 — the Message button, under the orderbook rows' own rule: for
+	// signed-out visitors too (the chat sends them through sign-in and back),
+	// never on your own order, nor for someone you blocked or hid.
+	const viewerAccount = $derived.by((): string | null => {
+		void $isUnlocked; // re-read when a session locks or unlocks
+		return getUserBlurtAccount();
+	});
+	function messageHrefFor(o: FeaturedSlot['order']): string | null {
+		const who = o.account.toLowerCase();
+		if (viewerAccount === o.account || $blockedAccounts.has(who) || $hiddenAccounts.has(who))
+			return null;
+		return lp(`/chat/${o.account}?order=${encodeURIComponent(o.permlink)}`);
+	}
 
 	/** Profile data for featured slots' posters. */
 	let profileMap = $state<Record<string, ProfileResponse | null>>({});
@@ -260,6 +275,8 @@
 				avatarDataUri={labelProps.avatarDataUri}
 				detailHref={lp(`/@${o.account}/${o.permlink}`)}
 				profileHref={lp(`/@${o.account}`)}
+				messageHref={messageHrefFor(o)}
+				onMessageClick={() => void recordOrderView(o.account, o.permlink)}
 				paymentLabels={displayNamesForMethods(o.payment_methods)}
 				priceModelLabel={formatOrderPriceModel(
 					o,
@@ -276,9 +293,7 @@
 	<!-- Nested inside the unified "🎉 Featured" card: cards only, nothing when
 	     empty. locale referenced so titles re-render on language switch. -->
 	{#if loaded && visibleSlots.length > 0}
-		<div class="mb-4">
-			{@render cards()}
-		</div>
+		{@render cards()}
 	{/if}
 {:else if loaded && visibleSlots.length > 0}
 	<!-- the "FEATURED RIGHT NOW" eyebrow is gone from the homepage: the
