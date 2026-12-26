@@ -828,7 +828,7 @@ describe.skipIf(!INTEGRATION_ENABLED)('reviews citing a proven first-buy waiver 
 		it('the trade waited on is a waiver order: a paid one completed naming the pair is not', async () => {
 			// Through the route a paid order completed naming the pair always
 			// admits the review first, so ask the lookup itself.
-			const pair = { permlink: PERMLINK, subject: 'erin', reviewer: 'dave' };
+			const pair = { permlink: PERMLINK, subject: 'erin', reviewer: 'dave', asOf: BEFORE };
 			await fx.db.query(
 				`INSERT INTO orders (account, permlink, side, asset, fiat_currency, price_model,
 				                     payment_methods, status, created_at, updated_at,

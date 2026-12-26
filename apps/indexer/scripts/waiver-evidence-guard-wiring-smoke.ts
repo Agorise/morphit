@@ -57,8 +57,9 @@ check(
 );
 check(
 	// v1.24.12: and the trade-evidence marker (BLURT transfers as trade proof).
-	'a fresh node starts in step (all three markers)',
-	/INSERT INTO indexer_state \(id, last_applied_block, chain_id, waiver_evidence_through_block,\s*repeat_trades_through_block, trade_evidence_through_block\)\s*VALUES \(\$1, \$2, \$3, \$2, \$2, \$2\)/.test(
+	// v1.24.15: and the first-partner marker.
+	'a fresh node starts in step (all four markers)',
+	/INSERT INTO indexer_state \(id, last_applied_block, chain_id, waiver_evidence_through_block,\s*repeat_trades_through_block, trade_evidence_through_block,\s*first_partner_through_block\)\s*VALUES \(\$1, \$2, \$3, \$2, \$2, \$2, \$2\)/.test(
 		poller
 	)
 );
@@ -96,6 +97,40 @@ check(
 		poller
 	)
 );
+
+// v1.24.12 and v1.24.15 — tradeEvidenceGuard.ts, firstPartnerGuard.ts.
+for (const g of [
+	{
+		call: 'checkTradeEvidence',
+		error: 'TradeEvidenceGapError',
+		slug: 'trade_evidence_gap',
+		column: 'trade_evidence_through_block'
+	},
+	{
+		call: 'checkFirstPartnerRule',
+		error: 'FirstPartnerGapError',
+		slug: 'first_partner_gap',
+		column: 'first_partner_through_block'
+	}
+]) {
+	const guardAt = run.indexOf(`await ${g.call}(this.db,`);
+	check(
+		`Poller.run runs ${g.call} before it applies any block`,
+		guardAt > 0 && (firstApply < 0 || guardAt < firstApply) && guardAt < reconcile
+	);
+	check(
+		`${g.slug} stops the node (the error is rethrown, not swallowed)`,
+		new RegExp(
+			`if \\(err instanceof ${g.error}\\) \\{\\s*log\\.error\\('${g.slug}', \\{\\}, err\\);\\s*throw err;\\s*\\}`
+		).test(run)
+	);
+	check(
+		`markApplied keeps ${g.column} in step only while it was`,
+		new RegExp(
+			`${g.column} = CASE\\s*WHEN ${g.column} = last_applied_block THEN \\$1\\s*ELSE ${g.column}\\s*END`
+		).test(poller)
+	);
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed === 0) {

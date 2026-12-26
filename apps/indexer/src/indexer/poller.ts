@@ -69,6 +69,7 @@ import type { FxRateSource } from '$indexer/fx/source';
 import { logger } from '$log';
 import { checkWaiverEvidence, WaiverEvidenceGapError } from '$indexer/waiverEvidenceGuard';
 import { checkTradeEvidence, TradeEvidenceGapError } from '$indexer/tradeEvidenceGuard';
+import { checkFirstPartnerRule, FirstPartnerGapError } from '$indexer/firstPartnerGuard';
 import { checkRepeatTradesRule, RepeatTradesGapError } from '$indexer/repeatTradesGuard';
 import {
 	healNamingTimes,
@@ -130,8 +131,9 @@ async function ensureStateRow(
 	// First boot — initialise.
 	await db.query(
 		`INSERT INTO indexer_state (id, last_applied_block, chain_id, waiver_evidence_through_block,
-		                            repeat_trades_through_block, trade_evidence_through_block)
-		 VALUES ($1, $2, $3, $2, $2, $2)
+		                            repeat_trades_through_block, trade_evidence_through_block,
+		                            first_partner_through_block)
+		 VALUES ($1, $2, $3, $2, $2, $2, $2)
 		 ON CONFLICT (id) DO NOTHING`,
 		[INDEXER_STATE_ID, Math.max(0, config.startBlock - 1), config.chainId]
 	);
@@ -163,6 +165,11 @@ export async function markApplied(client: pg.PoolClient, blockNum: number): Prom
 			trade_evidence_through_block = CASE
 				WHEN trade_evidence_through_block = last_applied_block THEN $1
 				ELSE trade_evidence_through_block
+			END,
+			-- The same for the v1.24.15 first-partner rule (firstPartnerGuard.ts).
+			first_partner_through_block = CASE
+				WHEN first_partner_through_block = last_applied_block THEN $1
+				ELSE first_partner_through_block
 			END
 		 WHERE id = $2`,
 		[blockNum, INDEXER_STATE_ID]
@@ -809,6 +816,23 @@ export class Poller {
 					throw err;
 				}
 				log.warn('trade_evidence_check_retry', {}, err instanceof Error ? err : undefined);
+				if (this.abort.signal.aborted) return;
+				await sleep(this.config.errorBackoffMs, this.abort.signal);
+			}
+		}
+
+		// v1.24.15 — the same for the first-partner rule (firstPartnerGuard.ts).
+		for (;;) {
+			try {
+				const r = await checkFirstPartnerRule(this.db, (height) => this.blockTimeAt(height));
+				if (r === 'set') log.info('first_partner_marker_set', { last_applied_block: lastApplied });
+				break;
+			} catch (err) {
+				if (err instanceof FirstPartnerGapError) {
+					log.error('first_partner_gap', {}, err);
+					throw err;
+				}
+				log.warn('first_partner_check_retry', {}, err instanceof Error ? err : undefined);
 				if (this.abort.signal.aborted) return;
 				await sleep(this.config.errorBackoffMs, this.abort.signal);
 			}

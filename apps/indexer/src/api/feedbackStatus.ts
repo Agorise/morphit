@@ -51,6 +51,10 @@
  *                 (no_verified_counterparty) when the pair now clears the
  *                 gate, by a longer conversation or, from the activation time,
  *                 a BLURT transfer about the order, and its citation holds.
+ *                 (v1.24.15) For a first-buy waiver order its owner has not
+ *                 completed, that the first partner who paid for it may cite
+ *                 from CONSENSUS_V5_ACTIVATION_TIME on: that time, while it is
+ *                 still ahead. A completion before then moves it to now.
  *   waiting_for_transfer — { from, to }, when the review was refused for its
  *                 citation, cites a first-buy WAIVER order completed naming
  *                 this pair (reviewCitation.ts waiverTradeOfThePair), still
@@ -74,7 +78,10 @@ import {
 
 import type { Database } from '$db/pool';
 import { errorBody, isAccountName } from '$api/shared';
-import { CONSENSUS_V2_ACTIVATION_TIME } from '$indexer/consensusActivation';
+import {
+	CONSENSUS_V2_ACTIVATION_TIME,
+	CONSENSUS_V5_ACTIVATION_TIME
+} from '$indexer/consensusActivation';
 import { reviewCitesFeePaidOrder, waiverTradeOfThePair } from '$indexer/reviewCitation';
 import { hasProvenCounterparty } from '$indexer/chatGates';
 
@@ -256,10 +263,39 @@ export function feedbackStatusRoute(
 					// from the time of this answer.
 					resendFrom =
 						citation === 'waived' && now().getTime() < activation.getTime() ? activation : now();
-				} else if (citation === null && conversation) {
-					// Everything but the partner's transfer: say who must send it.
-					const trade = await waiverTradeOfThePair(db, { permlink, subject, reviewer });
-					if (trade !== null) waiting = { from: trade.partner, to: trade.owner };
+				} else if (citation === null) {
+					// (v1.24.15) A newcomer's free first order its owner has not
+					// completed: from the first-partner time on, the partner who
+					// paid for it can cite it all the same. Until then the reviewer
+					// is told that time (a completion before it counts at once).
+					const v5 = new Date(CONSENSUS_V5_ACTIVATION_TIME);
+					if (
+						resendBlockTime.getTime() < v5.getTime() &&
+						(await reviewCitesFeePaidOrder(db, {
+							permlink,
+							subject,
+							reviewer,
+							pairBound: true,
+							asOf: v5
+						})) !== null &&
+						(await hasProvenCounterparty(db, {
+							a: reviewer,
+							b: subject,
+							asOf: v5,
+							orderPermlink: permlink
+						}))
+					) {
+						resendFrom = v5;
+					} else if (conversation) {
+						// Everything but the partner's transfer: say who must send it.
+						const trade = await waiverTradeOfThePair(db, {
+							permlink,
+							subject,
+							reviewer,
+							asOf: resendBlockTime
+						});
+						if (trade !== null) waiting = { from: trade.partner, to: trade.owner };
+					}
 				}
 			}
 			body = {

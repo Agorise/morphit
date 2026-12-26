@@ -16,7 +16,10 @@
  */
 
 import type { ChatGateDb } from '$indexer/chatGates';
-import { CONSENSUS_V2_ACTIVATION_TIME } from '$indexer/consensusActivation';
+import {
+	CONSENSUS_V2_ACTIVATION_TIME,
+	CONSENSUS_V5_ACTIVATION_TIME
+} from '$indexer/consensusActivation';
 import { WAIVER_TRADE_MIN_TRANSFER_BLURT } from '$indexer/waiverTradeTransfers';
 
 /** What a valid citation cites: a PAID order, or (from the consensus
@@ -68,6 +71,28 @@ export type ReviewCitation = 'paid' | 'waived';
  * time: before it a waiver order is never a citation, exactly as before, and
  * history keeps its verdicts. (That is the activation gate; a separate check
  * of `asOf` would add nothing.)
+ *
+ * FIRST PARTNER (v1.24.15): for a review stamped at or after
+ * CONSENSUS_V5_ACTIVATION_TIME, the owner need not have completed the order.
+ * On 2026-12-25 a seller sent a newcomer the BLURT he had bought, both coins
+ * had arrived, and the seller's review was refused because the newcomer had
+ * closed the page before his app could complete the order. While the order
+ * names no partner, whatever its status (live, completed naming nobody,
+ * expired; cancelled too, or cancelling would be a way out of a bad review),
+ * the trade is proven when
+ *   - the OTHER party of this review is the FIRST to have sent the owner the
+ *     transfer above (nobody else's qualifying one is earlier on the chain), and
+ *   - the owner wrote to that party about this order, at or before the review.
+ *     (A stranger's BLURT alone makes nobody a trading partner.)
+ *
+ * ONE FREE ORDER, ONE PARTNER. The bound that makes a free order useless for
+ * farming reviews holds: only the first payer qualifies, never once the owner
+ * named someone else; and from the same time on, a partner the owner names
+ * after the first payer's or his own review of that trade was admitted does not
+ * qualify any more. Each condition reads only what the chain holds up to the
+ * review's block, so every node reaches the same verdict. (The fast
+ * notification runs a block or two ahead of the database: a transfer it sees
+ * recorded has every earlier one recorded too, as blocks apply in order.)
  */
 /** The cited order `o` is the owner's first-buy WAIVER order, completed
  *  naming the OTHER party of the review. One text, used by the citation and by
@@ -77,6 +102,51 @@ function waiverTradeOfThePairSql(subject: string, reviewer: string): string {
 	return `o.fee_method = 'waived_first_buy'
 		          AND o.status = 'completed'
 		          AND o.completed_counterparty = (CASE WHEN o.account = ${subject} THEN ${reviewer} ELSE ${subject} END)`;
+}
+
+/** A qualifying transfer row `t` to the owner of `o` (the WAIVED rule above),
+ *  at or before `asOf`. */
+function qualifyingTransferSql(t: string, asOf: string): string {
+	return `${t}.recipient = o.account
+	                  AND ${t}.block_time >= o.created_at
+	                  AND ${t}.block_time >= '${CONSENSUS_V2_ACTIVATION_TIME}'::timestamptz
+	                  AND ${t}.block_time <= ${asOf}
+	                  AND ${t}.amount_blurt >= ${WAIVER_TRADE_MIN_TRANSFER_BLURT.toFixed(3)}::numeric`;
+}
+
+/** SQL: from CONSENSUS_V5_ACTIVATION_TIME, `o` is a waiver order that names no
+ *  partner, and `other` is a partner its owner wrote to about it, with nobody
+ *  else's qualifying transfer earlier than his (`paid`: his own is asked for
+ *  too). See FIRST PARTNER above. */
+function firstPartnerSql(e: {
+	other: string;
+	permlink: string;
+	asOf: string;
+	paid: boolean;
+}): string {
+	const { other, permlink, asOf } = e;
+	const his = `SELECT 1 FROM waiver_trade_transfers t
+	                WHERE t.sender = ${other}
+	                  AND ${qualifyingTransferSql('t', asOf)}`;
+	const earlier = `SELECT 1 FROM waiver_trade_transfers t2
+	                      WHERE t2.sender <> ${other}
+	                        AND ${qualifyingTransferSql('t2', asOf)}`;
+	return `o.fee_method = 'waived_first_buy'
+	          AND o.completed_counterparty IS NULL
+	          AND ${asOf} >= '${CONSENSUS_V5_ACTIVATION_TIME}'::timestamptz
+	          AND EXISTS (
+	               SELECT 1 FROM chat_messages m
+	                WHERE m.order_permlink = ${permlink}
+	                  AND m.sender = o.account AND m.recipient = ${other}
+	                  AND m.created_at <= ${asOf})
+	          AND ${
+							e.paid
+								? `EXISTS (${his}
+	                  AND NOT EXISTS (${earlier}
+	                        AND (t2.block_num, t2.trx_in_block, t2.op_in_trx)
+	                            < (t.block_num, t.trx_in_block, t.op_in_trx)))`
+								: `NOT EXISTS (${earlier})`
+						}`;
 }
 
 /**
@@ -118,6 +188,7 @@ export function citationCandidatesSql(e: {
 	pinOnly?: boolean;
 }): string {
 	const { subject, permlink, reviewer, pairBound, asOf } = e;
+	const other = `(CASE WHEN o.account = ${subject} THEN ${reviewer} ELSE ${subject} END)`;
 	const pin = e.pinOnly === true ? `\n\t    AND ${pinnableOrderSql('o')}` : '';
 	return `SELECT CASE WHEN o.fee_method = 'waived_first_buy' THEN 'waived' ELSE 'paid' END AS kind,
 	        o.account AS owner,
@@ -138,12 +209,16 @@ export function citationCandidatesSql(e: {
 	      OR (${waiverTradeOfThePairSql(subject, reviewer)}
 	          AND EXISTS (
 	               SELECT 1 FROM waiver_trade_transfers t
-	                WHERE t.recipient = o.account
-	                  AND t.sender = o.completed_counterparty
-	                  AND t.block_time >= o.created_at
-	                  AND t.block_time >= '${CONSENSUS_V2_ACTIVATION_TIME}'::timestamptz
-	                  AND t.block_time <= ${asOf}
-	                  AND t.amount_blurt >= ${WAIVER_TRADE_MIN_TRANSFER_BLURT.toFixed(3)}::numeric)))
+	                WHERE t.sender = o.completed_counterparty
+	                  AND ${qualifyingTransferSql('t', asOf)})
+	          AND (${asOf} < '${CONSENSUS_V5_ACTIVATION_TIME}'::timestamptz
+	               OR NOT EXISTS (
+	                    SELECT 1 FROM feedback g
+	                     WHERE g.order_permlink = ${permlink}
+	                       AND g.order_account = o.account
+	                       AND g.created_at <= ${asOf}
+	                       AND ${other} NOT IN (g.reviewer, g.subject))))
+	      OR (${firstPartnerSql({ other, permlink, asOf, paid: true })}))
 	  ORDER BY (o.fee_method = 'waived_first_buy'),
 	           COALESCE(o.status = 'completed'
 	                    AND o.completed_counterparty = (CASE WHEN o.account = ${subject} THEN ${reviewer} ELSE ${subject} END)
@@ -204,7 +279,7 @@ export async function reviewCitationOf(
 			permlink: '$2',
 			reviewer: '$3',
 			pairBound: '$4::boolean',
-			asOf: '$5'
+			asOf: '$5::timestamptz'
 		}),
 		[args.subject, args.permlink, args.reviewer, args.pairBound, args.asOf]
 	);
@@ -220,21 +295,32 @@ export async function reviewCitationOf(
  * completed naming the other. Returns its owner and that partner, or null.
  * GET /v1/feedback/status uses it to tell a reviewer the review is waiting for
  * the partner's transfer. Read-only; not a consensus input.
+ *
+ * v1.24.15: or, judged at `asOf` from CONSENSUS_V5_ACTIVATION_TIME on, a waiver
+ * order naming nobody whose owner wrote to the other about it, while nobody
+ * else has paid the owner: only his transfer is missing (FIRST PARTNER above).
  */
 export async function waiverTradeOfThePair(
 	db: ChatGateDb,
-	args: { permlink: string; subject: string; reviewer: string }
+	args: { permlink: string; subject: string; reviewer: string; asOf: Date }
 ): Promise<{ owner: string; partner: string } | null> {
 	const r = await db.query<{ owner: string; partner: string }>(
-		`SELECT o.account AS owner, o.completed_counterparty AS partner
+		`SELECT o.account AS owner,
+		        (CASE WHEN o.account = $1 THEN $3 ELSE $1 END) AS partner
 		   FROM orders o
 		  WHERE o.account IN ($1, $3)
 		    AND o.permlink = $2
 		    AND o.fee_status = 'verified'
-		    AND ${waiverTradeOfThePairSql('$1', '$3')}
+		    AND ((${waiverTradeOfThePairSql('$1', '$3')})
+		         OR (${firstPartnerSql({
+								other: '(CASE WHEN o.account = $1 THEN $3 ELSE $1 END)',
+								permlink: '$2',
+								asOf: '$4::timestamptz',
+								paid: false
+							})}))
 		  ORDER BY o.account
 		  LIMIT 1`,
-		[args.subject, args.permlink, args.reviewer]
+		[args.subject, args.permlink, args.reviewer, args.asOf]
 	);
 	return r.rows[0] ?? null;
 }

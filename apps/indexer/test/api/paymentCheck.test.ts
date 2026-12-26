@@ -503,18 +503,22 @@ describe('one client cannot hold every round (v1.21.17)', () => {
 	});
 	it(`a question asked before gets one of ${PAYMENT_CHECK_RESERVED_FOR_KNOWN} kept rounds when the new ones are full`, async () => {
 		let now = 1_000_000;
-		const gates: ReturnType<typeof deferred<PaymentVerdict>>[] = [];
+		const gate = deferred<PaymentVerdict>();
+		// The seller's first question is answered at once, before any timer can
+		// fire: with a gate opened after a tick, a busy machine let the 5 ms wait
+		// run out first, and the answer was stored after the clock had moved on
+		// (CI, 2026-12-26). Every later round stays open.
+		let answered = false;
 		const s = stub(() => {
-			const g = deferred<PaymentVerdict>();
-			gates.push(g);
-			return g.promise;
+			if (answered) return gate.promise;
+			answered = true;
+			return Promise.resolve(NOT_FOUND);
 		});
 		const app = mount({ check: s.check, waitMs: 5, clock: () => now });
 		// A seller's question, answered (not found yet) and gone stale.
-		const first = get(app, btcQs(txid(9_000)));
-		await new Promise((r) => setTimeout(r, 0));
-		gates[0]!.resolve(NOT_FOUND);
-		await first;
+		expect(await (await get(app, btcQs(txid(9_000)))).json()).toMatchObject({
+			status: 'not_found'
+		});
 		now += 10 * 60_000;
 		// Strangers fill every round for new questions.
 		for (let i = 0; i < PAYMENT_CHECK_MAX_IN_FLIGHT; i++) await get(app, btcQs(txid(i)));
@@ -524,7 +528,7 @@ describe('one client cannot hold every round (v1.21.17)', () => {
 		// The seller's next poll is still asked.
 		await get(app, btcQs(txid(9_000)));
 		expect(s.calls).toHaveLength(before + 1);
-		for (const g of gates) g.resolve(FOUND);
+		gate.resolve(FOUND);
 	});
 	it('a round is stopped at its deadline, and its slot is free again', async () => {
 		let stopped: AbortSignal | undefined;
@@ -537,17 +541,30 @@ describe('one client cannot hold every round (v1.21.17)', () => {
 					signal?.addEventListener('abort', () => resolve(UNAVAILABLE));
 				})
 		};
-		const app = mount({ check: s.check, waitMs: 5, roundMs: 30 });
-		const who = '203.0.113.9';
-		await get(app, btcQs(txid(1)), who);
-		await get(app, btcQs(txid(2)), who);
-		await get(app, btcQs(txid(3)), who);
-		expect(s.calls).toBe(PAYMENT_CHECK_MAX_IN_FLIGHT_PER_CLIENT);
-		// The 30 ms round deadline fires on its own (no fake clock: the route's
-		// own timer is what is under test).
-		await vi.waitFor(() => expect(stopped?.aborted).toBe(true), { timeout: 2_000, interval: 5 });
-		await get(app, btcQs(txid(3)), who);
-		expect(s.calls).toBe(PAYMENT_CHECK_MAX_IN_FLIGHT_PER_CLIENT + 1);
+		// The route's own timers, on a clock this test moves: on a busy machine
+		// real ones let the first round's 30 ms run out before the third question.
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			const app = mount({ check: s.check, waitMs: 5, roundMs: 30 });
+			const who = '203.0.113.9';
+			const ask = async (i: number): Promise<void> => {
+				const res = get(app, btcQs(txid(i)), who);
+				await vi.advanceTimersByTimeAsync(5);
+				await res;
+			};
+			await ask(1);
+			await ask(2);
+			await ask(3);
+			expect(s.calls).toBe(PAYMENT_CHECK_MAX_IN_FLIGHT_PER_CLIENT);
+			expect(stopped?.aborted).toBe(false);
+			// Both rounds reach their 30 ms deadline.
+			await vi.advanceTimersByTimeAsync(30);
+			expect(stopped?.aborted).toBe(true);
+			await ask(3);
+			expect(s.calls).toBe(PAYMENT_CHECK_MAX_IN_FLIGHT_PER_CLIENT + 1);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

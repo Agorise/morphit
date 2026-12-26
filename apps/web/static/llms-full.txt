@@ -1411,6 +1411,8 @@ You can only review someone you really talked with: at least 2 messages each way
 
 **From 5 January 2027, a BLURT transfer is proof too.** When the chat about an order is shorter than that, BLURT sent between the two after the order was posted (at least 50 BLURT in one transfer) proves the trade, as long as they talked about that order in the chat. A quick trade can then be reviewed, and its partner named.
 
+**From 12 January 2027, a newcomer who doesn't come back can't hold up your review.** A review of someone's free first order normally counts once they have marked that order complete. From then on it also counts without that, if you were the first to send them BLURT for it (at least 50 in one transfer) and they wrote to you about the order. Only that first partner: one free order can never earn reviews from more than one person.
+
 ---
 
 ## Can I respond to a review someone left about me?

@@ -10,7 +10,8 @@
  * Nothing kept the two copies equal: a moved activation time would have the
  * app promise a date the indexers do not keep. The FAQ writes the v1.24.12
  * date out in words, so the English text is pinned to it too (the other nine
- * languages are translated from it in the same release).
+ * languages are translated from it in the same release). v1.24.15: the same for
+ * the first-partner rule (CONSENSUS_V5_ACTIVATION_TIME).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -60,6 +61,23 @@ if (v4 !== null) {
 	else if (wrong.length > 0)
 		bad(`the FAQ says ${words}`, `not in: ${wrong.map(([k]) => k).join(', ')}`);
 	else ok(`the FAQ's ${said.length} answers on the BLURT transfer say ${words}`);
+}
+
+// v1.24.15: the FAQ also says from when a newcomer who does not come back no
+// longer holds up a review (CONSENSUS_V5_ACTIVATION_TIME).
+const v5 = constOf(indexer, 'CONSENSUS_V5_ACTIVATION_TIME');
+if (v5 === null) bad('the v1.24.15 activation time', 'not found in consensusActivation.ts');
+else {
+	const d = new Date(v5);
+	const words = `${d.getUTCDate()} ${d.toLocaleString('en', { month: 'long', timeZone: 'UTC' })} ${d.getUTCFullYear()}`;
+	const en = JSON.parse(read('apps/web/src/lib/i18n/locales/en.json')) as {
+		faq: { entries: Record<string, { a: string }> };
+	};
+	const a = en.faq.entries.how_to_leave_feedback?.a ?? '';
+	const p = a.split('\n\n').find((x) => x.includes("can't hold up your review"));
+	if (p?.startsWith(`**From ${words}, `) === true)
+		ok(`the FAQ says a missing newcomer no longer holds up a review from ${words}`);
+	else bad(`the FAQ says ${words} for the first-partner rule`, p ?? 'no such paragraph');
 }
 
 console.log('');

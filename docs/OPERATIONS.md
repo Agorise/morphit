@@ -6800,6 +6800,17 @@ on: `sudo morphit-ops fast-sync` from a snapshot made by v1.24.12 or later, or
 the reset (§46), which replays the chain with this version and so records the
 transfers.
 
+From **2027-01-12 00:00 UTC** (the v1.24.15 activation time, by block time) a
+newcomer who never comes back cannot hold up the review of the partner who paid
+for their free first order: the review counts without the order being completed,
+for the first partner who sent them at least 50 BLURT in one transfer and whom
+they wrote to about that order. One free order still gives one partner's
+reviews. This accepts reviews an older indexer refuses, so **every indexer must
+run v1.24.15 or later before then**. An indexer that an older release ran past
+that time refuses to start on v1.24.15 (`first_partner_gap`,
+`FirstPartnerGapError`), with the same two ways on: `sudo morphit-ops
+fast-sync` from a snapshot made by v1.24.15 or later, or the reset (§46).
+
 ### If the money didn't arrive
 
 The 90% is a transfer inside the user's fee transaction, so if it

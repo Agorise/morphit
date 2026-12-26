@@ -630,10 +630,21 @@ describe('BLURT for XMR, finished from both sides (v1.24.14)', () => {
 		expect(said).toContain('chat.feedback.saved_needs_peer');
 		expect(v.q('chat-review-not-counted')).toBeNull();
 		expect(v.heading()).toBeNull();
-		// …and when it would count, it is still not asked for: the app sends it.
-		status = { ...REFUSED, resend_from: new Date().toISOString() };
+		// v1.24.15: with the date it counts on at the latest, that is said too.
 		v.close();
 		document.body.innerHTML = '';
+		sentReviews._resetSentReviewsForTests();
+		status = { ...REFUSED, resend_from: new Date(Date.now() + 20 * 86_400_000).toISOString() };
+		const l = await openXmr({ me: 'seller', owner: PEER, xmr: 'incoming' });
+		await vi.waitFor(() => {
+			l.flushSync();
+			expect(l.q('chat-review-saved')?.textContent).toContain('chat.feedback.saved_later{');
+		});
+		l.close();
+		document.body.innerHTML = '';
+		sentReviews._resetSentReviewsForTests();
+		// …and when it would count, it is still not asked for: the app sends it.
+		status = { ...REFUSED, resend_from: new Date().toISOString() };
 		const w = await openXmr({ me: 'seller', owner: PEER, xmr: 'incoming' });
 		await vi.waitFor(() => {
 			w.flushSync();

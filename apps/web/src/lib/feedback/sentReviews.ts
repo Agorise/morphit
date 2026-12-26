@@ -481,9 +481,16 @@ export function watchSentReview(r: ReviewRef): Readable<SentReviewVerdict> {
 				// asks again at that cap instead.
 				const MAX_TIMER_MS = 2 ** 31 - 1;
 				const wait = Math.max(Date.parse(v.from) - Date.now() + 1_000, 0);
+				// v1.24.15: the date is the latest it can be. The other side may
+				// finish the trade any day before it, so the instance is asked
+				// again now and then, as for every review that waits.
+				const again = Math.min(
+					waitingRecheckMs(r.sent_at ?? answer?.block_time, Date.now()),
+					MAX_TIMER_MS
+				);
 				timer =
-					wait > MAX_TIMER_MS
-						? setTimeout(() => void tick(), MAX_TIMER_MS)
+					wait > again
+						? setTimeout(() => void tick(), again)
 						: setTimeout(() => set({ kind: 'resend', sent: v.sent }), wait);
 			} else if (isWaiting(v)) {
 				// The transfer may come at any time: look again now and then.

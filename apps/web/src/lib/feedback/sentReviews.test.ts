@@ -331,7 +331,7 @@ describe('watchSentReview', () => {
 		expect(get(w)).toEqual({ kind: 'resend', sent });
 		stop();
 	});
-	it('a "later" a month away asks again instead of flipping early', async () => {
+	it('a "later" a month away keeps asking and does not flip early', async () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date('2026-10-01T00:00:00Z'));
 		answers.push(ok({ state: 'refused', reason: 'x', resend_from: '2026-11-01T00:00:00Z' }));
@@ -340,7 +340,20 @@ describe('watchSentReview', () => {
 		await vi.advanceTimersByTimeAsync(0);
 		await vi.advanceTimersByTimeAsync(2 ** 31 - 1);
 		expect(get(w)).toEqual({ kind: 'later', from: '2026-11-01T00:00:00Z', sent: null });
-		expect(asks.length).toBe(2);
+		expect(asks.length).toBeGreaterThan(2);
+		stop();
+	});
+	it('v1.24.15: "later" is the latest date; the trade finished before it, and it is sent in at once', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-12-27T00:00:00Z'));
+		const later = { state: 'refused', reason: 'x', resend_from: '2027-01-12T00:00:00.000Z' };
+		answers.push(ok(later), ok({ ...later, resend_from: '2026-12-27T00:00:10.000Z' }));
+		const w = watchSentReview(review({ trx_id: '5'.repeat(40), sent_at: '2026-12-27T00:00:00Z' }));
+		const stop = w.subscribe(() => {});
+		await vi.advanceTimersByTimeAsync(0);
+		expect(get(w)).toMatchObject({ kind: 'later' });
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(get(w)).toMatchObject({ kind: 'resend' });
 		stop();
 	});
 	it('a refusal of an earlier send does not stand for this one', async () => {

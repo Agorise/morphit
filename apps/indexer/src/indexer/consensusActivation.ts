@@ -64,3 +64,18 @@ export function consensusV4Active(blockTime: Date): boolean {
 	const t = blockTime.getTime();
 	return Number.isFinite(t) && t >= V4_MS;
 }
+
+/**
+ * v1.24.15: when a newcomer's free first order can be cited by a review of the
+ * partner who paid for it although its owner has not completed it
+ * (reviewCitation.ts, "FIRST PARTNER"). Only the owner's own key can sign the
+ * completion, so until then a seller's review waited for the newcomer's app to
+ * be opened again, which may never happen. It ACCEPTS reviews the old rule
+ * refused (and, to keep one free order worth one partner's reviews, refuses a
+ * second partner's), so it applies only to reviews in blocks stamped at or
+ * after this time. Every indexer must run v1.24.15 or later before the chain
+ * reaches it (the release notes announce it; firstPartnerGuard.ts stops a node
+ * that applied later blocks without it). Same rules as above: compare block
+ * timestamps only.
+ */
+export const CONSENSUS_V5_ACTIVATION_TIME = '2027-01-12T00:00:00Z';

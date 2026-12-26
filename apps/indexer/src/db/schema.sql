@@ -3895,3 +3895,13 @@ COMMENT ON TABLE offline_notify_review_pending IS
 ALTER TABLE offline_notify_links ADD COLUMN IF NOT EXISTS for_review BOOLEAN NOT NULL DEFAULT FALSE;
 COMMENT ON COLUMN offline_notify_links.for_review IS
     'The link of a review reminder, not of a note about a message (v80).';
+
+-- ─── v81: indexer_state.first_partner_through_block (v1.24.15) ───
+-- The last block applied by a version that knows the first-partner rule (a
+-- review may cite a newcomer's free first order its owner has not completed,
+-- from CONSENSUS_V5_ACTIVATION_TIME, reviewCitation.ts); in step with
+-- last_applied_block while it is (firstPartnerGuard.ts). NULL on a node that
+-- has not started this version yet.
+ALTER TABLE indexer_state ADD COLUMN IF NOT EXISTS first_partner_through_block BIGINT;
+COMMENT ON COLUMN indexer_state.first_partner_through_block IS
+    'Last block applied by a version that knows the first-partner review rule (v81).';

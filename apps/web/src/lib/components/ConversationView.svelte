@@ -504,6 +504,14 @@
 				values: { from: v.from, to: v.to }
 			}) as string;
 		}
+		// v1.24.15: the partner's app can finish the trade any day before then.
+		if (v.kind === 'later') {
+			return orderOwner === peer
+				? ($_('chat.feedback.saved_later', {
+						values: { peer, date: formatDayMonth(v.from) }
+					}) as string)
+				: '';
+		}
 		if (v.kind !== 'refused') return '';
 		if (refusalWhy(v.reason) === 'conversation')
 			return $_('chat.feedback.saved_needs_chat') as string;

@@ -836,10 +836,16 @@ With `state: "refused"` only:
   a review from this pair and the pair now has the conversation a review
   needs (or, from 2027-01-05T00:00:00Z, a BLURT transfer between them that
   proves the trade; see below), `resend_from` is the time of the answer.
-  Absent otherwise.
+  Since v1.24.15 also for a first-buy waiver order its owner has not
+  completed, when the review would be admitted from 2027-01-12T00:00:00Z on
+  (see below): that time while it is ahead, else the time of the answer. The
+  owner may complete the order before then, and `resend_from` moves to now:
+  ask again now and then. Absent otherwise.
 - `waiting_for_transfer` — `{ "from": <partner>, "to": <owner> }` when the
   review was refused with `order_permlink_not_found_or_unverified`, cites a
-  first-buy waiver order completed naming this pair, the pair has the
+  first-buy waiver order completed naming this pair (or, from
+  2027-01-12T00:00:00Z, one naming nobody whose owner wrote to the other
+  about it and whom nobody else has paid), the pair has the
   conversation a review needs, and only the proving transfer is missing:
   `from` has not yet sent `to` at least 50.000 BLURT in one transfer stamped
   at or after the activation time. Once they do, the review can be sent
@@ -858,6 +864,15 @@ in the very block that posted the order is refused. A transfer before the
 activation time never counts: an older trade counts once the partner sends
 the owner at least 50.000 BLURT again from then on. Such a review never pays
 the welcome bonus.
+
+For a review in a block stamped at or after 2027-01-12T00:00:00Z (v1.24.15),
+the owner need not have completed the order. While the order names no partner,
+whatever its status, it is a valid citation for the first party who sent the
+owner such a transfer (nobody else's is earlier on the chain), if the owner
+wrote to that party about the order (a chat message tagged with its permlink)
+at or before the review. One free order gives one partner: from the same time
+on, a partner the owner names after a review of the first one was admitted does
+not count.
 
 `400 bad_request` for a malformed account name or permlink.
 
