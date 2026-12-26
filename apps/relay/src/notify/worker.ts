@@ -29,7 +29,7 @@ import { logger } from '$log';
 import type { NotifyConfig } from './config.ts';
 import { linkOriginFor, offeredChannels } from './config.ts';
 import { dispatch, errorClass, withTimeout } from './dispatch.ts';
-import type { DueNotice, OfflineNotifyStore } from './store.ts';
+import type { DueNotice, DueReview, OfflineNotifyStore, VerifiedChannel } from './store.ts';
 import { render } from './text.ts';
 import { codeInTelegramText, pollTelegram, sendTelegram } from './channels/telegram.ts';
 import { simplexBot, type SimplexBot, type SimplexIncoming } from './channels/simplex.ts';
@@ -103,6 +103,8 @@ export type Verdict =
 	| 'daily_cap'
 	| 'no_channels'
 	| 'blocked'
+	/** v1.24.14: a review reminder, and she has sent the review since. */
+	| 'reviewed'
 	/** The message never reached the chain (S-L8). */
 	| 'not_on_chain'
 	/** The message is not stored yet: asked again later, NOT as a retry of a
@@ -170,6 +172,7 @@ export class OfflineNotifyWorker {
 						.requeue(n, retryAt(now.getTime()), v === 'retry')
 						.catch((err) => log.warn('notice_requeue_failed', { err: errorClass(err) }));
 			}
+			await this.reviewReminders(now);
 			if (this.cfg.telegram && !this.tgPolling && (await this.store.telegramCodeWaiting(now))) {
 				void this.pollTelegramWhileWaiting();
 			}
@@ -189,6 +192,25 @@ export class OfflineNotifyWorker {
 			log.warn('tick_failed', { err: errorClass(err) });
 		} finally {
 			this.running = false;
+		}
+	}
+
+	/** The review reminders that are due. On its own: nothing that goes wrong
+	 *  here holds up the message notices, or the reverse. */
+	private async reviewReminders(now: Date): Promise<void> {
+		try {
+			for (const n of await this.store.takeReviewsDue(25, now)) {
+				const v = await this.handleReview(n, now).catch((err) => {
+					log.warn('review_reminder_failed', { err: errorClass(err) });
+					return 'failed' as Verdict;
+				});
+				if (v === 'retry')
+					await this.store
+						.requeueReview(n, retryAt(now.getTime()))
+						.catch((err) => log.warn('review_reminder_requeue_failed', { err: errorClass(err) }));
+			}
+		} catch (err) {
+			log.warn('review_reminders_failed', { err: errorClass(err) });
 		}
 	}
 
@@ -222,13 +244,48 @@ export class OfflineNotifyWorker {
 		if (n.attempts === 0 && !(await this.store.takeDailySlot(n.account, now))) return 'daily_cap';
 
 		const token = await this.store.createLink(n.account, n.sender, n.orderPermlink, now);
-		const subject = render(locale, 'notice_subject', { site: this.cfg.siteName });
+		return this.deliver(usable, locale, token, 'notice', n.attempts, (at) =>
+			this.store.requeue(n, at)
+		);
+	}
+
+	/**
+	 * v1.24.14: "Your trade on <site> is done. Rate the other trader" — for a
+	 * finished trade she has not sent a review for (queued by the indexer, at
+	 * most twice per trade). Not while she has the site open (it asks on the
+	 * screen), not once a review was sent, not about someone she blocked; it
+	 * counts toward the same daily limit as every note.
+	 */
+	async handleReview(n: DueReview, now: Date): Promise<Verdict> {
+		if (this.presence.isHere(n.account)) return 'here';
+		if (await this.store.reviewSent(n.account, n.peer, n.orderPermlink)) return 'reviewed';
+		if (await this.store.blocked(n.account, n.peer)) return 'blocked';
+		const { channels, locale } = await this.store.verifiedChannels(n.account);
+		const usable = channels.filter((c) => offeredChannels(this.cfg).includes(c.channel));
+		if (usable.length === 0 || this.cfg.linkOrigin === null) return 'no_channels';
+		if (n.attempts === 0 && !(await this.store.takeDailySlot(n.account, now))) return 'daily_cap';
+		const token = await this.store.createLink(n.account, n.peer, n.orderPermlink, now, true);
+		return this.deliver(usable, locale, token, 'review', n.attempts, (at) =>
+			this.store.requeueReview(n, at)
+		);
+	}
+
+	/** Send one note to each of her apps, with the link `token` opens. */
+	private async deliver(
+		usable: readonly VerifiedChannel[],
+		locale: string,
+		token: string,
+		kind: 'notice' | 'review',
+		attempts: number,
+		again: (at: Date) => Promise<void>
+	): Promise<Verdict> {
+		const subject = render(locale, `${kind}_subject`, { site: this.cfg.siteName });
 		let delivered = 0;
 		const late: Array<Promise<boolean>> = [];
 		for (const c of usable) {
-			const origin = linkOriginFor(this.cfg, c.linkNet) ?? this.cfg.linkOrigin;
+			const origin = linkOriginFor(this.cfg, c.linkNet) ?? this.cfg.linkOrigin ?? '';
 			const link = noticeLink(origin, locale, token);
-			const msg = { subject, text: render(locale, 'notice', { site: this.cfg.siteName, link }) };
+			const msg = { subject, text: render(locale, kind, { site: this.cfg.siteName, link }) };
 			const sending = dispatch(
 				this.cfg,
 				c.channel,
@@ -265,15 +322,14 @@ export class OfflineNotifyWorker {
 				.then(async (got) => {
 					if (got.some(Boolean)) return;
 					await this.store.dropLink(token);
-					if (n.attempts + 1 < MAX_ATTEMPTS)
-						await this.store.requeue(n, retryAt(this.now().getTime()));
+					if (attempts + 1 < MAX_ATTEMPTS) await again(retryAt(this.now().getTime()));
 				})
 				.catch((err) => log.warn('notice_late_failed', { err: errorClass(err) }));
 			return 'late';
 		}
 		// Nothing reached her: the link goes, so it does not count as a notice.
 		await this.store.dropLink(token);
-		return n.attempts + 1 < MAX_ATTEMPTS ? 'retry' : 'failed';
+		return attempts + 1 < MAX_ATTEMPTS ? 'retry' : 'failed';
 	}
 
 	/** A chat that sent too many wrong codes today is not listened to. */

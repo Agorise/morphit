@@ -475,6 +475,21 @@ indexer-enqueue time using the user's locale recorded in
 `push_subscriptions.locale` (also); ten locales supported
 matching the client's i18n set.
 
+**Review reminders (v1.24.14).** `apps/indexer/src/indexer/reviewReminders.ts`
+runs every 5 minutes. `reviewsDue.ts` lists the trades the chain shows are
+done (the order completed naming the partner; the BLURT paid between two
+people who wrote to each other about the order; a review by either side) and
+whether each side has sent a review, counted or not. Whoever has not, and
+turned notifications on here, gets a `push_pending` row (category
+`feedback`, click path `/<lang>/chat/<peer>?order=…&rate=1`, which opens
+the rating card) and, with a confirmed offline address, an
+`offline_notify_review_pending` row for the relay. First 15 minutes after the
+trade, once more a day later, never after 7 days, one trade at a time two
+hours apart; counted in
+`review_reminders` (local to the node). The relay checks again before it sends
+(on the site, review sent, blocked, daily limit). The web app shows the same
+trades from `GET /v1/accounts/:account/reviews-due`.
+
 **Offline notices (relay `apps/relay/src/notify/worker.ts`).** The
 indexer queues an `offline_notify_pending` row from the same
 enqueue as the chat push, fast path included. Since v1.21.14 the

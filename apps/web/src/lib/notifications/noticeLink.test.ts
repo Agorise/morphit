@@ -56,6 +56,12 @@ describe('a notice link on the chat page', () => {
 		expect(log.goto[0]!.opts).toEqual({ replaceState: true });
 	});
 
+	it('v1.24.14: a review reminder opens the thread with the rating card', async () => {
+		const { d, log } = deps({ kind: 'ok', peer: 'trader-joe', order: 'order-1', rate: true });
+		await mod.followNoticeLink(url(`?n=${TOKEN}`), true, d);
+		expect(log.goto[0]!.to).toBe('/es/chat/trader-joe?order=order-1&rate=1');
+	});
+
 	it('a gone link: the token leaves the address bar and history, and she is told', async () => {
 		const { d, log } = deps({ kind: 'gone' });
 		expect(await mod.followNoticeLink(url(`?n=${TOKEN}`), true, d)).toBe('gone');

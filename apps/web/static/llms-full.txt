@@ -1651,7 +1651,7 @@ For the chat inbox, see "How does the chat inbox work? Can I mute or unmute some
 
 **FAQ key:** `offline_notifications`
 
-If someone sends you a chat message while you're away, Morphit can send you a short note on an app you already use, so you don't miss it. It's off until you turn it on, in **Settings → Offline Notifications**.
+If someone sends you a chat message while you're away, Morphit can send you a short note on an app you already use, so you don't miss it. It's off until you turn it on, in **Settings → Offline Notifications**. It also reminds you, twice at most, to rate a trade that is done.
 
 **Turning it on.** Pick one of the apps this site offers: Matrix, Session, SimpleX, XMPP, Telegram or email. Each site chooses which ones it offers. Type your address for that app and we send a code to it. Type the code in, and it's on. For Telegram and SimpleX it works the other way round: you send our bot a code (the card shows how). The code proves the address is yours, so nobody can sign up someone else.
 

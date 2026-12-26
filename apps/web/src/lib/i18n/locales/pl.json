@@ -446,7 +446,7 @@
 			"tab_empty_inbox": "Nic tu nie ma: Twoje rozmowy są oznaczone gwiazdką lub zarchiwizowane.",
 			"tab_empty_starred": "Brak rozmów oznaczonych gwiazdką. Dotknij gwiazdki przy rozmowie, aby ją tu zachować.",
 			"tab_empty_archived": "Brak zarchiwizowanych rozmów.",
-			"review_not_counted_yet": "Jeszcze się nie liczy",
+			"review_not_counted_yet": "Zapisana, czeka",
 			"review_not_counted": "Nie liczy się"
 		},
 		"block": {
@@ -851,13 +851,14 @@
 		"feedback": {
 			"leave_prompt": "Wystaw opinię",
 			"sent_toast": "Opinia wysłana",
-			"not_counted_later": "Twoja opinia o @{peer} jeszcze się nie liczy: opinie o pierwszej transakcji liczą się od {date}. Wtedy zostaniesz tu poproszony o ponowne jej wysłanie.",
+			"saved": "Twoja opinia o @{peer} jest zapisana. Pojawi się na profilu, gdy tylko blockchain potwierdzi tę transakcję. Morphit zrobi to za ciebie, gdy jesteś zalogowany.",
+			"saved_needs_peer": "Brakuje tylko, aby @{peer} otworzył ten czat.",
+			"saved_needs_chat": "Potrzebne są co najmniej 2 wiadomości w każdą stronę na waszym czacie, w odstępie co najmniej 15 minut.",
+			"saved_needs_transfer": "Potrzebny jest jeden przelew co najmniej 50 BLURT od @{from} do @{to}.",
+			"now_counted": "Twoja opinia o @{peer} jest już na profilu.",
 			"not_counted": "Twoja opinia o @{peer} nie została uwzględniona: indeksery jej nie przyjęły.",
-			"not_counted_conversation": "Twoja opinia o @{peer} się nie liczy: blockchain nie pokazuje, że przeprowadziliście transakcję. Liczy się po co najmniej 2 wiadomościach w każdą stronę na waszym czacie, w odstępie 15 minut lub więcej, albo, od {date}, gdy po wystawieniu zlecenia BLURT został wysłany między wami i rozmawialiście o tym zleceniu. Wtedy zostaniesz tu poproszony o ponowne jej wysłanie.",
-			"not_counted_order": "Twoja opinia o @{peer} się nie liczy: zlecenie, które wskazuje, nie jest jeszcze transakcją, którą blockchain łączy z wami dwojgiem. Pierwsze darmowe zlecenie liczy się, gdy jego właściciel je zrealizuje, wskazując drugą osobę jako partnera handlowego; każde inne zlecenie, gdy jego opłata za ogłoszenie jest potwierdzona i rozmawialiście o nim na tym czacie. Wtedy zostaniesz tu poproszony o ponowne jej wysłanie.",
 			"not_counted_duplicate": "Już wystawiłeś opinię o @{peer} za tę transakcję; liczy się twoja pierwsza opinia.",
-			"resend_now": "Twoja wcześniejsza opinia o @{peer} się nie liczyła, ale teraz by się liczyła: wyślij ją ponownie.",
-			"not_counted_needs_transfer": "Twoja opinia o @{peer} jeszcze się nie liczy. Opinia o pierwszej transakcji liczy się, gdy @{from} wyśle @{to} co najmniej 50 BLURT jednym przelewem od {date}; wtedy zostaniesz tu poproszony o ponowne jej wysłanie."
+			"resend_now": "Twoja wcześniejsza opinia o @{peer} się nie liczyła, ale teraz by się liczyła: wyślij ją ponownie."
 		},
 		"system": {
 			"order_settled_elsewhere": "Dziękuję za zainteresowanie tym zleceniem. Zawarłem już tę transakcję z innym handlowcem, więc nie jest już dostępna. Przykro mi, że tym razem się nie udało — bardzo doceniam Twoje zainteresowanie i mam nadzieję, że w przyszłości uda nam się przeprowadzić transakcję."
@@ -1727,7 +1728,7 @@
 			},
 			"offline_notifications": {
 				"q": "Jak działają powiadomienia offline i jak mój adres pozostaje prywatny?",
-				"a": "Jeśli ktoś wyśle ci wiadomość na czacie, gdy cię nie ma, {brand} może wysłać ci krótkie powiadomienie w aplikacji, której już używasz, żeby nic ci nie umknęło. Jest wyłączone, dopóki tego nie włączysz, w **Ustawienia → Powiadomienia offline**.\n\n**Jak włączyć.** Wybierz jedną z aplikacji, które oferuje ta strona: Matrix, Session, SimpleX, XMPP, Telegram albo e-mail. Każda strona sama decyduje, które oferuje. Wpisz swój adres dla tej aplikacji, a wyślemy na niego kod. Wpisz kod i gotowe — jest włączone. W Telegramie i SimpleX jest odwrotnie: to ty wysyłasz kod naszemu botowi (karta pokazuje, jak). Kod dowodzi, że adres jest twój, więc nikt nie może zapisać kogoś innego.\n\n**Także na Blurt.** Powiadomienia mogą też trafiać na twoje konto Blurt (domyślnie włączone, gdy włączona jest inna aplikacja; odznacz, żeby przestać): przelew 0,001 BLURT, opłacony przez stronę, z powiadomieniem w notatce. Blurt jest publiczny: każdy widzi, że strona wysłała ci powiadomienie, i kiedy. Nigdy, kto napisał ani co.\n\n**Co jest w powiadomieniu.** Tylko „Ktoś właśnie wysłał Ci wiadomość na czacie w {brand}”, z linkiem. Nigdy nie mówi, kto napisał ani co. Link otwiera tę rozmowę i tylko dla ciebie; jeśli ktoś inny go zdobędzie, nic mu nie otworzy. Przestaje działać po 7 dniach.\n\n**Kiedy przychodzi.** Nie od razu: od 10 do 60 minut po wiadomości i zawsze o pełnej godzinie albo 15, 30 lub 45 minut po pełnej godzinie. (Dlaczego — wyjaśniamy niżej.) Nie dostaniesz go, jeśli już jesteś na stronie, ani gdy przeczytasz rozmowę lub odpiszesz. Dostajesz jedno powiadomienie na rozmowę, dopóki do niej nie zajrzysz, i najwyżej jedno dziennie od kogoś, do kogo nigdy nie pisałeś.\n\n**Jak twój adres pozostaje prywatny.**\n• Jest przechowywany w postaci zaszyfrowanej, a klucz, który go otwiera, jest trzymany osobno od bazy danych. Sama kopia bazy danych nic nie otworzy.\n• Nigdy nikomu nie jest pokazywany. Nie ma go w twoim profilu, nie widzą go osoby, z którymi handlujesz, i nigdy nie trafia do innych stron. Po zapisaniu nawet ty widzisz tylko „Włączone”.\n• Nie trafia do kopii zapasowych ani do logów strony.\n• Tylko ty możesz go dodać lub zmienić, bo każda zmiana jest podpisana twoim kluczem.\n• **Wyłącz** usuwa jedną aplikację; **Usuń wszystkie moje adresy** usuwa wszystko. Twój adres jest usuwany od razu. Jeśli strona przestanie oferować jakąś aplikację, adresy zapisane dla niej zostaną usunięte albo karta pokaże przycisk do usunięcia twojego.\n\n**Uczciwie.**\n• Aplikacja, która dostarcza ci powiadomienie, może je przeczytać — tak jak każdą wiadomość, którą tam dostajesz: widzi, że korzystasz z tej strony i kiedy przyszło powiadomienie, ale nigdy, kto napisał ani co. Tylko Session i SimpleX szyfrują je end-to-end. Dlatego powiadomienia wychodzą po losowym czasie, o porach wspólnych dla wszystkich: na podstawie chwili, w której przychodzi jedno z nich, dużo trudniej ustalić, o którą wiadomość na czacie chodziło.\n• Żeby dostarczyć powiadomienie, usługa, przez którą strona je wysyła (jej konto e-mail, Matrix, XMPP, Session, SimpleX albo Telegram), musi dostać twój adres — jak przy każdej wiadomości wysyłanej do ciebie.\n• Ludzie, którzy prowadzą tę stronę, prowadzą też serwer z kluczem, więc powierzasz im swój adres — jak każdej usłudze, której podajesz adres. Nic na stronie im go nie pokazuje, ale ktoś, kto kontroluje serwer, mógłby się do niego dostać.\n\n**Wskazówka:** dla największej prywatności użyj adresu, którego nie używasz do niczego innego. Session i SimpleX nie potrzebują w ogóle numeru telefonu ani adresu e-mail."
+				"a": "Jeśli ktoś wyśle ci wiadomość na czacie, gdy cię nie ma, {brand} może wysłać ci krótkie powiadomienie w aplikacji, której już używasz, żeby nic ci nie umknęło. Jest wyłączone, dopóki tego nie włączysz, w **Ustawienia → Powiadomienia offline**. Przypomni ci też, najwyżej dwa razy, o ocenie zakończonej transakcji.\n\n**Jak włączyć.** Wybierz jedną z aplikacji, które oferuje ta strona: Matrix, Session, SimpleX, XMPP, Telegram albo e-mail. Każda strona sama decyduje, które oferuje. Wpisz swój adres dla tej aplikacji, a wyślemy na niego kod. Wpisz kod i gotowe — jest włączone. W Telegramie i SimpleX jest odwrotnie: to ty wysyłasz kod naszemu botowi (karta pokazuje, jak). Kod dowodzi, że adres jest twój, więc nikt nie może zapisać kogoś innego.\n\n**Także na Blurt.** Powiadomienia mogą też trafiać na twoje konto Blurt (domyślnie włączone, gdy włączona jest inna aplikacja; odznacz, żeby przestać): przelew 0,001 BLURT, opłacony przez stronę, z powiadomieniem w notatce. Blurt jest publiczny: każdy widzi, że strona wysłała ci powiadomienie, i kiedy. Nigdy, kto napisał ani co.\n\n**Co jest w powiadomieniu.** Tylko „Ktoś właśnie wysłał Ci wiadomość na czacie w {brand}”, z linkiem. Nigdy nie mówi, kto napisał ani co. Link otwiera tę rozmowę i tylko dla ciebie; jeśli ktoś inny go zdobędzie, nic mu nie otworzy. Przestaje działać po 7 dniach.\n\n**Kiedy przychodzi.** Nie od razu: od 10 do 60 minut po wiadomości i zawsze o pełnej godzinie albo 15, 30 lub 45 minut po pełnej godzinie. (Dlaczego — wyjaśniamy niżej.) Nie dostaniesz go, jeśli już jesteś na stronie, ani gdy przeczytasz rozmowę lub odpiszesz. Dostajesz jedno powiadomienie na rozmowę, dopóki do niej nie zajrzysz, i najwyżej jedno dziennie od kogoś, do kogo nigdy nie pisałeś.\n\n**Jak twój adres pozostaje prywatny.**\n• Jest przechowywany w postaci zaszyfrowanej, a klucz, który go otwiera, jest trzymany osobno od bazy danych. Sama kopia bazy danych nic nie otworzy.\n• Nigdy nikomu nie jest pokazywany. Nie ma go w twoim profilu, nie widzą go osoby, z którymi handlujesz, i nigdy nie trafia do innych stron. Po zapisaniu nawet ty widzisz tylko „Włączone”.\n• Nie trafia do kopii zapasowych ani do logów strony.\n• Tylko ty możesz go dodać lub zmienić, bo każda zmiana jest podpisana twoim kluczem.\n• **Wyłącz** usuwa jedną aplikację; **Usuń wszystkie moje adresy** usuwa wszystko. Twój adres jest usuwany od razu. Jeśli strona przestanie oferować jakąś aplikację, adresy zapisane dla niej zostaną usunięte albo karta pokaże przycisk do usunięcia twojego.\n\n**Uczciwie.**\n• Aplikacja, która dostarcza ci powiadomienie, może je przeczytać — tak jak każdą wiadomość, którą tam dostajesz: widzi, że korzystasz z tej strony i kiedy przyszło powiadomienie, ale nigdy, kto napisał ani co. Tylko Session i SimpleX szyfrują je end-to-end. Dlatego powiadomienia wychodzą po losowym czasie, o porach wspólnych dla wszystkich: na podstawie chwili, w której przychodzi jedno z nich, dużo trudniej ustalić, o którą wiadomość na czacie chodziło.\n• Żeby dostarczyć powiadomienie, usługa, przez którą strona je wysyła (jej konto e-mail, Matrix, XMPP, Session, SimpleX albo Telegram), musi dostać twój adres — jak przy każdej wiadomości wysyłanej do ciebie.\n• Ludzie, którzy prowadzą tę stronę, prowadzą też serwer z kluczem, więc powierzasz im swój adres — jak każdej usłudze, której podajesz adres. Nic na stronie im go nie pokazuje, ale ktoś, kto kontroluje serwer, mógłby się do niego dostać.\n\n**Wskazówka:** dla największej prywatności użyj adresu, którego nie używasz do niczego innego. Session i SimpleX nie potrzebują w ogóle numeru telefonu ani adresu e-mail."
 			},
 			"chat_key_changed": {
 				"q": "Co oznacza \"Nie udało się bezpiecznie wysłać\"?",
@@ -2021,14 +2022,23 @@
 	"feedback_reminder": {
 		"aria_label": "Przypomnienia o oczekujących opiniach",
 		"heading": "{count, plural, one {Masz jedną oczekującą opinię do zostawienia} few {Masz # oczekujące opinie do zostawienia} many {Masz # oczekujących opinii do zostawienia} other {Masz # oczekujących opinii do zostawienia}}",
-		"subheading": "Twoi kontrahenci już zostawili opinie o tych transakcjach. Odwzajemnianie buduje twoją reputację i ich.",
+		"subheading": "Te transakcje są zakończone. Opinia zajmuje sekundę i pomaga wam obojgu.",
 		"row_intro": "",
 		"row_after_name": "{hours, plural, =0 {wystawił ci opinię niecałą godzinę temu} one {wystawił ci opinię # godzinę temu} few {wystawił ci opinię # godziny temu} many {wystawił ci opinię # godzin temu} other {wystawił ci opinię # godziny temu}}",
+		"row_done": "i Ty zakończyliście tę transakcję",
 		"row_order_label": "Zlecenie",
 		"cta_inline": "Wystaw opinię",
 		"cta_navigate": "Przejdź do zlecenia",
 		"notif_title": "Przyjazne przypomnienie — wystawić opinię?",
 		"notif_body": "{counterparty} wystawił ci opinię {hours} godzin temu. Dotknij, by odwzajemnić."
+	},
+	"rate_bar": {
+		"aria": "Oceń ostatnią transakcję",
+		"question": "Jak poszła Twoja transakcja {asset} z @{peer}?",
+		"question_goods": "Jak poszła Twoja transakcja z @{peer}?",
+		"order": "Zobacz zlecenie",
+		"star": "Daj @{peer} {n, plural, one {# gwiazdkę} few {# gwiazdki} many {# gwiazdek} other {# gwiazdki}}",
+		"later": "Później"
 	},
 	"feedback_response": {
 		"form": {
@@ -4026,15 +4036,12 @@
 		"average_rating_detail": "Średnia ocena: {avg}",
 		"feedback_all_excluded": "Poniższe opinie nie są wliczane do tej oceny — konta, które je wystawiły, zostały oznaczone przez nasze kontrole samodzielnego handlu.",
 		"headline_is_average": "Średnia ocena",
-		"given_not_counted_later": "Jeszcze się nie liczy: opinie o pierwszej transakcji liczą się od {date}. Wtedy wyślij ją ponownie z czatu.",
+		"given_waiting": "Zapisana. Będzie się liczyć, gdy tylko blockchain potwierdzi tę transakcję. Morphit zrobi to za ciebie, gdy jesteś zalogowany.",
 		"given_not_counted": "Nie liczy się: indeksery jej nie przyjęły.",
-		"given_not_counted_conversation": "Nie liczy się: blockchain nie pokazuje, że przeprowadziliście transakcję (co najmniej 2 wiadomości w każdą stronę, w odstępie 15 minut lub więcej, albo, od {date}, BLURT wysłany między wami w sprawie zlecenia). Wyślij ją ponownie z czatu, gdy to pokaże.",
-		"given_not_counted_order": "Nie liczy się: wskazane zlecenie nie jest jeszcze transakcją między wami (zrealizowane z twoim nazwiskiem lub z potwierdzoną opłatą za ogłoszenie). Wyślij ją ponownie z czatu, gdy nią będzie.",
 		"given_not_counted_duplicate": "Nie liczy się: już oceniłeś tę transakcję, a liczy się pierwsza opinia.",
 		"given_send_again": "Jeszcze się nie liczy, ale teraz może: wyślij ją ponownie z czatu.",
 		"given_pending": "Wysłana. Jeszcze nie ma jej na liście indekserów.",
-		"given_open_chat": "Otwórz czat",
-		"given_needs_transfer": "Jeszcze się nie liczy: zacznie się liczyć, gdy @{from} wyśle @{to} co najmniej 50 BLURT jednym przelewem od {date}. Wtedy wyślij ją ponownie z czatu."
+		"given_open_chat": "Otwórz czat"
 	},
 	"relative_time": {
 		"descriptive": {
@@ -4510,7 +4517,7 @@
 			"category_chat_label": "Wiadomości czatu",
 			"category_chat_help": "Nowa wiadomość w aktywnym czacie transakcji. Grupowane: 3 wiadomości w 30 sekund to jedno powiadomienie.",
 			"category_feedback_label": "Opinie",
-			"category_feedback_help": "Ktoś zostawił ci opinię lub odpowiedział na opinię, którą mu zostawiłeś.",
+			"category_feedback_help": "Ktoś zostawił ci opinię, odpowiedział na opinię, którą mu zostawiłeś, albo transakcja jest zakończona, a ty jej jeszcze nie oceniłeś.",
 			"channel_heading": "Jak mamy cię powiadamiać?",
 			"channel_ambient_label": "Pasek tytułu + odznaka faviconu",
 			"channel_ambient_help": "Zawsze włączone. Żadnych uprawnień, nigdy dźwiękowe. Działa w karcie, na którą patrzysz.",
@@ -4924,7 +4931,7 @@
 		"profile_load_failed": "Nie udało się wczytać twojego opublikowanego profilu, więc publikowanie zmian jest wstrzymane: pole, którego ta strona nie wczytała, zostałoby wysłane puste i skasowane. Nadal możesz zapisać na tym urządzeniu.",
 		"offline_notify": {
 			"title": "Powiadomienia offline",
-			"intro": "Gdy ktoś wyśle Ci wiadomość na czacie, kiedy Cię nie ma, {site} może wysłać Ci krótkie powiadomienie w jednej z aplikacji poniżej. Powiadomienie mówi tylko, że ktoś do Ciebie napisał, z linkiem do przeczytania — nigdy, kto napisał ani co.",
+			"intro": "Gdy ktoś wyśle Ci wiadomość na czacie, kiedy Cię nie ma, {site} może wysłać Ci krótkie powiadomienie w jednej z aplikacji poniżej. Powiadomienie mówi tylko, że ktoś do Ciebie napisał, z linkiem do przeczytania — nigdy, kto napisał ani co. Przypomni Ci też, najwyżej dwa razy, o ocenie zakończonej transakcji.",
 			"privacy_title": "Twoje adresy pozostają prywatne",
 			"privacy": "Przechowuje je {site}, w postaci zaszyfrowanej, i używa ich wyłącznie do tych powiadomień. Żeby dostarczyć powiadomienie, usługa, przez którą strona je wysyła, musi dostać Twój adres. Nigdy nie pojawiają się w Twoim profilu, nigdy nikomu nie są pokazywane (nawet tutaj, po zapisaniu) i nigdy nie są udostępniane innym stronom. Usuń je, kiedy chcesz.",
 			"tip": "Dla największej prywatności użyj adresu, którego nie używasz do niczego innego.",

@@ -531,7 +531,20 @@
 
 	/** Effective verify result — store takes precedence over
 	 *  component-local. */
-	const verifyResult = $derived(tradeStateValue?.verifyResult ?? verifyResultLocal);
+	const blurtCheck = $derived(
+		decoded?.kind === 'funds_sent'
+			? tradeStateValue?.blurtChecks?.[decoded.payload.txid]
+			: undefined
+	);
+	/** v1.24.14: THIS receipt's own answer, not the order's latest: a trade
+	 *  with a Monero and a BLURT receipt left the BLURT one on "Verifying…". */
+	const verifyResult = $derived.by((): VerifyResult | 'pending' | null => {
+		if (tradeStateValue === null) return verifyResultLocal;
+		if (blurtCheck !== undefined) return blurtCheck.result;
+		// Checked only when it says how much was sent (the effect below).
+		if (decoded?.kind !== 'funds_sent' || decoded.payload.method !== 'blurt') return null;
+		return Number.isFinite(parseFloat(decoded.payload.amount ?? '')) ? 'pending' : null;
+	});
 
 	/** Generation counter to defeat stale results — if the
 	 *  message changes (rare; messages are immutable post-confirm
@@ -1392,7 +1405,7 @@
 									? $_('chat.funds_sent.self_verify_pending')
 									: $_('chat.funds_sent.verify_pending')}
 							</div>
-						{:else if verifyResult.kind === 'verified' && !isOutgoing && tradeStateValue?.amountConfirmed === false}
+						{:else if verifyResult.kind === 'verified' && !isOutgoing && blurtCheck?.amountConfirmed === false}
 							<!-- No amount was asked, so the transfer was checked against the
 							     buyer's own figure: a payment arrived, not "paid in full". -->
 							<div

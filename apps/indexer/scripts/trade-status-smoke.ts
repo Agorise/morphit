@@ -282,7 +282,8 @@ scenario('recordVerificationPure: a verified payment corrects an earlier mismatc
 		orderPermlink: 'ord-1',
 		verifyResult: { kind: 'mismatch', field: 'memo' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 	assertEqual(m.get(tradeKey(OWNER, 'ord-1'))?.mismatchField, 'memo', 'mismatch field set');
 
@@ -296,7 +297,8 @@ scenario('recordVerificationPure: a verified payment corrects an earlier mismatc
 		orderPermlink: 'ord-1',
 		verifyResult: { kind: 'verified' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 	const entry = m.get(tradeKey(OWNER, 'ord-1'));
 	assertEqual(entry?.phase, 'paid_verified', 'verified replaces the mismatch');
@@ -318,14 +320,16 @@ scenario('recordVerificationPure: a verified payment corrects an earlier mismatc
 		orderPermlink: 'ord-2',
 		verifyResult: { kind: 'mismatch', field: 'memo' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 	u = recordVerificationPure(u, {
 		orderOwner: OWNER,
 		orderPermlink: 'ord-2',
 		verifyResult: { kind: 'not_found' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 	assertEqual(
 		u.get(tradeKey(OWNER, 'ord-2'))?.phase,
@@ -349,7 +353,8 @@ scenario('recordVerificationPure: verified is sticky against later mismatch', ()
 		orderPermlink: 'ord-1',
 		verifyResult: { kind: 'verified' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 	// A subsequent stale RPC error or re-render shouldn't
 	// downgrade.
@@ -358,7 +363,8 @@ scenario('recordVerificationPure: verified is sticky against later mismatch', ()
 		orderPermlink: 'ord-1',
 		verifyResult: { kind: 'rpc_error', message: 'late' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 	const entry = m.get(tradeKey(OWNER, 'ord-1'));
 	assertEqual(entry?.phase, 'paid_verified', 'sticky verified');
@@ -374,7 +380,8 @@ scenario('recordVerificationPure: no entry is created for an order never engaged
 		orderPermlink: 'ord-orphan',
 		verifyResult: { kind: 'verified' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 	assertTrue(m.get(tradeKey(OWNER, 'ord-orphan')) === undefined, 'not created');
 	assertEqual(m.size, 0, 'the store is still empty');
@@ -414,7 +421,8 @@ scenario('e2e happy path: address → paid → verified', () => {
 		orderPermlink: 'ord-1',
 		verifyResult: { kind: 'verified' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 	assertEqual(m.get(tradeKey(OWNER, 'ord-1'))?.phase, 'paid_verified', 'p3');
 });
@@ -445,7 +453,8 @@ scenario('e2e mismatch path: address → paid → mismatch', () => {
 		orderPermlink: 'ord-1',
 		verifyResult: { kind: 'mismatch', field: 'memo' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 	const entry = m.get(tradeKey(OWNER, 'ord-1'));
 	assertEqual(entry?.phase, 'paid_mismatch', 'phase');

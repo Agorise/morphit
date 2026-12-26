@@ -284,7 +284,9 @@ export class OfflineNotifyEndpoints {
 						: c.json({
 								status: 'ok',
 								peer: r.peer,
-								order: r.orderPermlink === '' ? null : r.orderPermlink
+								order: r.orderPermlink === '' ? null : r.orderPermlink,
+								// v1.24.14: a review reminder's link opens the rating card.
+								...(r.forReview ? { rate: true } : {})
 							});
 				}
 			}

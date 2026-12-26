@@ -67,7 +67,10 @@ export type PushStringKey =
 	| 'order_title'
 	| 'order_body'
 	| 'outbid_title'
-	| 'outbid_body';
+	| 'outbid_body'
+	/** v1.24.14: (peer, coin ticker or '') — see reviewReminders.ts. */
+	| 'review_due_title'
+	| 'review_due_body';
 
 /** A template is either a plain string or a function that takes
  *  positional substitution args.  Keeping it flexible because
@@ -84,8 +87,11 @@ const TABLE: Record<IndexerPushLocale, Record<PushStringKey, Template>> = {
 		chat_body: (sender) => `${sender} sent you a message.`,
 		order_title: 'New trade message',
 		order_body: (sender) => `${sender} sent a message about one of your orders.`,
-		outbid_title: 'You\'ve been outbid',
-		outbid_body: (bidder, permlink) => `${bidder} placed a higher featured bid on ${permlink}.`
+		outbid_title: "You've been outbid",
+		outbid_body: (bidder, permlink) => `${bidder} placed a higher featured bid on ${permlink}.`,
+		review_due_title: 'How did your trade go?',
+		review_due_body: (peer, coin) =>
+			`Your ${coin === '' ? '' : `${coin} `}trade with @${peer} is done. Tap to rate @${peer}.`
 	},
 	es: {
 		feedback_title: 'Nueva valoración recibida',
@@ -96,7 +102,10 @@ const TABLE: Record<IndexerPushLocale, Record<PushStringKey, Template>> = {
 		order_title: 'Nuevo mensaje de operación',
 		order_body: (sender) => `${sender} envió un mensaje sobre una de tus órdenes.`,
 		outbid_title: 'Te superaron la puja',
-		outbid_body: (bidder, permlink) => `${bidder} puso una puja destacada más alta en ${permlink}.`
+		outbid_body: (bidder, permlink) => `${bidder} puso una puja destacada más alta en ${permlink}.`,
+		review_due_title: '¿Qué tal fue tu operación?',
+		review_due_body: (peer, coin) =>
+			`Tu operación ${coin === '' ? '' : `de ${coin} `}con @${peer} ha terminado. Toca para valorar a @${peer}.`
 	},
 	fr: {
 		feedback_title: 'Nouvelle évaluation reçue',
@@ -107,18 +116,26 @@ const TABLE: Record<IndexerPushLocale, Record<PushStringKey, Template>> = {
 		order_title: 'Nouveau message d’échange',
 		order_body: (sender) => `${sender} a envoyé un message à propos d’une de vos commandes.`,
 		outbid_title: 'Vous avez été dépassé',
-		outbid_body: (bidder, permlink) => `${bidder} a placé une enchère plus élevée sur ${permlink}.`
+		outbid_body: (bidder, permlink) => `${bidder} a placé une enchère plus élevée sur ${permlink}.`,
+		review_due_title: 'Comment s’est passé votre échange ?',
+		review_due_body: (peer, coin) =>
+			`Votre échange ${coin === '' ? '' : `de ${coin} `}avec @${peer} est terminé. Touchez pour noter @${peer}.`
 	},
 	de: {
 		feedback_title: 'Neue Bewertung erhalten',
 		feedback_body_one: (reviewer, rating) => `${reviewer} hat dich mit ${rating} Stern bewertet.`,
-		feedback_body_many: (reviewer, rating) => `${reviewer} hat dich mit ${rating} Sternen bewertet.`,
+		feedback_body_many: (reviewer, rating) =>
+			`${reviewer} hat dich mit ${rating} Sternen bewertet.`,
 		chat_title: 'Neue Chat-Nachricht',
 		chat_body: (sender) => `${sender} hat dir eine Nachricht geschickt.`,
 		order_title: 'Neue Handelsnachricht',
 		order_body: (sender) => `${sender} hat eine Nachricht zu einer deiner Bestellungen geschickt.`,
 		outbid_title: 'Du wurdest überboten',
-		outbid_body: (bidder, permlink) => `${bidder} hat ein höheres Featured-Gebot auf ${permlink} abgegeben.`
+		outbid_body: (bidder, permlink) =>
+			`${bidder} hat ein höheres Featured-Gebot auf ${permlink} abgegeben.`,
+		review_due_title: 'Wie lief dein Trade?',
+		review_due_body: (peer, coin) =>
+			`Dein ${coin === '' ? '' : `${coin}-`}Trade mit @${peer} ist fertig. Tippe, um @${peer} zu bewerten.`
 	},
 	it: {
 		feedback_title: 'Nuova valutazione ricevuta',
@@ -129,7 +146,11 @@ const TABLE: Record<IndexerPushLocale, Record<PushStringKey, Template>> = {
 		order_title: 'Nuovo messaggio di scambio',
 		order_body: (sender) => `${sender} ha inviato un messaggio su uno dei tuoi ordini.`,
 		outbid_title: 'Sei stato superato',
-		outbid_body: (bidder, permlink) => `${bidder} ha fatto un\'offerta in evidenza più alta su ${permlink}.`
+		outbid_body: (bidder, permlink) =>
+			`${bidder} ha fatto un\'offerta in evidenza più alta su ${permlink}.`,
+		review_due_title: 'Com’è andato lo scambio?',
+		review_due_body: (peer, coin) =>
+			`Il tuo scambio ${coin === '' ? '' : `di ${coin} `}con @${peer} è concluso. Tocca per valutare @${peer}.`
 	},
 	pl: {
 		feedback_title: 'Nowa opinia',
@@ -140,7 +161,11 @@ const TABLE: Record<IndexerPushLocale, Record<PushStringKey, Template>> = {
 		order_title: 'Nowa wiadomość transakcyjna',
 		order_body: (sender) => `${sender} wysłał/a wiadomość dotyczącą jednej z twoich ofert.`,
 		outbid_title: 'Twoja oferta została przebita',
-		outbid_body: (bidder, permlink) => `${bidder} złożył/a wyższą ofertę wyróżnioną na ${permlink}.`
+		outbid_body: (bidder, permlink) =>
+			`${bidder} złożył/a wyższą ofertę wyróżnioną na ${permlink}.`,
+		review_due_title: 'Jak poszła transakcja?',
+		review_due_body: (peer, coin) =>
+			`Twoja transakcja ${coin === '' ? '' : `${coin} `}z @${peer} jest zakończona. Dotknij, aby ocenić @${peer}.`
 	},
 	ru: {
 		feedback_title: 'Получен новый отзыв',
@@ -151,7 +176,11 @@ const TABLE: Record<IndexerPushLocale, Record<PushStringKey, Template>> = {
 		order_title: 'Новое сообщение по сделке',
 		order_body: (sender) => `${sender} отправил(а) сообщение об одной из ваших ордеров.`,
 		outbid_title: 'Вашу ставку перебили',
-		outbid_body: (bidder, permlink) => `${bidder} разместил(а) более высокую ставку на ${permlink}.`
+		outbid_body: (bidder, permlink) =>
+			`${bidder} разместил(а) более высокую ставку на ${permlink}.`,
+		review_due_title: 'Как прошла сделка?',
+		review_due_body: (peer, coin) =>
+			`Ваша сделка ${coin === '' ? '' : `${coin} `}с @${peer} завершена. Нажмите, чтобы оценить @${peer}.`
 	},
 	fa: {
 		feedback_title: 'بازخورد جدید دریافت شد',
@@ -162,7 +191,11 @@ const TABLE: Record<IndexerPushLocale, Record<PushStringKey, Template>> = {
 		order_title: 'پیام معاملاتی جدید',
 		order_body: (sender) => `${sender} درباره یکی از سفارش‌های شما پیام فرستاد.`,
 		outbid_title: 'پیشنهاد شما رد شد',
-		outbid_body: (bidder, permlink) => `${bidder} پیشنهاد برجسته بالاتری روی ${permlink} ارائه داد.`
+		outbid_body: (bidder, permlink) =>
+			`${bidder} پیشنهاد برجسته بالاتری روی ${permlink} ارائه داد.`,
+		review_due_title: 'معامله چطور بود؟',
+		review_due_body: (peer, coin) =>
+			`معاملهٔ ${coin === '' ? '' : `${coin} `}شما با @${peer} تمام شد. برای امتیاز دادن به @${peer} بزنید.`
 	},
 	'zh-CN': {
 		feedback_title: '收到新评价',
@@ -173,7 +206,10 @@ const TABLE: Record<IndexerPushLocale, Record<PushStringKey, Template>> = {
 		order_title: '新交易消息',
 		order_body: (sender) => `${sender} 关于你的一个订单发来了消息。`,
 		outbid_title: '你的竞价已被超越',
-		outbid_body: (bidder, permlink) => `${bidder} 在 ${permlink} 上提交了更高的精选竞价。`
+		outbid_body: (bidder, permlink) => `${bidder} 在 ${permlink} 上提交了更高的精选竞价。`,
+		review_due_title: '交易顺利吗？',
+		review_due_body: (peer, coin) =>
+			`你与 @${peer} 的${coin === '' ? '' : ` ${coin} `}交易已完成。点按即可评价 @${peer}。`
 	},
 	'zh-HK': {
 		feedback_title: '收到新評價',
@@ -184,7 +220,10 @@ const TABLE: Record<IndexerPushLocale, Record<PushStringKey, Template>> = {
 		order_title: '新交易訊息',
 		order_body: (sender) => `${sender} 就你嘅一張訂單發咗條訊息。`,
 		outbid_title: '你嘅競價已被超越',
-		outbid_body: (bidder, permlink) => `${bidder} 喺 ${permlink} 上提交咗更高嘅精選競價。`
+		outbid_body: (bidder, permlink) => `${bidder} 喺 ${permlink} 上提交咗更高嘅精選競價。`,
+		review_due_title: '交易順利嗎？',
+		review_due_body: (peer, coin) =>
+			`你同 @${peer} 嘅${coin === '' ? '' : ` ${coin} `}交易已完成。撳一下就可以評價 @${peer}。`
 	}
 };
 
@@ -213,11 +252,7 @@ export function normalizeLocale(raw: string | null | undefined): IndexerPushLoca
 
 /** Look up and render a localized push string.  Throws on unknown
  *  key — that's a programmer error, not a runtime input. */
-export function localize(
-	locale: IndexerPushLocale,
-	key: PushStringKey,
-	...args: string[]
-): string {
+export function localize(locale: IndexerPushLocale, key: PushStringKey, ...args: string[]): string {
 	const tmpl = TABLE[locale][key];
 	return typeof tmpl === 'string' ? tmpl : tmpl(...args);
 }

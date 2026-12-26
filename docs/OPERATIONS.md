@@ -13195,6 +13195,7 @@ you have specifically configured), set
 | Subscribe endpoints | `apps/relay/src/api/push.ts` | `GET /v1/push/vapid-public-key`, `POST /v1/push/subscribe`, `POST /v1/push/unsubscribe` |
 | Push-sender worker | `apps/relay/src/policy/pushSender.ts` | Drains `push_pending` every `MORPHIT_RELAY_PUSH_POLL_INTERVAL_MS` (default 2 s) |
 | Indexer enqueue | per-handler in `apps/indexer/src/indexer/handlers/` | Each notify-worthy event writes a `push_pending` row |
+| Review reminders (v1.24.14) | `apps/indexer/src/indexer/reviewReminders.ts` | Every 5 minutes: whoever finished a trade and has not rated gets one, at most twice |
 | Service worker | `apps/web/src/service-worker.ts` | Decrypts pushes and shows OS notifications |
 | Client subscribe | `apps/web/src/lib/notifications/push.ts` | `pushManager.subscribe()` + relay registration |
 | UI | `NotificationSettings.svelte` | Subscribe / unsubscribe button + privacy radios |
@@ -15041,6 +15042,23 @@ one from someone she has blocked since. A
 failed send is retried twice, each on the next quarter hour at least five
 minutes later; a note that reached none of her apps does not count as one
 she was given.
+
+**Review reminders (v1.24.14).** The same apps also get a short reminder when
+a trade is done and she has not rated the other trader:
+
+> Your trade on Vigilante Trading is done. Rate the other trader here, it takes a second: https://vigilante.trading/es/chat?n=…
+
+It names nobody, on a shared quarter hour like every note, and its link opens
+that conversation with the rating card. A quarter of an hour or more after the
+trade was done, once more the next day, never a third time; one trade at a
+time, two hours apart at least; none while she has
+your site open, once she has sent a review, or about someone either of them
+blocked. It counts toward the 20 notes a day. Your indexer works out from the
+chain which trades are done (the order completed naming the other, the BLURT
+paid, or a review by the other side) and looks only at accounts that turned
+notifications on at your site. People with phone or browser notifications get
+the same reminder there (§42); *Settings → Notifications → Feedback* turns it
+off.
 
 **She can only choose the apps you set up here.** With none set up (and no
 addresses still saved from before), the card is not shown at all.

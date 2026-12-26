@@ -31,11 +31,11 @@
 
 	import { onDestroy, untrack } from 'svelte';
 	import {
+		isWaiting,
 		refusalWhy,
-		NOT_COUNTED_TEXT,
+		resendsByItself,
 		sentReviewsBy,
 		sentReviewsTick,
-		TRADE_TRANSFER_PROOF_FROM,
 		watchSentReview,
 		type SentReview,
 		type SentReviewVerdict
@@ -1569,19 +1569,11 @@
 								class="mt-2 text-xs font-semibold text-amber-700 dark:text-amber-400"
 								role="status"
 							>
-								{#if v?.kind === 'needs_transfer'}
-									{$_('profile.given_needs_transfer', {
-										values: { from: v.from, to: v.to, date: formatDayMonthTime(v.after) }
-									})}
-								{:else if v?.kind === 'later'}
-									{$_('profile.given_not_counted_later', {
-										values: { date: formatDayMonthTime(v.from) }
-									})}
-								{:else if v?.kind === 'refused' && refusalWhy(v.reason) !== 'other'}
-									<!-- v1.24.12: say why, and what would make it count. -->
-									{$_(NOT_COUNTED_TEXT[refusalWhy(v.reason) as 'conversation'].profile, {
-										values: { date: formatDayMonthTime(TRADE_TRANSFER_PROOF_FROM) }
-									})}
+								{#if v !== undefined && (isWaiting(v) || (v.kind === 'resend' && resendsByItself(r)))}
+									<!-- v1.24.14: the app sends it in again by itself. -->
+									{$_('profile.given_waiting')}
+								{:else if v?.kind === 'refused' && refusalWhy(v.reason) === 'duplicate'}
+									{$_('profile.given_not_counted_duplicate')}
 								{:else if v?.kind === 'refused'}
 									{$_('profile.given_not_counted')}
 								{:else if v?.kind === 'resend'}

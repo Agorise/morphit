@@ -16,6 +16,7 @@ import { ACCOUNT_NAME_RE } from '$lib/explorer/urlsCore';
 
 import type {
 	PartnersResponse,
+	ReviewsDueResponse,
 	AccountFeedbackResponse,
 	AccountFeedbackGivenResponse,
 	AccountOrdersResponse,
@@ -620,6 +621,19 @@ export function getPartners(
 ): Promise<Result<PartnersResponse>> {
 	return request<PartnersResponse>(`/v1/accounts/${encodeURIComponent(account)}/partners`, {
 		signal
+	});
+}
+
+/** GET /v1/accounts/:account/reviews-due (v1.24.14) — the account's finished
+ *  trades of the last two weeks and who has rated whom. An older instance
+ *  answers 404: callers show nothing. */
+export function getReviewsDue(
+	account: string,
+	signal?: AbortSignal
+): Promise<Result<ReviewsDueResponse>> {
+	return request<ReviewsDueResponse>(`/v1/accounts/${encodeURIComponent(account)}/reviews-due`, {
+		signal,
+		cache: 'no-store'
 	});
 }
 

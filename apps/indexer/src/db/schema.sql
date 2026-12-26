@@ -3861,3 +3861,37 @@ COMMENT ON COLUMN feedback.proven_by_transfer IS
 ALTER TABLE offline_notify_channels DROP CONSTRAINT IF EXISTS offline_notify_channels_channel_check;
 ALTER TABLE offline_notify_channels ADD CONSTRAINT offline_notify_channels_channel_check
     CHECK (channel IN ('email', 'matrix', 'xmpp', 'telegram', 'session', 'simplex', 'blurt'));
+
+-- ─── v80: review reminders (v1.24.14) ───
+-- (indexer/reviewReminders.ts, relay notify/.) Whoever finished a trade and has
+-- not sent a review is reminded, at most twice, on what they turned on. This
+-- node's own record of who was reminded of which trade; the notes waiting for
+-- the relay (one per trade, named only by on-chain-public data); and which
+-- links were such reminders, so one never counts as a note about a message.
+-- Local only: never in a snapshot or a backup.
+CREATE TABLE IF NOT EXISTS review_reminders (
+    account TEXT NOT NULL,
+    peer TEXT NOT NULL,
+    order_owner TEXT NOT NULL,
+    order_permlink TEXT NOT NULL,
+    sent INT NOT NULL DEFAULT 0,
+    last_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (account, peer, order_owner, order_permlink)
+);
+COMMENT ON TABLE review_reminders IS
+    'Who this node reminded to review which trade, and how often (v80). Local only.';
+CREATE TABLE IF NOT EXISTS offline_notify_review_pending (
+    account TEXT NOT NULL,
+    peer TEXT NOT NULL,
+    order_permlink TEXT NOT NULL,
+    due_at TIMESTAMPTZ NOT NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (account, peer, order_permlink)
+);
+CREATE INDEX IF NOT EXISTS offline_notify_review_pending_due_idx
+    ON offline_notify_review_pending (due_at);
+COMMENT ON TABLE offline_notify_review_pending IS
+    'Offline notes asking for a review, waiting their quarter hour (v80). Local only.';
+ALTER TABLE offline_notify_links ADD COLUMN IF NOT EXISTS for_review BOOLEAN NOT NULL DEFAULT FALSE;
+COMMENT ON COLUMN offline_notify_links.for_review IS
+    'The link of a review reminder, not of a note about a message (v80).';

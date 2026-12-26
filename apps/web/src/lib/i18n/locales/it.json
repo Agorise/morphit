@@ -446,7 +446,7 @@
 			"tab_empty_inbox": "Non c'è niente qui: le tue conversazioni sono contrassegnate o archiviate.",
 			"tab_empty_starred": "Nessuna conversazione contrassegnata. Tocca la stella di una conversazione per tenerla qui.",
 			"tab_empty_archived": "Nessuna conversazione archiviata.",
-			"review_not_counted_yet": "Non conta ancora",
+			"review_not_counted_yet": "Salvata, in attesa",
 			"review_not_counted": "Non conteggiata"
 		},
 		"block": {
@@ -851,13 +851,14 @@
 		"feedback": {
 			"leave_prompt": "Lascia recensione",
 			"sent_toast": "Recensione inviata",
-			"not_counted_later": "La tua recensione per @{peer} non conta ancora: le recensioni di un primo scambio contano dal {date}. Allora ti verrà chiesto qui di inviarla di nuovo.",
+			"saved": "La tua recensione per @{peer} è salvata. Comparirà sul suo profilo appena la blockchain conferma questo scambio. Morphit lo fa per te finché hai effettuato l'accesso.",
+			"saved_needs_peer": "Manca solo che @{peer} apra questa chat.",
+			"saved_needs_chat": "Servono almeno 2 messaggi per parte nella vostra chat, a 15 minuti o più di distanza.",
+			"saved_needs_transfer": "Serve un trasferimento di almeno 50 BLURT da @{from} a @{to}.",
+			"now_counted": "La tua recensione per @{peer} è ora sul suo profilo.",
 			"not_counted": "La tua recensione per @{peer} non è stata conteggiata: gli indicizzatori non l'hanno accettata.",
-			"not_counted_conversation": "La tua recensione per @{peer} non è stata conteggiata: la blockchain non mostra che voi due abbiate fatto uno scambio. Conta dopo almeno 2 messaggi per parte nella vostra chat, a 15 minuti o più di distanza, oppure, dal {date}, quando dopo la pubblicazione dell'annuncio sono stati inviati BLURT tra voi e avete parlato di quell'annuncio. Allora ti verrà chiesto qui di inviarla di nuovo.",
-			"not_counted_order": "La tua recensione per @{peer} non è stata conteggiata: l'annuncio che cita non è ancora uno scambio che la blockchain collega a voi due. Un primo annuncio gratuito conta quando il suo proprietario lo completa indicando l'altro come partner di scambio; qualsiasi altro annuncio, quando la sua commissione di pubblicazione è verificata e ne avete parlato in questa chat. Allora ti verrà chiesto qui di inviarla di nuovo.",
 			"not_counted_duplicate": "Hai già recensito @{peer} per questo scambio; conta la tua prima recensione.",
-			"resend_now": "La tua recensione precedente per @{peer} non è stata conteggiata, ma ora lo sarebbe: inviala di nuovo.",
-			"not_counted_needs_transfer": "La tua recensione per @{peer} non conta ancora. La recensione di un primo scambio conta quando @{from} ha inviato a @{to} almeno 50 BLURT in un unico trasferimento dal {date}; allora ti verrà chiesto qui di inviarla di nuovo."
+			"resend_now": "La tua recensione precedente per @{peer} non è stata conteggiata, ma ora lo sarebbe: inviala di nuovo."
 		},
 		"system": {
 			"order_settled_elsewhere": "Grazie per l'interesse dimostrato per questo ordine. Ho ormai completato questo scambio con un altro commerciante, quindi non è più disponibile. Mi dispiace che non sia andata a buon fine questa volta — apprezzo molto il tuo interesse e spero che potremo commerciare in futuro."
@@ -1727,7 +1728,7 @@
 			},
 			"offline_notifications": {
 				"q": "Come funzionano le notifiche offline, e come resta privato il mio indirizzo?",
-				"a": "Se qualcuno ti manda un messaggio in chat mentre non ci sei, {brand} può mandarti un breve avviso su un'app che usi già, così non te lo perdi. È spento finché non lo accendi, in **Impostazioni → Notifiche offline**.\n\n**Come attivarlo.** Scegli una delle app offerte da questo sito: Matrix, Session, SimpleX, XMPP, Telegram o email. Ogni sito sceglie quali offrire. Scrivi il tuo indirizzo per quell'app e ti mandiamo lì un codice. Scrivi il codice, ed è attivo. Con Telegram e SimpleX funziona al contrario: sei tu a mandare un codice al nostro bot (la scheda mostra come). Il codice dimostra che l'indirizzo è tuo, così nessuno può iscrivere qualcun altro.\n\n**Anche su Blurt.** Gli avvisi possono arrivare anche al tuo account Blurt (attivo di default appena un'altra app è attiva; togli la spunta per fermarlo): un trasferimento di 0,001 BLURT, pagato dal sito, con l'avviso come memo. Blurt è pubblico: chiunque può vedere che il sito ti ha inviato un avviso, e quando. Mai chi ha scritto né cosa.\n\n**Cosa dice l'avviso.** Solo \"Qualcuno ti ha appena inviato un messaggio in chat su {brand}\", con un link. Non dice mai chi ha scritto né cosa. Il link apre quella conversazione, e solo per te; se qualcun altro lo trova, non gli apre niente. Smette di funzionare dopo 7 giorni.\n\n**Quando arriva.** Non subito: tra 10 e 60 minuti dopo il messaggio, e sempre all'ora esatta, e un quarto, e mezza o meno un quarto. (Il perché è spiegato più sotto.) Non ti arriva se sei già sul sito, né dopo che hai letto la conversazione o risposto. Ricevi un avviso per conversazione finché non la guardi, e al massimo uno al giorno da qualcuno a cui non hai mai scritto.\n\n**Come resta privato il tuo indirizzo.**\n• È salvato cifrato, e la chiave che lo apre è tenuta separata dal database. Una copia del database, da sola, non apre niente.\n• Non viene mai mostrato a nessuno. Non è sul tuo profilo, le persone con cui scambi non lo vedono e non viene mai condiviso con altri siti. Una volta salvato, perfino tu vedi solo \"Attivo\".\n• È escluso dai backup e dai log del sito.\n• Solo tu puoi aggiungerlo o cambiarlo, perché ogni modifica è firmata con la tua chiave.\n• **Disattiva** toglie un'app; **Cancella tutti i miei indirizzi** toglie tutto. Il tuo indirizzo viene cancellato subito. Se il sito smette di offrire un'app, gli indirizzi salvati per quella vengono cancellati, oppure la scheda mostra un pulsante per cancellare il tuo.\n\n**La parte onesta.**\n• L'app che ti porta l'avviso può leggerlo, come qualsiasi messaggio che ricevi lì: può vedere che usi questo sito e quando è arrivato un avviso, mai chi ha scritto né cosa. Solo Session e SimpleX lo cifrano end-to-end. Per questo gli avvisi partono dopo un'attesa casuale, a orari comuni a tutti: in base al momento in cui ne arriva uno è molto più difficile capire a quale messaggio di chat si riferisca.\n• Per consegnare un avviso, il servizio con cui il sito lo invia (il suo account email, Matrix, XMPP, Session, SimpleX o Telegram) deve ricevere il tuo indirizzo, come per qualsiasi messaggio che ti viene inviato.\n• Le persone che gestiscono questo sito gestiscono anche il server che tiene la chiave, quindi affidi loro il tuo indirizzo, come a qualsiasi servizio a cui dai un indirizzo. Niente sul sito glielo mostra, ma chi controlla il server potrebbe arrivarci.\n\n**Consiglio:** per la massima privacy, usa un indirizzo che non usi per nient'altro. Session e SimpleX non chiedono né numero di telefono né indirizzo email."
+				"a": "Se qualcuno ti manda un messaggio in chat mentre non ci sei, {brand} può mandarti un breve avviso su un'app che usi già, così non te lo perdi. È spento finché non lo accendi, in **Impostazioni → Notifiche offline**. Ti ricorda anche, al massimo due volte, di valutare uno scambio concluso.\n\n**Come attivarlo.** Scegli una delle app offerte da questo sito: Matrix, Session, SimpleX, XMPP, Telegram o email. Ogni sito sceglie quali offrire. Scrivi il tuo indirizzo per quell'app e ti mandiamo lì un codice. Scrivi il codice, ed è attivo. Con Telegram e SimpleX funziona al contrario: sei tu a mandare un codice al nostro bot (la scheda mostra come). Il codice dimostra che l'indirizzo è tuo, così nessuno può iscrivere qualcun altro.\n\n**Anche su Blurt.** Gli avvisi possono arrivare anche al tuo account Blurt (attivo di default appena un'altra app è attiva; togli la spunta per fermarlo): un trasferimento di 0,001 BLURT, pagato dal sito, con l'avviso come memo. Blurt è pubblico: chiunque può vedere che il sito ti ha inviato un avviso, e quando. Mai chi ha scritto né cosa.\n\n**Cosa dice l'avviso.** Solo \"Qualcuno ti ha appena inviato un messaggio in chat su {brand}\", con un link. Non dice mai chi ha scritto né cosa. Il link apre quella conversazione, e solo per te; se qualcun altro lo trova, non gli apre niente. Smette di funzionare dopo 7 giorni.\n\n**Quando arriva.** Non subito: tra 10 e 60 minuti dopo il messaggio, e sempre all'ora esatta, e un quarto, e mezza o meno un quarto. (Il perché è spiegato più sotto.) Non ti arriva se sei già sul sito, né dopo che hai letto la conversazione o risposto. Ricevi un avviso per conversazione finché non la guardi, e al massimo uno al giorno da qualcuno a cui non hai mai scritto.\n\n**Come resta privato il tuo indirizzo.**\n• È salvato cifrato, e la chiave che lo apre è tenuta separata dal database. Una copia del database, da sola, non apre niente.\n• Non viene mai mostrato a nessuno. Non è sul tuo profilo, le persone con cui scambi non lo vedono e non viene mai condiviso con altri siti. Una volta salvato, perfino tu vedi solo \"Attivo\".\n• È escluso dai backup e dai log del sito.\n• Solo tu puoi aggiungerlo o cambiarlo, perché ogni modifica è firmata con la tua chiave.\n• **Disattiva** toglie un'app; **Cancella tutti i miei indirizzi** toglie tutto. Il tuo indirizzo viene cancellato subito. Se il sito smette di offrire un'app, gli indirizzi salvati per quella vengono cancellati, oppure la scheda mostra un pulsante per cancellare il tuo.\n\n**La parte onesta.**\n• L'app che ti porta l'avviso può leggerlo, come qualsiasi messaggio che ricevi lì: può vedere che usi questo sito e quando è arrivato un avviso, mai chi ha scritto né cosa. Solo Session e SimpleX lo cifrano end-to-end. Per questo gli avvisi partono dopo un'attesa casuale, a orari comuni a tutti: in base al momento in cui ne arriva uno è molto più difficile capire a quale messaggio di chat si riferisca.\n• Per consegnare un avviso, il servizio con cui il sito lo invia (il suo account email, Matrix, XMPP, Session, SimpleX o Telegram) deve ricevere il tuo indirizzo, come per qualsiasi messaggio che ti viene inviato.\n• Le persone che gestiscono questo sito gestiscono anche il server che tiene la chiave, quindi affidi loro il tuo indirizzo, come a qualsiasi servizio a cui dai un indirizzo. Niente sul sito glielo mostra, ma chi controlla il server potrebbe arrivarci.\n\n**Consiglio:** per la massima privacy, usa un indirizzo che non usi per nient'altro. Session e SimpleX non chiedono né numero di telefono né indirizzo email."
 			},
 			"chat_key_changed": {
 				"q": "Cosa significa \"Non abbiamo potuto inviare in sicurezza\"?",
@@ -2021,14 +2022,23 @@
 	"feedback_reminder": {
 		"aria_label": "Promemoria recensioni in attesa",
 		"heading": "{count, plural, one {Hai una recensione da lasciare} other {Hai # recensioni da lasciare}}",
-		"subheading": "Le tue controparti hanno già recensito queste operazioni. Ricambiare costruisce la tua reputazione e la loro.",
+		"subheading": "Questi scambi sono conclusi. Una recensione richiede un secondo e aiuta entrambi.",
 		"row_intro": "",
 		"row_after_name": "{hours, plural, =0 {ti ha recensito meno di un'ora fa} one {ti ha recensito # ora fa} other {ti ha recensito # ore fa}}",
+		"row_done": "e tu avete concluso questo scambio",
 		"row_order_label": "Annuncio",
 		"cta_inline": "Lascia recensione",
 		"cta_navigate": "Vai all'annuncio",
 		"notif_title": "Promemoria amichevole — lasciare una recensione?",
 		"notif_body": "{counterparty} ti ha recensito {hours} ore fa. Tocca per ricambiare."
+	},
+	"rate_bar": {
+		"aria": "Valuta il tuo ultimo scambio",
+		"question": "Com’è andato il tuo scambio di {asset} con @{peer}?",
+		"question_goods": "Com’è andato il tuo scambio con @{peer}?",
+		"order": "Vedi l’ordine",
+		"star": "Dai {n, plural, one {# stella} other {# stelle}} a @{peer}",
+		"later": "Più tardi"
 	},
 	"feedback_response": {
 		"form": {
@@ -4026,15 +4036,12 @@
 		"average_rating_detail": "Valutazione media: {avg}",
 		"feedback_all_excluded": "Le recensioni qui sotto non sono incluse in questo punteggio: gli account che le hanno lasciate sono stati segnalati dai nostri controlli anti-autoscambio.",
 		"headline_is_average": "Valutazione media",
-		"given_not_counted_later": "Non conta ancora: le recensioni di un primo scambio contano dal {date}. Allora inviala di nuovo dalla chat.",
+		"given_waiting": "Salvata. Conterà appena la blockchain conferma questo scambio. Morphit lo fa per te finché hai effettuato l'accesso.",
 		"given_not_counted": "Non conteggiata: gli indicizzatori non l'hanno accettata.",
-		"given_not_counted_conversation": "Non conteggiata: la blockchain non mostra che voi due abbiate fatto uno scambio (almeno 2 messaggi per parte, a 15 minuti o più di distanza, oppure, dal {date}, BLURT inviati tra voi per l'annuncio). Inviala di nuovo dalla chat quando lo mostrerà.",
-		"given_not_counted_order": "Non conteggiata: l'annuncio che cita non è ancora uno scambio tra voi due (completato indicando te, o con la commissione di pubblicazione verificata). Inviala di nuovo dalla chat quando lo sarà.",
 		"given_not_counted_duplicate": "Non conteggiata: hai già recensito questo scambio, e conta la prima recensione.",
 		"given_send_again": "Non conta ancora, ma ora può contare: inviala di nuovo dalla chat.",
 		"given_pending": "Inviata. Non è ancora nell'elenco degli indicizzatori.",
-		"given_open_chat": "Apri la chat",
-		"given_needs_transfer": "Non conta ancora: conterà quando @{from} avrà inviato a @{to} almeno 50 BLURT in un unico trasferimento dal {date}. Allora inviala di nuovo dalla chat."
+		"given_open_chat": "Apri la chat"
 	},
 	"relative_time": {
 		"descriptive": {
@@ -4510,7 +4517,7 @@
 			"category_chat_label": "Messaggi chat",
 			"category_chat_help": "Nuovo messaggio in una chat di trade attiva. Raggruppato: 3 messaggi in 30 secondi è una notifica.",
 			"category_feedback_label": "Feedback",
-			"category_feedback_help": "Qualcuno ti ha lasciato feedback, o ha risposto al feedback che gli hai lasciato.",
+			"category_feedback_help": "Qualcuno ti ha lasciato feedback, ha risposto al feedback che gli hai lasciato, oppure uno scambio è concluso e non l'hai ancora valutato.",
 			"channel_heading": "Come dirtelo?",
 			"channel_ambient_label": "Barra del titolo + badge favicon",
 			"channel_ambient_help": "Sempre attivo. Zero permessi, mai sonoro. Funziona sulla tab che stai guardando.",
@@ -4924,7 +4931,7 @@
 		"profile_load_failed": "Non è stato possibile caricare il tuo profilo pubblicato, quindi la pubblicazione delle modifiche è in pausa: un campo che questa pagina non ha caricato verrebbe inviato vuoto e cancellato. Puoi comunque salvare su questo dispositivo.",
 		"offline_notify": {
 			"title": "Notifiche offline",
-			"intro": "Quando qualcuno ti invia un messaggio in chat mentre non ci sei, {site} può mandarti un breve avviso su una delle app qui sotto. L'avviso dice solo che qualcuno ti ha scritto, con un link per leggerlo: mai chi ha scritto né cosa ha detto.",
+			"intro": "Quando qualcuno ti invia un messaggio in chat mentre non ci sei, {site} può mandarti un breve avviso su una delle app qui sotto. L'avviso dice solo che qualcuno ti ha scritto, con un link per leggerlo: mai chi ha scritto né cosa ha detto. Ti ricorda anche, al massimo due volte, di valutare uno scambio concluso.",
 			"privacy_title": "I tuoi indirizzi restano privati",
 			"privacy": "Li conserva {site}, cifrati, e li usa solo per questi avvisi. Per consegnare un avviso, il servizio con cui il sito lo invia deve ricevere il tuo indirizzo. Non compaiono mai sul tuo profilo, non vengono mai mostrati a nessuno (nemmeno qui, una volta salvati) e non vengono mai condivisi con altri siti. Cancellali quando vuoi.",
 			"tip": "Per la massima privacy, usa un indirizzo che non usi per nient'altro.",

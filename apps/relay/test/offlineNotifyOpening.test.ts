@@ -207,6 +207,7 @@ describe.skipIf(!DB_TESTS)('offline notices: the store opens once the migration 
 
 		// The indexer's v71 migration lands.
 		await d.admin.query(schemaSection(71));
+		await d.admin.query(schemaSection(80));
 		await vi.waitFor(() => expect(opened).toBe(1), { timeout: 3000 });
 		expect(logged.some((l) => l.event === 'offline_notify_on')).toBe(true);
 		expect(await stored()).toBe(true);

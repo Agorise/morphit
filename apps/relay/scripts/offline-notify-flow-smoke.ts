@@ -38,6 +38,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
+import { schemaSection } from '../test/notifyDb.ts';
 import { Hono } from 'hono';
 import { PrivateKey } from '@beblurt/dblurt';
 import type { Database } from '../src/db/pool.ts';
@@ -89,6 +90,7 @@ await admin.query(
 	`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path = ${SCHEMA}`
 );
 await admin.query(v69);
+await admin.query(schemaSection(80)); // review reminders (v1.24.14)
 // The two chain-derived tables the worker reads (columns it uses).
 await admin.query(
 	`CREATE TABLE chat_messages (sender TEXT NOT NULL, recipient TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL,

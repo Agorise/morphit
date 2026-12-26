@@ -45,7 +45,7 @@
  */
 
 import { browser } from '$app/environment';
-import { verifyBlurtTransfer } from '$lib/chat/blurtVerify';
+import { verifyBlurtTransfer, type VerifyResult } from '$lib/chat/blurtVerify';
 import { getTradeState, recordVerification, tradeKey } from '$lib/trades/tradeStatus';
 import { triggerBalanceRefresh } from '$lib/balance/bus';
 
@@ -127,13 +127,28 @@ export function triggerBlurtVerification(args: VerifyTriggerArgs): void {
 
 	const startedAt = Date.now();
 	const attempt = (): void => {
-		void verifyBlurtTransfer(args.txid, {
-			recipient: args.recipient,
-			sender: args.sender,
-			amountBlurt: expectedAmount,
-			memo: expectedMemo,
-			...(args.block !== undefined ? { block: args.block } : {})
-		})
+		const look = (amountBlurt: number): Promise<VerifyResult> =>
+			verifyBlurtTransfer(args.txid, {
+				recipient: args.recipient,
+				sender: args.sender,
+				amountBlurt,
+				memo: expectedMemo,
+				...(args.block !== undefined ? { block: args.block } : {})
+			});
+		let paid = expectedAmount;
+		void look(expectedAmount)
+			.then((r) => {
+				// v1.24.14: MORE than was asked ("I sent you a little extra") is the
+				// payment, not a mistake to warn about. Looked at again with the
+				// amount received, so payer, account and memo are still checked.
+				const got =
+					r.kind === 'mismatch' && r.field === 'amount' && r.received !== undefined
+						? Number(r.received)
+						: NaN;
+				if (!(got > expectedAmount)) return r;
+				paid = got;
+				return look(got);
+			})
 			.then((r) => {
 				// not_found / rpc_error right after broadcast just means the tx
 				// hasn't been included + indexed yet — retry within the window
@@ -151,7 +166,10 @@ export function triggerBlurtVerification(args: VerifyTriggerArgs): void {
 					orderPermlink: args.orderPermlink,
 					verifyResult: r,
 					counterparty,
-					amountConfirmed
+					amountConfirmed,
+					txid: args.txid,
+					amount: paid,
+					incoming: args.direction === 'incoming'
 				});
 				// When the chain confirms the transfer landed, the recipient's
 				// BLURT balance has just changed. Nudge any visible balance card to

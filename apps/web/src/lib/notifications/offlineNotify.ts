@@ -402,7 +402,13 @@ export async function cancelChange(channel: OfflineChannel): Promise<void> {
  *  open (expired, someone else's, malformed), or "not right now" (the relay
  *  was busy or unreachable, or she was locked): then the link is kept. */
 export type NoticeLinkResult =
-	| { readonly kind: 'ok'; readonly peer: string; readonly order: string | null }
+	| {
+			readonly kind: 'ok';
+			readonly peer: string;
+			readonly order: string | null;
+			/** v1.24.14: a review reminder's link: open the rating card. */
+			readonly rate?: boolean;
+	  }
 	| { readonly kind: 'gone' }
 	| { readonly kind: 'retry' };
 
@@ -422,7 +428,8 @@ export async function openNoticeLink(token: string): Promise<NoticeLinkResult> {
 	return {
 		kind: 'ok',
 		peer,
-		order: typeof order === 'string' && order !== '' ? order.slice(0, 256) : null
+		order: typeof order === 'string' && order !== '' ? order.slice(0, 256) : null,
+		...(r.body.rate === true ? { rate: true } : {})
 	};
 }
 

@@ -446,7 +446,7 @@
 			"tab_empty_inbox": "Hier ist nichts: Deine Unterhaltungen sind markiert oder archiviert.",
 			"tab_empty_starred": "Keine markierten Unterhaltungen. Tippe auf den Stern einer Unterhaltung, um sie hier zu behalten.",
 			"tab_empty_archived": "Keine archivierten Unterhaltungen.",
-			"review_not_counted_yet": "Zählt noch nicht",
+			"review_not_counted_yet": "Gespeichert, wartet",
 			"review_not_counted": "Nicht gezählt"
 		},
 		"block": {
@@ -851,13 +851,14 @@
 		"feedback": {
 			"leave_prompt": "Bewertung abgeben",
 			"sent_toast": "Bewertung gesendet",
-			"not_counted_later": "Deine Bewertung für @{peer} zählt noch nicht: Bewertungen eines ersten Trades zählen ab dem {date}. Dann wirst du hier gebeten, sie erneut zu senden.",
+			"saved": "Deine Bewertung für @{peer} ist gespeichert. Sie erscheint im Profil, sobald die Blockchain diesen Trade bestätigt. Morphit erledigt das für dich, solange du angemeldet bist.",
+			"saved_needs_peer": "Es fehlt nur noch, dass @{peer} diesen Chat öffnet.",
+			"saved_needs_chat": "Dafür braucht es mindestens 2 Nachrichten in jede Richtung in eurem Chat, im Abstand von 15 Minuten oder mehr.",
+			"saved_needs_transfer": "Dafür braucht es eine Überweisung von mindestens 50 BLURT von @{from} an @{to}.",
+			"now_counted": "Deine Bewertung für @{peer} steht jetzt im Profil.",
 			"not_counted": "Deine Bewertung für @{peer} wurde nicht gezählt: Die Indexer haben sie nicht angenommen.",
-			"not_counted_conversation": "Deine Bewertung für @{peer} wurde nicht gezählt: Die Blockchain zeigt nicht, dass ihr beide gehandelt habt. Sie zählt nach mindestens 2 Nachrichten in jede Richtung in eurem Chat, mindestens 15 Minuten auseinander, oder ab dem {date}, sobald nach dem Einstellen des Auftrags BLURT zwischen euch gesendet wurde und ihr über diesen Auftrag gesprochen habt. Dann wirst du hier gebeten, sie erneut zu senden.",
-			"not_counted_order": "Deine Bewertung für @{peer} wurde nicht gezählt: Der genannte Auftrag ist noch kein Trade, den die Blockchain euch beiden zuordnet. Ein kostenloser erster Auftrag zählt, sobald sein Besitzer ihn abschließt und den anderen als Handelspartner nennt; jeder andere Auftrag, sobald seine Inseratgebühr bestätigt ist und ihr in diesem Chat darüber gesprochen habt. Dann wirst du hier gebeten, sie erneut zu senden.",
 			"not_counted_duplicate": "Du hast @{peer} für diesen Trade schon bewertet; deine erste Bewertung ist die, die zählt.",
-			"resend_now": "Deine frühere Bewertung für @{peer} hat nicht gezählt, jetzt würde sie es: Bitte sende sie erneut.",
-			"not_counted_needs_transfer": "Deine Bewertung für @{peer} zählt noch nicht. Die Bewertung eines ersten Trades zählt, sobald @{from} an @{to} ab dem {date} mindestens 50 BLURT in einer einzigen Überweisung gesendet hat; dann wirst du hier gebeten, sie erneut zu senden."
+			"resend_now": "Deine frühere Bewertung für @{peer} hat nicht gezählt, jetzt würde sie es: Bitte sende sie erneut."
 		},
 		"system": {
 			"order_settled_elsewhere": "Vielen Dank für Ihr Interesse an diesem Angebot. Ich habe diesen Handel inzwischen mit einem anderen Händler abgeschlossen, daher ist es nicht mehr verfügbar. Es tut mir leid, dass es diesmal nicht geklappt hat — ich weiß Ihr Interesse sehr zu schätzen und hoffe, dass wir in Zukunft handeln können."
@@ -1727,7 +1728,7 @@
 			},
 			"offline_notifications": {
 				"q": "Wie funktionieren Offline-Benachrichtigungen, und wie bleibt meine Adresse privat?",
-				"a": "Wenn dir jemand eine Chat-Nachricht schickt, während du weg bist, kann dir {brand} einen kurzen Hinweis in einer App schicken, die du schon nutzt — damit du sie nicht verpasst. Das ist aus, bis du es einschaltest, unter **Einstellungen → Offline-Benachrichtigungen**.\n\n**Einschalten.** Wähle eine der Apps, die diese Seite anbietet: Matrix, Session, SimpleX, XMPP, Telegram oder E-Mail. Jede Seite entscheidet selbst, welche sie anbietet. Gib deine Adresse für diese App ein, und wir schicken dir einen Code dorthin. Gib den Code ein, und es ist an. Bei Telegram und SimpleX geht es andersherum: Du schickst unserem Bot einen Code (die Karte zeigt, wie). Der Code beweist, dass die Adresse dir gehört — so kann niemand eine andere Person anmelden.\n\n**Auch auf Blurt.** Hinweise können auch an dein Blurt-Konto gehen (standardmäßig an, sobald eine andere App an ist; Häkchen weg zum Beenden): eine Überweisung von 0,001 BLURT, bezahlt von der Seite, mit dem Hinweis als Memo. Blurt ist öffentlich: Jeder sieht, dass die Seite dir einen Hinweis geschickt hat, und wann. Nie, wer geschrieben hat oder was.\n\n**Was im Hinweis steht.** Nur „Jemand hat dir gerade eine Chat-Nachricht auf {brand} geschickt“, mit einem Link. Er sagt nie, wer geschrieben hat oder was. Der Link öffnet dieses Gespräch, und zwar nur für dich; wer ihn sonst in die Hände bekommt, bekommt nichts zu sehen. Nach 7 Tagen funktioniert er nicht mehr.\n\n**Wann er kommt.** Nicht sofort: 10 bis 60 Minuten nach der Nachricht, und immer zur vollen Stunde, um Viertel nach, um halb oder um Viertel vor. (Warum, steht weiter unten.) Du bekommst keinen, wenn du schon auf der Seite bist oder wenn du das Gespräch gelesen oder geantwortet hast. Du bekommst einen Hinweis pro Gespräch, bis du es dir ansiehst, und höchstens einen am Tag von jemandem, dem du noch nie geschrieben hast.\n\n**So bleibt deine Adresse privat.**\n• Sie wird verschlüsselt gespeichert, und der Schlüssel dazu liegt getrennt von der Datenbank. Eine Kopie der Datenbank allein öffnet nichts.\n• Sie wird niemandem gezeigt. Sie steht nicht in deinem Profil, die Leute, mit denen du handelst, sehen sie nicht, und sie wird nie an andere Seiten weitergegeben. Sobald sie gespeichert ist, siehst sogar du nur „An“.\n• Sie bleibt aus den Backups und Protokollen der Seite heraus.\n• Nur du kannst sie hinzufügen oder ändern, denn jede Änderung wird mit deinem Schlüssel signiert.\n• **Ausschalten** entfernt eine App; **Alle meine Adressen löschen** entfernt alles. Deine Adresse wird sofort gelöscht. Wenn die Seite eine App nicht mehr anbietet, werden die dafür gespeicherten Adressen gelöscht, oder die Karte zeigt einen Knopf, um deine zu löschen.\n\n**Der ehrliche Teil.**\n• Die App, die dir den Hinweis bringt, kann ihn lesen, genau wie jede Nachricht, die du dort bekommst: Sie sieht, dass du diese Seite nutzt und wann ein Hinweis kam, aber nie, wer geschrieben hat oder was. Nur bei Session und SimpleX ist er Ende-zu-Ende-verschlüsselt. Deshalb gehen Hinweise nach einer zufälligen Wartezeit raus, zu Zeiten, die alle teilen: Aus dem Moment, in dem einer ankommt, lässt sich viel schwerer ablesen, um welche Chat-Nachricht es ging.\n• Um einen Hinweis zuzustellen, muss der Dienst, über den die Seite ihn verschickt (ihr E-Mail-, Matrix-, XMPP-, Session-, SimpleX- oder Telegram-Konto), deine Adresse bekommen, wie bei jeder Nachricht, die man dir schickt.\n• Die Leute, die diese Seite betreiben, betreiben auch den Server mit dem Schlüssel — du vertraust ihnen deine Adresse also an, wie jedem Dienst, dem du eine Adresse gibst. Nichts auf der Seite zeigt sie ihnen, aber wer den Server kontrolliert, könnte an sie herankommen.\n\n**Tipp:** Für größtmögliche Privatsphäre nimm eine Adresse, die du für nichts anderes benutzt. Session und SimpleX brauchen überhaupt keine Telefonnummer und keine E-Mail-Adresse."
+				"a": "Wenn dir jemand eine Chat-Nachricht schickt, während du weg bist, kann dir {brand} einen kurzen Hinweis in einer App schicken, die du schon nutzt — damit du sie nicht verpasst. Das ist aus, bis du es einschaltest, unter **Einstellungen → Offline-Benachrichtigungen**. Außerdem erinnert dich {brand} höchstens zweimal daran, einen fertigen Trade zu bewerten.\n\n**Einschalten.** Wähle eine der Apps, die diese Seite anbietet: Matrix, Session, SimpleX, XMPP, Telegram oder E-Mail. Jede Seite entscheidet selbst, welche sie anbietet. Gib deine Adresse für diese App ein, und wir schicken dir einen Code dorthin. Gib den Code ein, und es ist an. Bei Telegram und SimpleX geht es andersherum: Du schickst unserem Bot einen Code (die Karte zeigt, wie). Der Code beweist, dass die Adresse dir gehört — so kann niemand eine andere Person anmelden.\n\n**Auch auf Blurt.** Hinweise können auch an dein Blurt-Konto gehen (standardmäßig an, sobald eine andere App an ist; Häkchen weg zum Beenden): eine Überweisung von 0,001 BLURT, bezahlt von der Seite, mit dem Hinweis als Memo. Blurt ist öffentlich: Jeder sieht, dass die Seite dir einen Hinweis geschickt hat, und wann. Nie, wer geschrieben hat oder was.\n\n**Was im Hinweis steht.** Nur „Jemand hat dir gerade eine Chat-Nachricht auf {brand} geschickt“, mit einem Link. Er sagt nie, wer geschrieben hat oder was. Der Link öffnet dieses Gespräch, und zwar nur für dich; wer ihn sonst in die Hände bekommt, bekommt nichts zu sehen. Nach 7 Tagen funktioniert er nicht mehr.\n\n**Wann er kommt.** Nicht sofort: 10 bis 60 Minuten nach der Nachricht, und immer zur vollen Stunde, um Viertel nach, um halb oder um Viertel vor. (Warum, steht weiter unten.) Du bekommst keinen, wenn du schon auf der Seite bist oder wenn du das Gespräch gelesen oder geantwortet hast. Du bekommst einen Hinweis pro Gespräch, bis du es dir ansiehst, und höchstens einen am Tag von jemandem, dem du noch nie geschrieben hast.\n\n**So bleibt deine Adresse privat.**\n• Sie wird verschlüsselt gespeichert, und der Schlüssel dazu liegt getrennt von der Datenbank. Eine Kopie der Datenbank allein öffnet nichts.\n• Sie wird niemandem gezeigt. Sie steht nicht in deinem Profil, die Leute, mit denen du handelst, sehen sie nicht, und sie wird nie an andere Seiten weitergegeben. Sobald sie gespeichert ist, siehst sogar du nur „An“.\n• Sie bleibt aus den Backups und Protokollen der Seite heraus.\n• Nur du kannst sie hinzufügen oder ändern, denn jede Änderung wird mit deinem Schlüssel signiert.\n• **Ausschalten** entfernt eine App; **Alle meine Adressen löschen** entfernt alles. Deine Adresse wird sofort gelöscht. Wenn die Seite eine App nicht mehr anbietet, werden die dafür gespeicherten Adressen gelöscht, oder die Karte zeigt einen Knopf, um deine zu löschen.\n\n**Der ehrliche Teil.**\n• Die App, die dir den Hinweis bringt, kann ihn lesen, genau wie jede Nachricht, die du dort bekommst: Sie sieht, dass du diese Seite nutzt und wann ein Hinweis kam, aber nie, wer geschrieben hat oder was. Nur bei Session und SimpleX ist er Ende-zu-Ende-verschlüsselt. Deshalb gehen Hinweise nach einer zufälligen Wartezeit raus, zu Zeiten, die alle teilen: Aus dem Moment, in dem einer ankommt, lässt sich viel schwerer ablesen, um welche Chat-Nachricht es ging.\n• Um einen Hinweis zuzustellen, muss der Dienst, über den die Seite ihn verschickt (ihr E-Mail-, Matrix-, XMPP-, Session-, SimpleX- oder Telegram-Konto), deine Adresse bekommen, wie bei jeder Nachricht, die man dir schickt.\n• Die Leute, die diese Seite betreiben, betreiben auch den Server mit dem Schlüssel — du vertraust ihnen deine Adresse also an, wie jedem Dienst, dem du eine Adresse gibst. Nichts auf der Seite zeigt sie ihnen, aber wer den Server kontrolliert, könnte an sie herankommen.\n\n**Tipp:** Für größtmögliche Privatsphäre nimm eine Adresse, die du für nichts anderes benutzt. Session und SimpleX brauchen überhaupt keine Telefonnummer und keine E-Mail-Adresse."
 			},
 			"chat_key_changed": {
 				"q": "Was bedeutet \"Konnten nicht sicher senden\"?",
@@ -2021,14 +2022,23 @@
 	"feedback_reminder": {
 		"aria_label": "Erinnerungen an ausstehende Bewertungen",
 		"heading": "{count, plural, one {Du hast eine ausstehende Bewertung} other {Du hast # ausstehende Bewertungen}}",
-		"subheading": "Deine Gegenparteien haben diese Trades bereits bewertet. Erwidern baut deinen und ihren Ruf auf.",
+		"subheading": "Diese Trades sind fertig. Eine Bewertung dauert nur eine Sekunde und hilft euch beiden.",
 		"row_intro": "",
 		"row_after_name": "{hours, plural, =0 {hat dich vor weniger als einer Stunde bewertet} one {hat dich vor # Stunde bewertet} other {hat dich vor # Stunden bewertet}}",
+		"row_done": "und du habt diesen Trade abgeschlossen",
 		"row_order_label": "Auftrag",
 		"cta_inline": "Bewertung abgeben",
 		"cta_navigate": "Zum Auftrag",
 		"notif_title": "Freundliche Erinnerung — Bewertung abgeben?",
 		"notif_body": "{counterparty} hat dich vor {hours} Stunden bewertet. Tippen, um zu erwidern."
+	},
+	"rate_bar": {
+		"aria": "Bewerte deinen letzten Trade",
+		"question": "Wie lief dein {asset}-Trade mit @{peer}?",
+		"question_goods": "Wie lief dein Trade mit @{peer}?",
+		"order": "Order ansehen",
+		"star": "@{peer} {n, plural, one {# Stern} other {# Sterne}} geben",
+		"later": "Später"
 	},
 	"feedback_response": {
 		"form": {
@@ -4026,15 +4036,12 @@
 		"average_rating_detail": "Durchschnittsbewertung: {avg}",
 		"feedback_all_excluded": "Die Bewertungen unten fließen nicht in diese Punktzahl ein – die Konten, die sie hinterlassen haben, wurden von unseren Eigengeschäfts-Prüfungen markiert.",
 		"headline_is_average": "Durchschnittsbewertung",
-		"given_not_counted_later": "Zählt noch nicht: Bewertungen eines ersten Trades zählen ab dem {date}. Sende sie dann erneut aus dem Chat.",
+		"given_waiting": "Gespeichert. Sie zählt, sobald die Blockchain diesen Trade bestätigt. Morphit erledigt das für dich, solange du angemeldet bist.",
 		"given_not_counted": "Nicht gezählt: Die Indexer haben sie nicht angenommen.",
-		"given_not_counted_conversation": "Nicht gezählt: Die Blockchain zeigt nicht, dass ihr beide gehandelt habt (mindestens 2 Nachrichten in jede Richtung, mindestens 15 Minuten auseinander, oder ab dem {date} BLURT, das zwischen euch zu diesem Auftrag gesendet wurde). Sende sie erneut aus dem Chat, sobald sie es zeigt.",
-		"given_not_counted_order": "Nicht gezählt: Der genannte Auftrag ist noch kein Trade zwischen euch beiden (mit deinem Namen abgeschlossen oder mit bestätigter Inseratgebühr). Sende sie erneut aus dem Chat, sobald er es ist.",
 		"given_not_counted_duplicate": "Nicht gezählt: Du hast diesen Trade schon bewertet, und die erste Bewertung zählt.",
 		"given_send_again": "Zählt noch nicht, kann aber jetzt zählen: Sende sie erneut aus dem Chat.",
 		"given_pending": "Gesendet. Noch nicht in der Liste der Indexer.",
-		"given_open_chat": "Chat öffnen",
-		"given_needs_transfer": "Zählt noch nicht: Sie zählt, sobald @{from} an @{to} ab dem {date} mindestens 50 BLURT in einer einzigen Überweisung gesendet hat. Sende sie dann erneut aus dem Chat."
+		"given_open_chat": "Chat öffnen"
 	},
 	"relative_time": {
 		"descriptive": {
@@ -4510,7 +4517,7 @@
 			"category_chat_label": "Chat-Nachrichten",
 			"category_chat_help": "Neue Nachricht in einem aktiven Trade-Chat. Gebündelt: 3 Nachrichten in 30 Sekunden sind eine Benachrichtigung.",
 			"category_feedback_label": "Feedback",
-			"category_feedback_help": "Jemand hat dir Feedback hinterlassen oder auf dein Feedback geantwortet.",
+			"category_feedback_help": "Jemand hat dir Feedback hinterlassen oder auf dein Feedback geantwortet, oder ein Trade ist fertig und du hast ihn noch nicht bewertet.",
 			"channel_heading": "Wie sollen wir es dir sagen?",
 			"channel_ambient_label": "Titelleiste + Favicon-Badge",
 			"channel_ambient_help": "Immer an. Keine Berechtigungen, nie hörbar. Funktioniert im Tab, den du ansiehst.",
@@ -4924,7 +4931,7 @@
 		"profile_load_failed": "Dein veröffentlichtes Profil konnte nicht geladen werden, daher ist das Veröffentlichen pausiert: Ein Feld, das diese Seite nicht geladen hat, würde leer gesendet und gelöscht. Auf diesem Gerät speichern geht weiterhin.",
 		"offline_notify": {
 			"title": "Offline-Benachrichtigungen",
-			"intro": "Wenn dir jemand eine Chat-Nachricht schickt, während du nicht da bist, kann {site} dir einen kurzen Hinweis in einer der Apps unten schicken. Der Hinweis sagt nur, dass dir jemand geschrieben hat, mit einem Link zum Lesen — nie, wer geschrieben hat oder was.",
+			"intro": "Wenn dir jemand eine Chat-Nachricht schickt, während du nicht da bist, kann {site} dir einen kurzen Hinweis in einer der Apps unten schicken. Der Hinweis sagt nur, dass dir jemand geschrieben hat, mit einem Link zum Lesen — nie, wer geschrieben hat oder was. Außerdem erinnert er dich höchstens zweimal daran, einen fertigen Trade zu bewerten.",
 			"privacy_title": "Deine Adressen bleiben privat",
 			"privacy": "{site} speichert sie, verschlüsselt, und nutzt sie ausschließlich für diese Hinweise. Um einen Hinweis zuzustellen, muss der Dienst, über den die Website ihn verschickt, deine Adresse bekommen. Sie erscheinen nie in deinem Profil, werden niemandem gezeigt (auch hier nicht, sobald gespeichert) und nie an andere Websites weitergegeben. Lösche sie, wann immer du willst.",
 			"tip": "Für größtmögliche Privatsphäre nimm eine Adresse, die du für nichts anderes nutzt.",

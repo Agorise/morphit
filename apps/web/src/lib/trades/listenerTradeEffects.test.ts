@@ -303,7 +303,8 @@ describe('W-M4: messages are known by their bytes, never by id', () => {
 			orderPermlink: MINE,
 			verifyResult: { kind: 'mismatch', field: 'memo' } as never,
 			counterparty: 'bob',
-			amountConfirmed: false
+			amountConfirmed: false,
+			txid: 'tx1'
 		});
 		ts.recordFundsSent(claim);
 		expect(ts.getTradeState('alice', MINE)?.verifyResult).toEqual({

@@ -4,9 +4,9 @@
  *
  * (v1.24.12) The app tells reviewers from when a rule of the indexers counts:
  * a first trade's review from the v1.21.17 activation time
- * (FIRST_TRADE_PROOF_FROM, the indexer's CONSENSUS_V2_ACTIVATION_TIME), a
- * BLURT transfer as proof of a trade from the v1.24.12 one
- * (TRADE_TRANSFER_PROOF_FROM, the indexer's CONSENSUS_V4_ACTIVATION_TIME).
+ * (FIRST_TRADE_PROOF_FROM, the indexer's CONSENSUS_V2_ACTIVATION_TIME), and,
+ * in the FAQ, a BLURT transfer as proof of a trade from the v1.24.12 one
+ * (CONSENSUS_V4_ACTIVATION_TIME).
  * Nothing kept the two copies equal: a moved activation time would have the
  * app promise a date the indexers do not keep. The FAQ writes the v1.24.12
  * date out in words, so the English text is pinned to it too (the other nine
@@ -35,10 +35,7 @@ const web = read('apps/web/src/lib/feedback/sentReviews.ts');
 const constOf = (src: string, name: string): string | null =>
 	new RegExp(`export const ${name} = '([^']+)';`).exec(src)?.[1] ?? null;
 
-const pairs: Array<[string, string]> = [
-	['CONSENSUS_V2_ACTIVATION_TIME', 'FIRST_TRADE_PROOF_FROM'],
-	['CONSENSUS_V4_ACTIVATION_TIME', 'TRADE_TRANSFER_PROOF_FROM']
-];
+const pairs: Array<[string, string]> = [['CONSENSUS_V2_ACTIVATION_TIME', 'FIRST_TRADE_PROOF_FROM']];
 for (const [idx, app] of pairs) {
 	const a = constOf(indexer, idx);
 	const b = constOf(web, app);

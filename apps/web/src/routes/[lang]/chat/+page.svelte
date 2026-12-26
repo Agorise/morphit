@@ -68,6 +68,8 @@
 		sentReviewFor,
 		sentReviewsTick,
 		reviewRefOf,
+		isWaiting,
+		resendsByItself,
 		watchSentReview,
 		type ReviewRef,
 		type SentReviewVerdict
@@ -756,7 +758,8 @@
 		const wanted =
 			verdict === null
 				? false
-				: verdict.kind === 'resend' || (verdict.kind === 'pending' && record === null);
+				: (verdict.kind === 'resend' && !resendsByItself(sent)) ||
+					(verdict.kind === 'pending' && record === null);
 		const canLeave =
 			settled && wanted && feedbackGivenChecked && $isUnlocked && !$isPairedReadOnly;
 		// A review that may be sent again ('resend') has not counted either: when
@@ -765,9 +768,8 @@
 		const notCounted =
 			verdict === null
 				? null
-				: verdict.kind === 'later' ||
-					  verdict.kind === 'resend' ||
-					  verdict.kind === 'needs_transfer'
+				: // v1.24.14: kept, and sent in again by the app when it would count.
+					  isWaiting(verdict) || verdict.kind === 'resend'
 					? 'later'
 					: verdict.kind === 'refused'
 						? 'refused'
@@ -1214,7 +1216,9 @@
 												<!-- v1.21.17 — the stars of a review the indexers did
 												     not take must not pass for a counted one. -->
 												<span
-													class="flex-none font-semibold text-amber-700 dark:text-amber-400"
+													class={fb.notCounted === 'later'
+														? 'flex-none text-ink-500 dark:text-ink-400'
+														: 'flex-none font-semibold text-amber-700 dark:text-amber-400'}
 													data-testid="inbox-review-not-counted"
 													>{fb.notCounted === 'later'
 														? $_('chat.inbox.review_not_counted_yet')

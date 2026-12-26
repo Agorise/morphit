@@ -27,6 +27,7 @@
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readable } from 'svelte/store';
+import * as sentReviews from '$lib/feedback/sentReviews';
 
 vi.mock(
 	'svelte',
@@ -92,6 +93,9 @@ const PERMLINK = 'khrom-sells-blurt';
 let served: { owner: string; item: Record<string, unknown> } | null = null;
 /** Reviews ABOUT me the stubbed indexer serves. */
 let aboutMe: Record<string, unknown>[] = [];
+/** What became of my own review (v1.24.14). */
+let status: Record<string, unknown> = { state: 'unknown' };
+let counterparties: { peer: string; reviewable: boolean }[] = [];
 /** How many times each stubbed indexer read was called (a wait that ends when
  *  a read has happened, not after a fixed time). */
 const calls: Record<string, number> = {};
@@ -153,7 +157,11 @@ vi.mock('$lib/indexer/client', () => ({
 		called('getFeedback');
 		return { ok: true, data: { items: aboutMe } };
 	},
-	getFeedbackStatus: async () => ({ ok: true, data: { state: 'unknown' } }),
+	getFeedbackStatus: async () => ({ ok: true, data: status }),
+	getOrderCounterparties: async () => {
+		called('getOrderCounterparties');
+		return { ok: true, data: { items: counterparties } };
+	},
 	getAccountTopup: async () => ({ ok: false, error: { code: 'x', message: 'x' } })
 }));
 
@@ -163,6 +171,10 @@ afterEach(() => {
 	served = null;
 	aboutMe = [];
 	history = [];
+	status = { state: 'unknown' };
+	counterparties = [];
+	localStorage.clear();
+	sentReviews._resetSentReviewsForTests();
 	completions.length = 0;
 });
 
@@ -207,6 +219,8 @@ async function open(opts: {
 	completed?: string | null;
 	receipt?: 'outgoing' | 'incoming';
 	side?: 'buy' | 'sell';
+	rate?: boolean;
+	rateStars?: 1 | 2 | 3 | 4 | 5 | null;
 }) {
 	const me = opts.me ?? ME;
 	served = {
@@ -231,7 +245,13 @@ async function open(opts: {
 	document.body.appendChild(target);
 	const app = mount(ConversationView, {
 		target,
-		props: { me, peer: PEER, orderPermlink: PERMLINK }
+		props: {
+			me,
+			peer: PEER,
+			orderPermlink: PERMLINK,
+			rate: opts.rate ?? false,
+			rateStars: opts.rateStars ?? null
+		}
 	});
 	await vi.waitFor(() => {
 		flushSync();
@@ -482,6 +502,205 @@ describe('the owner’s app completes the order on the chain’s proof (v1.24.11
 		await settledAfter('fetchAccountHistory', v.flushSync);
 		await settledAfter('getFeedbackGiven', v.flushSync);
 		expect(completions).toEqual([]);
+		v.close();
+	});
+});
+
+/** The trade of 2026-12-25 (v1.24.14): a newcomer buys BLURT with XMR; the
+ *  seller sends it, leaves five stars, and was told his review "was not
+ *  counted" and that he would have to send it again. */
+describe('BLURT for XMR, finished from both sides (v1.24.14)', () => {
+	const REFUSED = {
+		state: 'refused',
+		reason: 'order_permlink_not_found_or_unverified',
+		block_time: new Date().toISOString(),
+		trx_id: 'd'.repeat(40),
+		rating: 5,
+		comment: 'Awesome fast trade'
+	};
+	async function openXmr(opts: {
+		me: string;
+		owner: string;
+		item?: Record<string, unknown>;
+		xmr?: 'incoming' | 'outgoing';
+		blurt?: { direction: 'incoming' | 'outgoing'; amount: number };
+	}) {
+		const tag = 'order-xmr';
+		served = {
+			owner: opts.owner,
+			item: {
+				...order(opts.owner),
+				side: 'buy',
+				payment_methods: ['pay_xmr', 'pay_bch'],
+				...(opts.item ?? {})
+			}
+		};
+		const { mount, flushSync, unmount } = await import('svelte');
+		const ts = await import('$lib/trades/tradeStatus');
+		ts.clearAllTradeStates();
+		const base = { orderOwner: opts.owner, orderPermlink: PERMLINK, peer: PEER };
+		const other = opts.xmr === 'incoming' ? 'outgoing' : 'incoming';
+		ts.recordAddressShared({ ...base, method: 'xmr', address: tag, direction: other });
+		ts.recordAddressShared({ ...base, method: 'xmr', address: tag, direction: 'outgoing' });
+		if (opts.xmr) ts.recordFundsSent({ ...base, method: 'xmr', txid: 'x1', direction: opts.xmr });
+		if (opts.blurt) {
+			const { direction, amount } = opts.blurt;
+			ts.recordFundsSent({ ...base, method: 'blurt', txid: 'b1', amount, direction });
+			ts.recordVerification({
+				orderOwner: opts.owner,
+				orderPermlink: PERMLINK,
+				verifyResult: { kind: 'verified' },
+				counterparty: PEER,
+				amountConfirmed: false,
+				txid: 'b1',
+				amount,
+				incoming: direction === 'incoming'
+			});
+		}
+		const { default: ConversationView } = await import('./ConversationView.svelte');
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const app = mount(ConversationView, {
+			target,
+			props: { me: opts.me, peer: PEER, orderPermlink: PERMLINK }
+		});
+		await vi.waitFor(() => {
+			flushSync();
+			expect(target.textContent).toMatch(/order_title(_3p)?\./);
+		});
+		await settledAfter('getFeedbackGiven', flushSync);
+		const q = (id: string) => target.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+		return {
+			q,
+			flushSync,
+			heading: () => q('feedback-form-heading')?.textContent?.trim() ?? null,
+			close: () => unmount(app)
+		};
+	}
+
+	it('the seller is asked to rate the moment his BLURT is confirmed, before the history shows it', async () => {
+		const before = await openXmr({ me: 'seller', owner: PEER, xmr: 'incoming' });
+		expect(before.heading()).toBeNull(); // he has not sent his part yet
+		before.close();
+		document.body.innerHTML = '';
+		const v = await openXmr({
+			me: 'seller',
+			owner: PEER,
+			xmr: 'incoming',
+			blurt: { direction: 'outgoing', amount: 20000 }
+		});
+		expect(v.q('chat-trade-done-chain')?.textContent).toContain('chat.trade_done.blurt_sent');
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.heading()).toContain('feedback.form.heading_rate');
+		});
+		v.close();
+	});
+
+	it('the buyer is told his BLURT has arrived and is asked to rate at once', async () => {
+		const v = await openXmr({
+			me: 'newcomer',
+			owner: 'newcomer',
+			xmr: 'outgoing',
+			blurt: { direction: 'incoming', amount: 20000 }
+		});
+		expect(v.q('chat-trade-done-chain')?.textContent).toContain('chat.trade_done.blurt_arrived');
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.heading()).not.toBeNull();
+		});
+		v.close();
+	});
+
+	it('a review refused because the order is still open is "saved": no form, no failure', async () => {
+		status = REFUSED;
+		const v = await openXmr({
+			me: 'seller',
+			owner: PEER,
+			xmr: 'incoming',
+			blurt: { direction: 'outgoing', amount: 20000 }
+		});
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.q('chat-review-saved')).not.toBeNull();
+		});
+		const said = v.q('chat-review-saved')!.textContent!;
+		expect(said).toContain('★★★★★');
+		expect(said).toContain('chat.feedback.saved{');
+		expect(said).toContain('chat.feedback.saved_needs_peer');
+		expect(v.q('chat-review-not-counted')).toBeNull();
+		expect(v.heading()).toBeNull();
+		// …and when it would count, it is still not asked for: the app sends it.
+		status = { ...REFUSED, resend_from: new Date().toISOString() };
+		v.close();
+		document.body.innerHTML = '';
+		const w = await openXmr({ me: 'seller', owner: PEER, xmr: 'incoming' });
+		await vi.waitFor(() => {
+			w.flushSync();
+			expect(w.q('chat-review-saved')).not.toBeNull();
+		});
+		expect(w.heading()).toBeNull();
+		expect(w.q('chat-review-resend')).toBeNull();
+		w.close();
+	});
+
+	it('the owner’s order completed naming nobody gets its partner named once he can be', async () => {
+		history = [transfer(PEER, 'newcomer', 20)];
+		counterparties = [{ peer: PEER, reviewable: true }];
+		const v = await openXmr({
+			me: 'newcomer',
+			owner: 'newcomer',
+			xmr: 'outgoing',
+			item: { status: 'completed', completed_counterparty: null }
+		});
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(completions).toEqual([{ permlink: PERMLINK, counterparty: PEER }]);
+		});
+		v.close();
+		document.body.innerHTML = '';
+		completions.length = 0;
+		counterparties = [{ peer: PEER, reviewable: false }];
+		const w = await openXmr({
+			me: 'newcomer',
+			owner: 'newcomer',
+			xmr: 'outgoing',
+			item: { status: 'completed', completed_counterparty: null }
+		});
+		await settledAfter('getOrderCounterparties', w.flushSync);
+		expect(completions).toEqual([]);
+		w.close();
+	});
+});
+
+describe('opened from a review reminder (v1.24.14)', () => {
+	it('shows the rating card at once, with the star that was tapped', async () => {
+		const v = await open({ owner: PEER, rate: true, rateStars: 4 });
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.heading()).toBe(`feedback.form.heading_rate${JSON.stringify({ peer: PEER })}`);
+		});
+		const picked = [...v.target.querySelectorAll('button[aria-pressed]')].filter(
+			(b) => b.getAttribute('aria-pressed') === 'true'
+		);
+		expect(picked).toHaveLength(1);
+		expect(picked[0]!.getAttribute('aria-label')).toContain('4');
+		v.close();
+	});
+
+	it('rated meanwhile: no card', async () => {
+		sentReviews.rememberSentReview({
+			reviewer: ME,
+			subject: PEER,
+			order_permlink: PERMLINK,
+			rating: 5,
+			comment: null,
+			trx_id: 'b'.repeat(40),
+			sent_at: new Date().toISOString()
+		});
+		const v = await open({ owner: PEER, rate: true });
+		await settledAfter('getFeedbackGiven', v.flushSync);
+		expect(v.heading()).toBeNull();
 		v.close();
 	});
 });

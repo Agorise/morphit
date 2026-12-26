@@ -43,7 +43,8 @@ function bobPaidVerified(): ReadonlyMap<string, TradeState> {
 		orderPermlink: ORDER.permlink,
 		verifyResult: { kind: 'verified' },
 		counterparty: 'bob',
-		amountConfirmed: true
+		amountConfirmed: true,
+		txid: 'tx1'
 	});
 }
 

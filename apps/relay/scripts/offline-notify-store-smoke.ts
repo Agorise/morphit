@@ -22,6 +22,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
+import { schemaSection } from '../test/notifyDb.ts';
 import type { Database } from '../src/db/pool.ts';
 import {
 	CODE_TTL_MS,
@@ -59,6 +60,7 @@ await admin.query(
 	`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path = ${SCHEMA}`
 );
 await admin.query(v69);
+await admin.query(schemaSection(80)); // review reminders (v1.24.14)
 // v79 (v1.24.12): the two new channels.
 const v79 = schemaSql.slice(schemaSql.indexOf('-- ─── v79:'));
 if (!v79.startsWith('-- ─── v79:')) throw new Error('schema.sql has no v79 section');

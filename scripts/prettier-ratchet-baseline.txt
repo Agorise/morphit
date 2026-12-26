@@ -123,7 +123,6 @@ apps/indexer/src/indexer/price/morphitNativeFetcher.ts
 apps/indexer/src/indexer/price/peerPriceMonitor.ts
 apps/indexer/src/indexer/price/priceFetchUtil.ts
 apps/indexer/src/indexer/price/stablecoinDepegDetector.ts
-apps/indexer/src/indexer/pushLocalize.ts
 apps/indexer/src/indexer/recentOutboundChat.ts
 apps/indexer/src/lib/feeAmountCalc.ts
 apps/indexer/src/log/index.ts

@@ -762,6 +762,35 @@ note) and for the viewer's circle of trust, which it works out in the browser
 people you trust"). All of it is public chain data, gathered.
 `Cache-Control: no-store`, as for every response that names an account.
 
+#### `GET /v1/accounts/:account/reviews-due`
+
+Tier: `list`. (v1.24.14.)
+
+The account's trades of the last 14 days that the chain shows are done, newest
+first, at most 20, with whether each side has sent a review of the other. Done
+means: the order was completed naming the partner, or it is an order for BLURT
+and the BLURT moved (at least 50 in one transfer) between two people who wrote
+to each other about it, or one of them sent a review of the other citing it.
+Pairs where either blocked the other, or flagged by Signal B, are left out.
+
+```json
+{
+  "items": [
+    { "peer": "bob", "order_owner": "alice", "order_permlink": "order-1",
+      "order_status": "live", "side": "buy", "asset": "BLURT",
+      "completed_counterparty": null, "done_at": "2026-12-25T20:01:09.000Z",
+      "reviewed": false, "peer_reviewed": true, "blurt_in": 500,
+      "nameable": true }
+  ]
+}
+```
+
+`reviewed`: a review was sent, whatever became of it. `blurt_in`: the BLURT
+`peer` sent `:account` for it, or `null`. `nameable`: `:account` owns the order
+and the indexers would accept `peer` as its partner now. The web app reads it
+once a minute while signed in and showing: for the "How did your trade go?"
+bar, and to complete the owner's order by itself.
+
 #### `GET /v1/feedback/status?reviewer=&subject=&order_permlink=`
 
 Tier: `resource`

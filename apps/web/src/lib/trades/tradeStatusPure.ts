@@ -29,6 +29,31 @@ export type TradePhase =
 
 export type MismatchField = 'to' | 'from' | 'amount' | 'memo';
 
+/** (v1.24.14) What the chain said about ONE BLURT payment of the trade. */
+export interface BlurtCheck {
+	readonly result: VerifyResult;
+	/** As TradeState.amountConfirmed, for this payment. */
+	readonly amountConfirmed: boolean;
+	/** The BLURT the transfer carried, once verified. */
+	readonly amount?: number;
+	/** The peer paid us (true) or we paid the peer (false). */
+	readonly incoming?: boolean;
+}
+
+/** v1.24.14: the BLURT this trade's checked receipts moved, each way. Known
+ *  within a block or two, before the account history shows it. */
+export function blurtByReceipts(st: TradeState | null): { in: number; out: number } {
+	let inMilli = 0;
+	let outMilli = 0;
+	for (const c of Object.values(st?.blurtChecks ?? {})) {
+		if (c.result.kind !== 'verified' || c.amount === undefined) continue;
+		const milli = Math.round(c.amount * 1000);
+		if (c.incoming === true) inMilli += milli;
+		else if (c.incoming === false) outMilli += milli;
+	}
+	return { in: inMilli / 1000, out: outMilli / 1000 };
+}
+
 /**
  * Store key of the trade on `orderOwner`'s order `orderPermlink` (review
  * C-L3). A permlink is unique per owner only, so the key names both. NUL
@@ -92,6 +117,13 @@ export interface TradeState {
 	 *  acts on a verification (e.g. auto-completing the order) must require
 	 *  true. */
 	readonly amountConfirmed?: boolean;
+
+	/** v1.24.14: the chain's answer per BLURT payment, by its transaction id.
+	 *  `txid` and `verifyResult` above describe the LAST receipt recorded; in a
+	 *  trade with two receipts (a Monero one and a BLURT one) each re-read of
+	 *  the thread recorded one over the other, and a confirmed BLURT receipt
+	 *  went back to "Verifying…" for good. A receipt's badge reads this. */
+	readonly blurtChecks?: Readonly<Record<string, BlurtCheck>>;
 
 	readonly updatedAt: Date;
 }
@@ -335,7 +367,11 @@ export function recordFundsSentPure(
 		txid: args.txid,
 		claimedMemo: args.claimedMemo,
 		expectedAmount: base?.expectedAmount ?? args.amount,
-		verifyResult: sameClaim ? base.verifyResult : args.method === 'blurt' ? 'pending' : undefined,
+		verifyResult: sameClaim
+			? base.verifyResult
+			: args.method === 'blurt'
+				? (base?.blurtChecks?.[args.txid]?.result ?? 'pending')
+				: undefined,
 		mismatchField: sameClaim ? base.mismatchField : undefined,
 		fundsSentAt: base?.fundsSentAt ?? now,
 		...(args.direction === 'outgoing' || base?.receiptFromMe
@@ -365,6 +401,11 @@ export function recordVerificationPure(
 		counterparty: string;
 		/** See TradeState.amountConfirmed. */
 		amountConfirmed: boolean;
+		/** The payment's transaction (v1.24.14: each keeps its own answer). */
+		txid: string;
+		/** What the transfer carried, and which way (v1.24.14). */
+		amount?: number;
+		incoming?: boolean;
 		now?: Date;
 	}
 ): ReadonlyMap<string, TradeState> {
@@ -374,6 +415,24 @@ export function recordVerificationPure(
 	const next = new Map(current);
 	const now = args.now ?? new Date();
 
+	// This payment's own answer. A confirmation is never undone by a later
+	// failed look; anything else takes the newest.
+	const had = existing.blurtChecks?.[args.txid];
+	const keep = had?.result.kind === 'verified' && args.verifyResult.kind !== 'verified';
+	const blurtChecks = keep
+		? existing.blurtChecks
+		: {
+				...(existing.blurtChecks ?? {}),
+				[args.txid]: {
+					result: args.verifyResult,
+					amountConfirmed: args.verifyResult.kind === 'verified' && args.amountConfirmed,
+					...(args.verifyResult.kind === 'verified' && args.amount !== undefined
+						? { amount: args.amount }
+						: {}),
+					...(args.incoming !== undefined ? { incoming: args.incoming } : {})
+				}
+			};
+
 	const newPhase = advancePhase(existing.phase, phaseForVerify(args.verifyResult));
 	// If phase didn't actually change (first-wins or stickiness),
 	// preserve the existing verifyResult + mismatchField too —
@@ -382,6 +441,15 @@ export function recordVerificationPure(
 	if (newPhase === existing.phase) {
 		next.set(key, {
 			...existing,
+			// …except that a receipt still 'pending' takes its own answer.
+			...(existing.verifyResult === 'pending' && existing.txid === args.txid
+				? {
+						verifyResult: args.verifyResult,
+						mismatchField:
+							args.verifyResult.kind === 'mismatch' ? args.verifyResult.field : undefined
+					}
+				: {}),
+			blurtChecks,
 			updatedAt: now
 		});
 		return next;
@@ -393,6 +461,7 @@ export function recordVerificationPure(
 		verifyResult: args.verifyResult,
 		mismatchField: args.verifyResult.kind === 'mismatch' ? args.verifyResult.field : undefined,
 		amountConfirmed: args.verifyResult.kind === 'verified' && args.amountConfirmed,
+		blurtChecks,
 		updatedAt: now
 	});
 	return next;

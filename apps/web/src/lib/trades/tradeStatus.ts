@@ -14,17 +14,19 @@ import {
 	recordAddressSharedPure,
 	recordFundsSentPure,
 	recordVerificationPure,
+	blurtByReceipts,
 	tradeKey,
 	tradeStateOf,
 	tradeStateWith,
 	type TradeState,
 	type TradePhase,
-	type MismatchField
+	type MismatchField,
+	type BlurtCheck
 } from '$lib/trades/tradeStatusPure';
 
 // Re-export types for back-compat with existing consumers.
-export type { TradeState, TradePhase, MismatchField };
-export { tradeKey, tradeStateOf, tradeStateWith };
+export type { TradeState, TradePhase, MismatchField, BlurtCheck };
+export { tradeKey, tradeStateOf, tradeStateWith, blurtByReceipts };
 
 const _states = writable<ReadonlyMap<string, TradeState>>(new Map());
 
@@ -75,6 +77,9 @@ export function recordVerification(args: {
 	verifyResult: VerifyResult;
 	counterparty: string;
 	amountConfirmed: boolean;
+	txid: string;
+	amount?: number;
+	incoming?: boolean;
 }): void {
 	_states.update((current) => recordVerificationPure(current, args));
 }

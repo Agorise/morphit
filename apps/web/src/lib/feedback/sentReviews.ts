@@ -25,6 +25,13 @@
  *     and then, since BLURT sent about the order or the order completed can
  *     clear it; anything else gets no prompt (sending it again would be
  *     refused the same way).
+ *
+ * v1.24.14: NOBODY is asked to write a review twice. A review refused only
+ * because the chain does not show the trade YET (`isWaiting`) is "saved": the
+ * app sends the same review in again by itself once the instance says it would
+ * count (autoResend.ts). One found refused on chain that this device did not
+ * keep (sent from another device) is kept here too, so that works for it as
+ * well. The form comes back only when nobody knows what was written.
  */
 import { readable, writable, type Readable } from 'svelte/store';
 import type { FeedbackRecord } from '@morphit/indexer-client';
@@ -40,7 +47,16 @@ export interface SentReview {
 	readonly trx_id: string;
 	/** ISO time it reached a block. */
 	readonly sent_at: string;
+	/** v1.24.14: how often the app sent it in again by itself. */
+	readonly resends?: number;
+	/** v1.24.14: the instance counted it; no need to ask again. */
+	readonly counted?: true;
 }
+
+/** v1.24.14: sent in again by itself this often as soon as the instance says
+ *  it would count (once is enough; more covers a block or two between that
+ *  answer and the op); after that, once a day. The person is never asked. */
+export const AUTO_RESEND_MAX = 3;
 
 /** In the session's person storage ($lib/storage/personStorage): the reviews
  *  name the people traded with, so they go where the session's own state goes
@@ -159,6 +175,23 @@ export function sentReviewFor(
 	return load().find((r) => same(r, reviewer, subject, orderPermlink)) ?? null;
 }
 
+/** v1.24.14: the instance counted this review: stop asking about it. */
+export function markReviewCounted(r: SentReview): void {
+	const now = sentReviewFor(r.reviewer, r.subject, r.order_permlink);
+	if (now === null || now.trx_id !== r.trx_id || now.counted === true) return;
+	save(load().map((x) => (x === now ? { ...now, counted: true as const } : x)));
+}
+
+/** v1.24.14: the newest send of this review by any tab (storage may hold a
+ *  newer one than this tab's memory; memory one that storage refused). */
+export function newestSentReview(r: SentReview): SentReview | null {
+	const mine = sentReviewFor(r.reviewer, r.subject, r.order_permlink);
+	const stored =
+		(readStored() ?? []).find((x) => same(x, r.reviewer, r.subject, r.order_permlink)) ?? null;
+	if (mine === null || stored === null) return mine ?? stored;
+	return stored.sent_at > mine.sent_at ? stored : mine;
+}
+
 /** Every review `reviewer` sent from this device, newest first. */
 export function sentReviewsBy(reviewer: string): SentReview[] {
 	return load()
@@ -231,17 +264,11 @@ export interface ReviewStatusAnswer {
  *  (the indexer's CONSENSUS_V2_ACTIVATION_TIME): the BLURT transfer that
  *  proves the trade must be on or after it. */
 export const FIRST_TRADE_PROOF_FROM = '2026-11-01T00:00:00Z';
-/** (v1.24.12) The consensus activation time from which a BLURT transfer
- *  between the two, after the order was posted, proves their trade when their
- *  chat is too short (the indexer's CONSENSUS_V4_ACTIVATION_TIME;
- *  consensus-activation-web-parity-smoke keeps the two equal). */
-export const TRADE_TRANSFER_PROOF_FROM = '2027-01-05T00:00:00Z';
-
 /**
  * (v1.24.12) Why a refused review did not count, as the reviewer is told it:
  *   - 'conversation': the chain does not show the two traded
  *     (no_verified_counterparty) — a conversation of 2 messages each way over
- *     15 minutes, or (from TRADE_TRANSFER_PROOF_FROM) BLURT sent between them
+ *     15 minutes, or (from the v4 activation time) BLURT sent between them
  *     about the order, would;
  *   - 'order': the order it names is not a trade between the two yet
  *     (order_permlink_not_found_or_unverified);
@@ -252,23 +279,6 @@ export const TRADE_TRANSFER_PROOF_FROM = '2027-01-05T00:00:00Z';
  * publicReason).
  */
 export type RefusalWhy = 'conversation' | 'order' | 'duplicate' | 'other';
-/** The texts for each reason a review did not count, named in full so the
- *  i18n dead-key gate sees them used (a name built at run time is invisible
- *  to it). Chat (under the review) and profile (the "given" list). */
-export const NOT_COUNTED_TEXT: Record<
-	Exclude<RefusalWhy, 'other'>,
-	{ chat: string; profile: string }
-> = {
-	conversation: {
-		chat: 'chat.feedback.not_counted_conversation',
-		profile: 'profile.given_not_counted_conversation'
-	},
-	order: { chat: 'chat.feedback.not_counted_order', profile: 'profile.given_not_counted_order' },
-	duplicate: {
-		chat: 'chat.feedback.not_counted_duplicate',
-		profile: 'profile.given_not_counted_duplicate'
-	}
-};
 export function refusalWhy(reason: string): RefusalWhy {
 	switch (reason) {
 		case 'no_verified_counterparty':
@@ -282,8 +292,43 @@ export function refusalWhy(reason: string): RefusalWhy {
 	}
 }
 
-/** How often a review waiting for that transfer is asked about again. */
+/** How often a review waiting for the chain to show its trade is asked about
+ *  again. */
 export const NEEDS_TRANSFER_RECHECK_MS = 10 * 60_000;
+/** v1.24.14: …and sooner while it is fresh: the other side usually finishes
+ *  the trade within minutes. One small read of the reader's own instance. */
+export function waitingRecheckMs(sentAt: string | undefined, nowMs: number): number {
+	const age = sentAt === undefined ? NaN : nowMs - Date.parse(sentAt);
+	if (!Number.isFinite(age)) return NEEDS_TRANSFER_RECHECK_MS;
+	if (age < 30 * 60_000) return 20_000;
+	if (age < 24 * 60 * 60_000) return 2 * 60_000;
+	return NEEDS_TRANSFER_RECHECK_MS;
+}
+
+/** v1.24.14: a review that only waits for the chain to show the trade. It is
+ *  kept, and sent in again by the app when it would count: never "failed" to
+ *  the reviewer. */
+export function isWaiting(v: SentReviewVerdict): boolean {
+	return (
+		v.kind === 'later' ||
+		v.kind === 'needs_transfer' ||
+		(v.kind === 'refused' && ['conversation', 'order'].includes(refusalWhy(v.reason)))
+	);
+}
+
+/** v1.24.14: the app has this review and sends it in again by itself. Only
+ *  one whose words nobody kept can be asked for again. */
+export function resendsByItself(kept: SentReview | null): boolean {
+	return kept !== null;
+}
+
+const RESEND_SPACING_MS = 24 * 60 * 60_000;
+/** v1.24.14: may it be sent in again now? See AUTO_RESEND_MAX. */
+export function resendDue(kept: SentReview, nowMs: number): boolean {
+	return (
+		(kept.resends ?? 0) < AUTO_RESEND_MAX || nowMs - Date.parse(kept.sent_at) >= RESEND_SPACING_MS
+	);
+}
 
 function onChain(a: ReviewStatusAnswer): ReviewOnChain | null {
 	const r = a.rating;
@@ -400,6 +445,29 @@ export function watchSentReview(r: ReviewRef): Readable<SentReviewVerdict> {
 			}
 			if (stopped) return;
 			let v = sentReviewVerdict(answer, Date.now());
+			// Refused, and this device does not hold it (sent from another one):
+			// keep it, so it can be sent in again by itself.
+			if (
+				answer !== null &&
+				answer.state === 'refused' &&
+				answer.trx_id !== undefined &&
+				answer.block_time !== undefined &&
+				(isWaiting(v) || v.kind === 'resend') &&
+				sentReviewFor(r.reviewer, r.subject, r.order_permlink) === null
+			) {
+				const written = onChain(answer);
+				if (written !== null) {
+					rememberSentReview({
+						reviewer: r.reviewer,
+						subject: r.subject,
+						order_permlink: r.order_permlink,
+						rating: written.rating,
+						comment: written.comment,
+						trx_id: answer.trx_id,
+						sent_at: answer.block_time
+					});
+				}
+			}
 			const sentAtMs = r.sent_at !== undefined ? Date.parse(r.sent_at) : NaN;
 			const lostAtMs = sentAtMs + SENT_REVIEW_LOST_AFTER_MS;
 			// Sent from here and still not seen an hour after its block: lost.
@@ -417,17 +485,16 @@ export function watchSentReview(r: ReviewRef): Readable<SentReviewVerdict> {
 					wait > MAX_TIMER_MS
 						? setTimeout(() => void tick(), MAX_TIMER_MS)
 						: setTimeout(() => set({ kind: 'resend', sent: v.sent }), wait);
-			} else if (
-				v.kind === 'needs_transfer' ||
-				(v.kind === 'refused' &&
-					(refusalWhy(v.reason) === 'conversation' || refusalWhy(v.reason) === 'order'))
-			) {
+			} else if (isWaiting(v)) {
 				// The transfer may come at any time: look again now and then.
 				// (v1.24.12) So may what clears a review refused for the pair's
 				// conversation (a longer chat, BLURT sent about the order) or for
 				// its order (completed naming the reviewer): the instance then
-				// answers resend_from, and the form comes back.
-				timer = setTimeout(() => void tick(), NEEDS_TRANSFER_RECHECK_MS);
+				// answers resend_from, and the app sends it in again.
+				timer = setTimeout(
+					() => void tick(),
+					waitingRecheckMs(r.sent_at ?? answer?.block_time, Date.now())
+				);
 			} else if (v.kind === 'pending' && r.trx_id !== undefined) {
 				if (Date.now() - started < SENT_REVIEW_RECHECK_FOR_MS) {
 					timer = setTimeout(() => void tick(), SENT_REVIEW_RECHECK_MS);

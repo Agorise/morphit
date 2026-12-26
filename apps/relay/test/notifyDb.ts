@@ -23,11 +23,11 @@ export function schemaFrom(version: number): string {
 	return sql.slice(at);
 }
 
-/** The offline-notice sections only (v69–v71): later sections change tables
+/** The offline-notice sections only (v69–v71, v80): other later sections change tables
  *  of the indexer's (v73 the `feedback` table) that this private schema has
  *  not got. */
 export function notifySchema(): string {
-	return [69, 70, 71].map((v) => schemaSection(v)).join('\n');
+	return [69, 70, 71, 80].map((v) => schemaSection(v)).join('\n');
 }
 
 /** The text of one section only (to build an older database). */

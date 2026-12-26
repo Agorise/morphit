@@ -264,7 +264,9 @@ fi
 DUMP_CMD="$DUMP_CMD --exclude-table-data=push_subscriptions --exclude-table-data=push_pending"
 # Offline notices: users' own addresses (sealed; the key is not in the
 # database either), their codes, queue and links. Never in a backup.
-DUMP_CMD="$DUMP_CMD --exclude-table-data=offline_notify_channels --exclude-table-data=offline_notify_code_log --exclude-table-data=offline_notify_address_log --exclude-table-data=offline_notify_pending --exclude-table-data=offline_notify_links --exclude-table-data=offline_notify_key --exclude-table-data=offline_notify_leave --exclude-table-data=offline_notify_matrix_rooms"
+DUMP_CMD="$DUMP_CMD --exclude-table-data=offline_notify_channels --exclude-table-data=offline_notify_code_log --exclude-table-data=offline_notify_address_log --exclude-table-data=offline_notify_pending --exclude-table-data=offline_notify_links --exclude-table-data=offline_notify_key --exclude-table-data=offline_notify_leave --exclude-table-data=offline_notify_matrix_rooms --exclude-table-data=offline_notify_review_pending"
+# Who this node reminded to rate which trade: its own notes, not chain data.
+DUMP_CMD="$DUMP_CMD --exclude-table-data=review_reminders"
 
 # ─── Dump → (optionally encrypt) → atomically rename ──────────────────
 # Write to .partial first so a half-written file isn't named like

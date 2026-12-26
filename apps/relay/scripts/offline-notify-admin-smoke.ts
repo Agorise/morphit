@@ -37,6 +37,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
+import { schemaSection } from '../test/notifyDb.ts';
 import { PrivateKey } from '@beblurt/dblurt';
 import { openSealedStore } from '../src/notify/store.ts';
 import { sendMatrix } from '../src/notify/channels/matrix.ts';
@@ -73,6 +74,7 @@ await admin.query(
 	`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE; CREATE SCHEMA ${SCHEMA}; SET search_path = ${SCHEMA}`
 );
 await admin.query(v69);
+await admin.query(schemaSection(80)); // review reminders (v1.24.14)
 
 const work = mkdtempSync(join(tmpdir(), 'notify-admin-'));
 const dataDir = join(work, 'state');

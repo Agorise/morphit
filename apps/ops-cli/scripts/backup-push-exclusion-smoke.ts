@@ -67,7 +67,7 @@ const OFFLINE = [
 	...new Set(
 		[
 			...readFileSync(join(REPO, 'apps/indexer/src/db/schema.sql'), 'utf8').matchAll(
-				/CREATE TABLE IF NOT EXISTS (offline_notify_\w+)/g
+				/CREATE TABLE IF NOT EXISTS (offline_notify_\w+|review_reminders)/g
 			)
 		].map((m) => m[1]!)
 	)
@@ -118,7 +118,11 @@ try {
 		!dump.includes('device-SECRET-1')
 	);
 	check('no pending push row', !dump.includes('PENDING-NOTE'));
-	check('the schema has the eight offline-notice tables', OFFLINE.length === 8, OFFLINE.join(','));
+	check(
+		'the schema has the nine offline-notice tables and the review reminders',
+		OFFLINE.length === 10,
+		OFFLINE.join(',')
+	);
 	for (const t of OFFLINE) {
 		check(
 			`${t}: in the dump with no row`,

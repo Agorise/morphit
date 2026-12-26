@@ -84,6 +84,27 @@ describe('tradeDoneView', () => {
 		});
 	});
 
+	describe('BLURT for another coin (v1.24.14)', () => {
+		const two = { ...base, blurtTrade: true, twoLeg: true } as const;
+		it('the BLURT buyer: asked when it has arrived and he sent his coin, not before', () => {
+			expect(tradeDoneView({ ...two, blurtIn: 20000, receiptFromMe: true })).toEqual({
+				kind: 'blurt_arrived',
+				amount: 20000
+			});
+			expect(tradeDoneView({ ...two, blurtIn: 20000 })).toEqual({ kind: 'none' });
+			expect(tradeDoneView({ ...two, blurtIn: 0, receiptFromPeer: true })).toEqual({
+				kind: 'none'
+			});
+		});
+		it('the BLURT seller: not on the buyer’s receipt alone; as soon as his BLURT has left', () => {
+			const seller = { ...two, iSendBlurt: true, receiptFromPeer: true } as const;
+			expect(tradeDoneView({ ...seller, blurtOut: 0 })).toEqual({ kind: 'none' });
+			const v = tradeDoneView({ ...seller, blurtOut: 20000, receiptFromMe: true });
+			expect(v).toEqual({ kind: 'blurt_sent', amount: 20000, autoCard: true });
+			expect(opensCard(v)).toBe(true);
+		});
+	});
+
 	it('already rated, or no order: nothing', () => {
 		expect(tradeDoneView({ ...base, peerRating: 5, iRated: true })).toEqual({ kind: 'none' });
 		expect(tradeDoneView({ ...base, hasOrder: false, peerRating: 5 })).toEqual({ kind: 'none' });

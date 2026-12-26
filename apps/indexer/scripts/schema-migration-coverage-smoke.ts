@@ -129,7 +129,10 @@ const MIGRATIONS_TS = join(REPO_ROOT, 'apps', 'indexer', 'src', 'db', 'migration
 // indexer_state.trade_evidence_through_block, feedback.proven_by_transfer.
 // v1.24.12: 78 → 79. v79 = offline notices on SimpleX and to a Blurt account (two more
 // channel names in offline_notify_channels).
-const SCHEMA_HEAD_VERSION = 79;
+// v1.24.14: 79 → 80. v80 = review_reminders, offline_notify_review_pending,
+// offline_notify_links.for_review, in BOTH schema.sql (banner at the end) and
+// MIGRATIONS[] — checked.
+const SCHEMA_HEAD_VERSION = 80;
 /** Highest version covered by MIGRATIONS[] (max of `version` or any
  *  `subsumesVersions[]` entry).  Bump only when a new MIGRATIONS
  *  entry lands.  bumped 27 → 35 when
@@ -156,7 +159,8 @@ const SCHEMA_HEAD_VERSION = 79;
 // v1.24.10: 75 → 76, in lockstep with SCHEMA_HEAD_VERSION above.
 // v1.24.11: 76 → 77, in lockstep with SCHEMA_HEAD_VERSION above.
 // v1.24.12: 77 → 78, in lockstep with SCHEMA_HEAD_VERSION above.
-const MIGRATIONS_COVERAGE_HIGH = 79;
+// v1.24.14: 79 → 80, in lockstep with SCHEMA_HEAD_VERSION above.
+const MIGRATIONS_COVERAGE_HIGH = 80;
 
 interface ScenarioResult {
 	readonly name: string;

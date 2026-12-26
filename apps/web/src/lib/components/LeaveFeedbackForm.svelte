@@ -105,6 +105,9 @@
 		 *  sent again: the form opens with its stars and words (a saved draft,
 		 *  if any, still wins). */
 		resend?: { rating: 1 | 2 | 3 | 4 | 5; comment: string | null } | null;
+		/** v1.24.14: the star tapped on the way here (the "How did your trade
+		 *  go?" bar): picked, also over an older draft, whose words stay. */
+		pickedStars?: 1 | 2 | 3 | 4 | 5 | null;
 	}
 
 	let {
@@ -114,7 +117,8 @@
 		completeOwnedOrder = false,
 		onSuccess,
 		onCancel,
-		resend = null
+		resend = null,
+		pickedStars = null
 	}: Props = $props();
 
 	/** v1.24.10: the heading says what the button will do. It used to read
@@ -377,6 +381,7 @@
 			rating = resend.rating;
 			comment = resend.comment ?? '';
 		}
+		if (pickedStars !== null) rating = pickedStars;
 
 		return () => {
 			if (draftSaveTimeout) clearTimeout(draftSaveTimeout);

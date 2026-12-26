@@ -72,7 +72,8 @@ export async function followNoticeLink(
 		return 'gone';
 	}
 	const order = r.kind === 'ok' ? r.order : null;
-	await deps.goto(order ? `${base}?order=${encodeURIComponent(order)}` : base, {
+	const rate = r.kind === 'ok' && r.rate === true ? '&rate=1' : '';
+	await deps.goto(order ? `${base}?order=${encodeURIComponent(order)}${rate}` : base, {
 		replaceState: true
 	});
 	return 'opened';

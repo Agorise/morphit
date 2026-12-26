@@ -104,7 +104,8 @@ describe('the store keeps one entry per owner and permlink', () => {
 			orderPermlink: P,
 			verifyResult: verified,
 			counterparty: 'alice',
-			amountConfirmed: true
+			amountConfirmed: true,
+			txid: 'tx1'
 		});
 		expect(engagedWith('alice')?.phase).toBe('paid_verified');
 		expect(engagedWith('bob')?.phase).toBe('address_shared');
@@ -163,7 +164,8 @@ describe('/my/orders reads only the trades on our own orders', () => {
 			orderPermlink: P,
 			verifyResult: verified,
 			counterparty: 'alice',
-			amountConfirmed: true
+			amountConfirmed: true,
+			txid: 'tx1'
 		});
 		const states = get(ts.tradeStates);
 		// The page lists our orders.

@@ -446,7 +446,7 @@
 			"tab_empty_inbox": "Rien ici : vos conversations sont favorites ou archivées.",
 			"tab_empty_starred": "Aucune conversation favorite. Touchez l'étoile d'une conversation pour la garder ici.",
 			"tab_empty_archived": "Aucune conversation archivée.",
-			"review_not_counted_yet": "Pas encore compté",
+			"review_not_counted_yet": "Enregistré, en attente",
 			"review_not_counted": "Non compté"
 		},
 		"block": {
@@ -851,13 +851,14 @@
 		"feedback": {
 			"leave_prompt": "Laisser un avis",
 			"sent_toast": "Avis envoyé",
-			"not_counted_later": "Votre avis sur @{peer} n'est pas encore compté : les avis sur une première transaction comptent à partir du {date}. Il vous sera alors demandé ici de le renvoyer.",
+			"saved": "Votre avis sur @{peer} est enregistré. Il apparaîtra sur son profil dès que la blockchain confirmera cette transaction. Morphit s'en charge pour vous tant que vous êtes connecté.",
+			"saved_needs_peer": "Il ne manque plus que @{peer} ouvre ce chat.",
+			"saved_needs_chat": "Il faut au moins 2 messages dans chaque sens dans votre chat, à 15 minutes ou plus d'intervalle.",
+			"saved_needs_transfer": "Il faut un transfert d'au moins 50 BLURT de @{from} à @{to}.",
+			"now_counted": "Votre avis sur @{peer} est maintenant sur son profil.",
 			"not_counted": "Votre avis sur @{peer} n'a pas été compté : les indexeurs ne l'ont pas accepté.",
-			"not_counted_conversation": "Votre avis sur @{peer} n'a pas été compté : la blockchain ne montre pas que vous avez fait une transaction ensemble. Il compte après au moins 2 messages dans chaque sens dans votre chat, à 15 minutes ou plus d'écart, ou, à partir du {date}, dès que du BLURT a été envoyé entre vous après la publication de l'annonce et que vous avez parlé de cette annonce. Il vous sera alors demandé ici de le renvoyer.",
-			"not_counted_order": "Votre avis sur @{peer} n'a pas été compté : l'annonce qu'il cite n'est pas encore une transaction que la blockchain relie à vous deux. Une première annonce gratuite compte dès que son propriétaire la termine en nommant l'autre comme partenaire d'échange ; toute autre annonce, dès que ses frais de publication sont vérifiés et que vous en avez parlé dans ce chat. Il vous sera alors demandé ici de le renvoyer.",
 			"not_counted_duplicate": "Vous avez déjà donné un avis sur @{peer} pour cette transaction ; c'est votre premier avis qui compte.",
-			"resend_now": "Votre avis précédent sur @{peer} n'a pas été compté, mais il le serait maintenant : renvoyez-le.",
-			"not_counted_needs_transfer": "Votre avis sur @{peer} n'est pas encore compté. L'avis sur une première transaction compte dès que @{from} a envoyé au moins 50 BLURT à @{to} en un seul transfert à partir du {date} ; il vous sera alors demandé ici de le renvoyer."
+			"resend_now": "Votre avis précédent sur @{peer} n'a pas été compté, mais il le serait maintenant : renvoyez-le."
 		},
 		"system": {
 			"order_settled_elsewhere": "Merci de l'intérêt que vous portez à cette annonce. J'ai désormais conclu cette transaction avec un autre commerçant, elle n'est donc plus disponible. Je suis désolé que cela n'ait pas pu aboutir cette fois-ci — j'apprécie sincèrement votre intérêt et j'espère que nous pourrons commercer à l'avenir."
@@ -1727,7 +1728,7 @@
 			},
 			"offline_notifications": {
 				"q": "Comment fonctionnent les notifications hors ligne, et comment mon adresse reste-t-elle privée ?",
-				"a": "Si quelqu'un vous envoie un message de chat pendant votre absence, {brand} peut vous envoyer une courte notification sur une application que vous utilisez déjà, pour que vous ne le manquiez pas. C'est désactivé tant que vous ne l'activez pas, dans **Paramètres → Notifications hors ligne**.\n\n**Pour l'activer.** Choisissez l'une des applications proposées par ce site : Matrix, Session, SimpleX, XMPP, Telegram ou e-mail. Chaque site choisit celles qu'il propose. Saisissez votre adresse pour cette application et nous vous y envoyons un code. Saisissez le code, et c'est activé. Pour Telegram et SimpleX, c'est l'inverse : c'est vous qui envoyez un code à notre bot (la carte montre comment). Le code prouve que l'adresse est bien la vôtre, donc personne ne peut inscrire quelqu'un d'autre.\n\n**Sur Blurt aussi.** Les notifications peuvent aussi aller à votre compte Blurt (activé par défaut dès qu'une autre application l'est ; décochez pour arrêter) : un virement de 0,001 BLURT, payé par le site, avec la notification en mémo. Blurt est public : tout le monde peut voir que le site vous a envoyé une notification, et quand. Jamais qui a écrit ni quoi.\n\n**Ce que dit la notification.** Seulement « Quelqu'un vient de vous envoyer un message de chat sur {brand} », avec un lien. Elle ne dit jamais qui a écrit ni ce qui a été écrit. Le lien ouvre cette conversation, et seulement pour vous ; si quelqu'un d'autre le récupère, il n'ouvre rien. Il cesse de fonctionner au bout de 7 jours.\n\n**Quand elle arrive.** Pas tout de suite : 10 à 60 minutes après le message, et toujours à l'heure pile, à l'heure et quart, à l'heure et demie ou à l'heure moins le quart. (Pourquoi ? C'est expliqué plus bas.) Vous n'en recevez pas si vous êtes déjà sur le site, ni une fois que vous avez lu la conversation ou répondu. Vous recevez une notification par conversation jusqu'à ce que vous la regardiez, et au plus une par jour de la part de quelqu'un à qui vous n'avez jamais écrit.\n\n**Comment votre adresse reste privée.**\n• Elle est enregistrée chiffrée, et la clé qui l'ouvre est gardée à part de la base de données. Une copie de la base de données, à elle seule, n'ouvre rien.\n• Elle n'est jamais montrée à personne. Elle n'est pas sur votre profil, les personnes avec qui vous échangez ne la voient pas, et elle n'est jamais partagée avec d'autres sites. Une fois enregistrée, même vous ne voyez que « Activé ».\n• Elle est exclue des sauvegardes et des journaux du site.\n• Vous seul pouvez l'ajouter ou la modifier, car chaque modification est signée avec votre clé.\n• **Désactiver** retire une application ; **Supprimer toutes mes adresses** retire tout. Votre adresse est supprimée immédiatement. Si le site cesse de proposer une application, les adresses enregistrées pour elle sont supprimées, ou la carte affiche un bouton pour supprimer la vôtre.\n\n**La partie honnête.**\n• L'application qui vous apporte la notification peut la lire, comme n'importe quel message que vous y recevez : elle peut voir que vous utilisez ce site et quand une notification est arrivée, jamais qui a écrit ni quoi. Seuls Session et SimpleX la chiffrent de bout en bout. C'est pour cela que les notifications partent après une attente au hasard, à des heures communes à tous : d'après le moment où l'une d'elles arrive, il est bien plus difficile de savoir de quel message de chat il s'agit.\n• Pour vous faire parvenir une notification, le service par lequel le site l'envoie (son compte e-mail, Matrix, XMPP, Session, SimpleX ou Telegram) doit recevoir votre adresse, comme pour tout message qu'on vous envoie.\n• Les personnes qui gèrent ce site gèrent aussi le serveur qui garde la clé : vous leur confiez donc votre adresse, comme à tout service à qui vous donnez une adresse. Rien sur le site ne la leur montre, mais quiconque contrôle le serveur pourrait y accéder.\n\n**Astuce :** pour un maximum de confidentialité, utilisez une adresse qui ne vous sert à rien d'autre. Session et SimpleX ne demandent ni numéro de téléphone ni adresse e-mail."
+				"a": "Si quelqu'un vous envoie un message de chat pendant votre absence, {brand} peut vous envoyer une courte notification sur une application que vous utilisez déjà, pour que vous ne le manquiez pas. C'est désactivé tant que vous ne l'activez pas, dans **Paramètres → Notifications hors ligne**. Elle vous rappelle aussi, deux fois au plus, de noter un échange terminé.\n\n**Pour l'activer.** Choisissez l'une des applications proposées par ce site : Matrix, Session, SimpleX, XMPP, Telegram ou e-mail. Chaque site choisit celles qu'il propose. Saisissez votre adresse pour cette application et nous vous y envoyons un code. Saisissez le code, et c'est activé. Pour Telegram et SimpleX, c'est l'inverse : c'est vous qui envoyez un code à notre bot (la carte montre comment). Le code prouve que l'adresse est bien la vôtre, donc personne ne peut inscrire quelqu'un d'autre.\n\n**Sur Blurt aussi.** Les notifications peuvent aussi aller à votre compte Blurt (activé par défaut dès qu'une autre application l'est ; décochez pour arrêter) : un virement de 0,001 BLURT, payé par le site, avec la notification en mémo. Blurt est public : tout le monde peut voir que le site vous a envoyé une notification, et quand. Jamais qui a écrit ni quoi.\n\n**Ce que dit la notification.** Seulement « Quelqu'un vient de vous envoyer un message de chat sur {brand} », avec un lien. Elle ne dit jamais qui a écrit ni ce qui a été écrit. Le lien ouvre cette conversation, et seulement pour vous ; si quelqu'un d'autre le récupère, il n'ouvre rien. Il cesse de fonctionner au bout de 7 jours.\n\n**Quand elle arrive.** Pas tout de suite : 10 à 60 minutes après le message, et toujours à l'heure pile, à l'heure et quart, à l'heure et demie ou à l'heure moins le quart. (Pourquoi ? C'est expliqué plus bas.) Vous n'en recevez pas si vous êtes déjà sur le site, ni une fois que vous avez lu la conversation ou répondu. Vous recevez une notification par conversation jusqu'à ce que vous la regardiez, et au plus une par jour de la part de quelqu'un à qui vous n'avez jamais écrit.\n\n**Comment votre adresse reste privée.**\n• Elle est enregistrée chiffrée, et la clé qui l'ouvre est gardée à part de la base de données. Une copie de la base de données, à elle seule, n'ouvre rien.\n• Elle n'est jamais montrée à personne. Elle n'est pas sur votre profil, les personnes avec qui vous échangez ne la voient pas, et elle n'est jamais partagée avec d'autres sites. Une fois enregistrée, même vous ne voyez que « Activé ».\n• Elle est exclue des sauvegardes et des journaux du site.\n• Vous seul pouvez l'ajouter ou la modifier, car chaque modification est signée avec votre clé.\n• **Désactiver** retire une application ; **Supprimer toutes mes adresses** retire tout. Votre adresse est supprimée immédiatement. Si le site cesse de proposer une application, les adresses enregistrées pour elle sont supprimées, ou la carte affiche un bouton pour supprimer la vôtre.\n\n**La partie honnête.**\n• L'application qui vous apporte la notification peut la lire, comme n'importe quel message que vous y recevez : elle peut voir que vous utilisez ce site et quand une notification est arrivée, jamais qui a écrit ni quoi. Seuls Session et SimpleX la chiffrent de bout en bout. C'est pour cela que les notifications partent après une attente au hasard, à des heures communes à tous : d'après le moment où l'une d'elles arrive, il est bien plus difficile de savoir de quel message de chat il s'agit.\n• Pour vous faire parvenir une notification, le service par lequel le site l'envoie (son compte e-mail, Matrix, XMPP, Session, SimpleX ou Telegram) doit recevoir votre adresse, comme pour tout message qu'on vous envoie.\n• Les personnes qui gèrent ce site gèrent aussi le serveur qui garde la clé : vous leur confiez donc votre adresse, comme à tout service à qui vous donnez une adresse. Rien sur le site ne la leur montre, mais quiconque contrôle le serveur pourrait y accéder.\n\n**Astuce :** pour un maximum de confidentialité, utilisez une adresse qui ne vous sert à rien d'autre. Session et SimpleX ne demandent ni numéro de téléphone ni adresse e-mail."
 			},
 			"chat_key_changed": {
 				"q": "Que veut dire « Envoi sécurisé impossible » ?",
@@ -2021,14 +2022,23 @@
 	"feedback_reminder": {
 		"aria_label": "Rappels d'avis en attente",
 		"heading": "{count, plural, one {Tu as un avis à laisser} other {Tu as # avis à laisser}}",
-		"subheading": "Tes contreparties ont déjà laissé un avis sur ces transactions. Réciproquer construit ta réputation et la leur.",
+		"subheading": "Ces échanges sont terminés. Un avis prend une seconde et vous aide tous les deux.",
 		"row_intro": "",
 		"row_after_name": "{hours, plural, =0 {t'a laissé un avis il y a moins d'une heure} one {t'a laissé un avis il y a # heure} other {t'a laissé un avis il y a # heures}}",
+		"row_done": "et vous avez terminé cet échange",
 		"row_order_label": "Annonce",
 		"cta_inline": "Laisser un avis",
 		"cta_navigate": "Aller à l'annonce",
 		"notif_title": "Rappel amical — laisser un avis ?",
 		"notif_body": "{counterparty} t'a laissé un avis il y a {hours} heures. Touche pour réciproquer."
+	},
+	"rate_bar": {
+		"aria": "Notez votre dernier échange",
+		"question": "Comment s’est passé votre échange de {asset} avec @{peer} ?",
+		"question_goods": "Comment s’est passé votre échange avec @{peer} ?",
+		"order": "Voir l’ordre",
+		"star": "Donner {n, plural, one {# étoile} other {# étoiles}} à @{peer}",
+		"later": "Plus tard"
 	},
 	"feedback_response": {
 		"form": {
@@ -4026,15 +4036,12 @@
 		"average_rating_detail": "Note moyenne : {avg}",
 		"feedback_all_excluded": "Les avis ci-dessous ne sont pas inclus dans cette note : les comptes qui les ont laissés ont été signalés par nos contrôles anti-autotransaction.",
 		"headline_is_average": "Note moyenne",
-		"given_not_counted_later": "Pas encore compté : les avis sur une première transaction comptent à partir du {date}. Renvoyez-le alors depuis le chat.",
+		"given_waiting": "Enregistré. Il comptera dès que la blockchain confirmera cette transaction. Morphit s'en charge pour vous tant que vous êtes connecté.",
 		"given_not_counted": "Non compté : les indexeurs ne l'ont pas accepté.",
-		"given_not_counted_conversation": "Non compté : la blockchain ne montre pas que vous avez fait une transaction ensemble (au moins 2 messages dans chaque sens, à 15 minutes ou plus d'écart, ou, à partir du {date}, du BLURT envoyé entre vous pour l'annonce). Renvoyez-le depuis le chat dès qu'elle le montre.",
-		"given_not_counted_order": "Non compté : l'annonce qu'il cite n'est pas encore une transaction entre vous deux (terminée en vous nommant, ou frais de publication vérifiés). Renvoyez-le depuis le chat dès qu'elle l'est.",
 		"given_not_counted_duplicate": "Non compté : vous avez déjà donné un avis sur cette transaction, et c'est le premier avis qui compte.",
 		"given_send_again": "Pas encore compté, mais il peut l'être maintenant : renvoyez-le depuis le chat.",
 		"given_pending": "Envoyé. Pas encore dans la liste des indexeurs.",
-		"given_open_chat": "Ouvrir le chat",
-		"given_needs_transfer": "Pas encore compté : il comptera dès que @{from} aura envoyé au moins 50 BLURT à @{to} en un seul transfert à partir du {date}. Renvoyez-le alors depuis le chat."
+		"given_open_chat": "Ouvrir le chat"
 	},
 	"relative_time": {
 		"descriptive": {
@@ -4510,7 +4517,7 @@
 			"category_chat_label": "Messages de chat",
 			"category_chat_help": "Nouveau message dans un chat de trade actif. Groupé : 3 messages en 30 secondes est une notification.",
 			"category_feedback_label": "Retours",
-			"category_feedback_help": "Quelqu'un vous a laissé un retour, ou répondu à celui que vous avez laissé.",
+			"category_feedback_help": "Quelqu'un vous a laissé un retour ou répondu à celui que vous avez laissé, ou un échange est terminé et vous ne l'avez pas encore noté.",
 			"channel_heading": "Comment vous prévenir ?",
 			"channel_ambient_label": "Barre de titre + badge de favicon",
 			"channel_ambient_help": "Toujours activé. Aucune permission, jamais sonore. Fonctionne sur l'onglet que vous regardez.",
@@ -4924,7 +4931,7 @@
 		"profile_load_failed": "Votre profil publié n'a pas pu être chargé, la publication des modifications est donc suspendue : un champ que cette page n'a pas chargé serait envoyé vide et l'effacerait. Vous pouvez toujours enregistrer sur cet appareil.",
 		"offline_notify": {
 			"title": "Notifications hors ligne",
-			"intro": "Quand quelqu'un vous envoie un message de chat pendant votre absence, {site} peut vous envoyer une courte notification sur l'une des applications ci-dessous. La notification dit seulement que quelqu'un vous a écrit, avec un lien pour le lire — jamais qui a écrit ni ce qui a été dit.",
+			"intro": "Quand quelqu'un vous envoie un message de chat pendant votre absence, {site} peut vous envoyer une courte notification sur l'une des applications ci-dessous. La notification dit seulement que quelqu'un vous a écrit, avec un lien pour le lire — jamais qui a écrit ni ce qui a été dit. Elle vous rappelle aussi, deux fois au plus, de noter un échange terminé.",
 			"privacy_title": "Vos adresses restent privées",
 			"privacy": "Elles sont gardées par {site}, chiffrées, et ne servent qu'à ces notifications. Pour vous faire parvenir une notification, le service par lequel le site l'envoie doit recevoir votre adresse. Elles n'apparaissent jamais sur votre profil, ne sont jamais montrées à personne (même pas ici, une fois enregistrées) et ne sont jamais partagées avec d'autres sites. Supprimez-les quand vous voulez.",
 			"tip": "Pour un maximum de confidentialité, utilisez une adresse que vous n'utilisez pour rien d'autre.",

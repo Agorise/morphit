@@ -74,6 +74,15 @@
 		return raw;
 	});
 
+	/** v1.24.14 — a review reminder (a notification, the bar, an offline note)
+	 *  opens the thread with the rating card: ?rate=1, and ?stars=1…5 when a
+	 *  star was tapped. */
+	const rate = $derived($page.url.searchParams.get('rate') === '1');
+	const rateStars = $derived.by(() => {
+		const n = Number($page.url.searchParams.get('stars') ?? '');
+		return n === 1 || n === 2 || n === 3 || n === 4 || n === 5 ? n : null;
+	});
+
 	/** Local user's Blurt account — null if they haven't registered
 	 *  an account on-chain yet. Without it we can't send or receive. */
 	let me: string | null = $state(null);
@@ -104,6 +113,8 @@
 		me: string;
 		peer: string;
 		orderPermlink?: string;
+		rate?: boolean;
+		rateStars?: 1 | 2 | 3 | 4 | 5 | null;
 	}> | null = $state(null);
 	let lazyLoadError = $state('');
 
@@ -168,6 +179,8 @@
 					me: string;
 					peer: string;
 					orderPermlink?: string;
+					rate?: boolean;
+					rateStars?: 1 | 2 | 3 | 4 | 5 | null;
 				}>;
 
 				// v1.21.14 full chat audit, W-M3: no read-ack here any more, local
@@ -221,7 +234,7 @@
 	     >>> docs/CHAT-THREADING-MODEL.md before removing or changing this key.
 	     >>> Guarded by chat-thread-remount-smoke (tamper-tested). -->
 	{#key `${peer}\u0000${orderPermlink ?? ''}`}
-		<Component {me} {peer} {orderPermlink} />
+		<Component {me} {peer} {orderPermlink} {rate} {rateStars} />
 	{/key}
 {:else}
 	<!-- Loading shell — same vertical layout as ConversationView so

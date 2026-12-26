@@ -95,6 +95,7 @@
 		getOrder,
 		getReputationReceipt,
 		getFeedbackGiven,
+		getOrderCounterparties,
 		getFeedback,
 		getAccountTopup,
 		type AccountTopupResponse
@@ -126,9 +127,9 @@
 		sentReviewFor,
 		sentReviewsTick,
 		reviewRefOf,
+		isWaiting,
 		refusalWhy,
-		NOT_COUNTED_TEXT,
-		TRADE_TRANSFER_PROOF_FROM,
+		resendsByItself,
 		watchSentReview,
 		type SentReviewVerdict
 	} from '$lib/feedback/sentReviews';
@@ -188,7 +189,12 @@
 		isDaiNetwork,
 		type DaiNetwork
 	} from '$lib/assets/networks';
-	import { recordFundsSent, tradeStates, tradeStateWith } from '$lib/trades/tradeStatus';
+	import {
+		recordFundsSent,
+		tradeStates,
+		blurtByReceipts,
+		tradeStateWith
+	} from '$lib/trades/tradeStatus';
 	import { orderOwnerOf } from '$lib/trades/orderParties';
 	import ConfirmModal from '$components/ConfirmModal.svelte';
 	import StatusLine from '$components/StatusLine.svelte';
@@ -206,9 +212,13 @@
 		 *  address-share or funds-sent payloads sent from this
 		 *  view.  Phase F. */
 		orderPermlink?: string;
+		/** v1.24.14: opened from a review reminder: show the rating card, with
+		 *  these stars picked when one was tapped. */
+		rate?: boolean;
+		rateStars?: Stars | null;
 	}
 
-	let { me, peer, orderPermlink }: Props = $props();
+	let { me, peer, orderPermlink, rate = false, rateStars = null }: Props = $props();
 
 	let controller: ChatController | null = null;
 	let messages = $state<LocalMessage[]>([]);
@@ -471,24 +481,58 @@
 		const ref = reviewRefOf(me, peer, orderPermlink, mySentReview);
 		return watchSentReview(ref).subscribe((v) => (reviewVerdict = v));
 	});
+	/** v1.24.14: a review that did not count is sent in again by the app
+	 *  (lib/feedback/autoResend.ts), never asked for twice. The form comes back
+	 *  only for one whose words nobody kept. */
+	const resendByHand = $derived(reviewVerdict.kind === 'resend' && !resendsByItself(mySentReview));
 	/** Ask for a review: none sent (that the instance has seen, or this
 	 *  device kept), or one refused that would count if sent again now. */
 	const reviewWanted = $derived(
-		reviewVerdict.kind === 'resend' || (reviewVerdict.kind === 'pending' && mySentReview === null)
+		resendByHand || (reviewVerdict.kind === 'pending' && mySentReview === null)
 	);
+	/** Kept, and waiting for the chain to show the trade: said calmly, with
+	 *  nothing to do. */
+	const reviewSaved = $derived(
+		myFeedbackForPeer === null &&
+			(isWaiting(reviewVerdict) || (reviewVerdict.kind === 'resend' && !resendByHand))
+	);
+	/** What it waits for, when there is something to say. */
+	const reviewWaitsFor = $derived.by((): string => {
+		const v = reviewVerdict;
+		if (v.kind === 'needs_transfer') {
+			return $_('chat.feedback.saved_needs_transfer', {
+				values: { from: v.from, to: v.to }
+			}) as string;
+		}
+		if (v.kind !== 'refused') return '';
+		if (refusalWhy(v.reason) === 'conversation')
+			return $_('chat.feedback.saved_needs_chat') as string;
+		return orderOwner === peer && orderRecord?.status === 'live'
+			? ($_('chat.feedback.saved_needs_peer', { values: { peer } }) as string)
+			: '';
+	});
+	let savedShown = false;
+	$effect(() => {
+		if (reviewSaved) savedShown = true;
+		else if (savedShown && reviewVerdict.kind === 'counted') {
+			savedShown = false;
+			untrack(() =>
+				showToast($_('chat.feedback.now_counted', { values: { peer } }) as string, 'success')
+			);
+		}
+	});
 	/** A review that did not count, and why (shown instead of the form). */
 	const reviewNotCounted = $derived(
 		myFeedbackForPeer === null &&
 			!justSubmittedFeedback &&
-			(reviewVerdict.kind === 'later' ||
-				reviewVerdict.kind === 'refused' ||
-				reviewVerdict.kind === 'needs_transfer')
+			reviewVerdict.kind === 'refused' &&
+			!isWaiting(reviewVerdict)
 			? reviewVerdict
 			: null
 	);
 	/** What to put back in the form when a review is sent again. */
 	const reviewResend = $derived.by(() => {
-		if (reviewVerdict.kind !== 'resend') return null;
+		if (reviewVerdict.kind !== 'resend' || !resendByHand) return null;
 		const sent = reviewVerdict.sent ?? mySentReview;
 		return sent ? { rating: sent.rating, comment: sent.comment } : null;
 	});
@@ -509,10 +553,29 @@
 	//  from any wallet (2026-12-20: from the seller's own, with no receipt in
 	//  the chat). Read our own history (through the indexer, as the wallet
 	//  does) for the transfers between us since the trade began.
+	const twoLegTrade = $derived(orderRecord !== null && isCryptoForCrypto(orderRecord));
+	/** BLURT moved between us since then; null until read (or when it cannot be). */
+	let chainBlurt = $state<BlurtMoved | null>(null);
+	/** v1.24.14: what moved, from the account history or, a block or two after
+	 *  it was sent, from the receipts checked on chain in this thread. */
+	const blurtMoved = $derived.by((): BlurtMoved => {
+		const r = blurtByReceipts(tradeStateWith($tradeStates, orderOwner, orderPermlink, peer));
+		return { in: Math.max(chainBlurt?.in ?? 0, r.in), out: Math.max(chainBlurt?.out ?? 0, r.out) };
+	});
+	/** v1.24.14: or a coin-for-coin trade with BLURT on one side; when BLURT is
+	 *  only one of the coins it may be paid in, once BLURT has moved. */
 	const blurtTrade = $derived(
-		orderRecord !== null && orderRecord.asset === 'BLURT' && !isCryptoForCrypto(orderRecord)
+		orderRecord !== null &&
+			(orderRecord.asset === 'BLURT' || (twoLegTrade && (blurtMoved.in > 0 || blurtMoved.out > 0)))
 	);
-	const iSendBlurt = $derived(orderRecord !== null && sendsBlurt(orderIsMine, orderRecord.side));
+	/** The seller of BLURT sends it; when BLURT pays for another coin, that
+	 *  coin's buyer does. */
+	const iSendBlurt = $derived(
+		orderRecord !== null &&
+			(orderRecord.asset === 'BLURT'
+				? sendsBlurt(orderIsMine, orderRecord.side)
+				: !sendsBlurt(orderIsMine, orderRecord.side))
+	);
 	/** When this trade began: our first message about the order (else the
 	 *  order's own time). A transfer before it belongs to another trade. */
 	const tradeSinceMs = $derived.by((): number | null => {
@@ -532,20 +595,25 @@
 		const created = orderRecord?.created_at ? Date.parse(orderRecord.created_at) : NaN;
 		return Number.isFinite(created) ? created : null;
 	});
-	/** BLURT moved between us since then; null until read (or when it cannot be). */
-	let chainBlurt = $state<BlurtMoved | null>(null);
-	const chainMoved = $derived(
-		blurtTrade && chainBlurt !== null && (chainBlurt.in > 0 || chainBlurt.out > 0)
+	const chainMoved = $derived(blurtTrade && (blurtMoved.in > 0 || blurtMoved.out > 0));
+	/** The history does not show yet what a checked receipt does. */
+	const chainBehind = $derived(
+		blurtMoved.in > (chainBlurt?.in ?? 0) || blurtMoved.out > (chainBlurt?.out ?? 0)
+	);
+	/** Completed naming a partner, and I have rated: nothing left to read. */
+	const tradeFinished = $derived(
+		orderRecord?.completed_counterparty != null &&
+			(myFeedbackForPeer !== null || mySentReview !== null)
 	);
 	/** Read the chain for a BLURT order, or a crypto-for-crypto order paid in
 	 *  BLURT (v1.24.11: the owner's app completes the order when the BLURT
 	 *  he was to receive is there). */
 	const chainReadWanted = $derived(
-		blurtTrade ||
-			(orderRecord !== null &&
-				orderRecord.status === 'live' &&
-				(orderRecord.asset === 'BLURT' ||
-					(orderRecord.payment_methods ?? []).includes('pay_blurt')))
+		orderRecord !== null &&
+			(orderRecord.asset === 'BLURT'
+				? !twoLegTrade || orderRecord.status === 'live' || !tradeFinished
+				: (orderRecord.payment_methods ?? []).includes('pay_blurt') &&
+					(orderRecord.status === 'live' || (twoLegTrade && !tradeFinished)))
 	);
 	async function readChainBlurt(): Promise<void> {
 		const since = tradeSinceMs;
@@ -564,6 +632,20 @@
 	$effect(() => {
 		if (!chainReadWanted) return;
 		untrack(() => void readChainBlurt().catch(() => undefined));
+	});
+	/** v1.24.14: a receipt is confirmed but the history has not caught up: look
+	 *  again soon (the owner's app completes the order by the history). */
+	const CHAIN_CATCH_UP_MS = 10_000;
+	const CHAIN_CATCH_UP_TRIES = 12;
+	$effect(() => {
+		if (!chainReadWanted || !chainBehind) return;
+		let n = 0;
+		const t = setInterval(() => {
+			if (++n >= CHAIN_CATCH_UP_TRIES) clearInterval(t);
+			void readChainBlurt().catch(() => undefined);
+		}, CHAIN_CATCH_UP_MS);
+		untrack(() => void readChainBlurt().catch(() => undefined));
+		return () => clearInterval(t);
 	});
 	const TRADE_DONE_REFRESH_MS = 60_000;
 	let tradeDoneReading = false;
@@ -637,8 +719,9 @@
 			receiptFromMe: myTrade?.receiptFromMe === true,
 			blurtTrade,
 			iSendBlurt,
-			blurtIn: chainBlurt?.in ?? null,
-			blurtOut: chainBlurt?.out ?? null
+			twoLeg: twoLegTrade,
+			blurtIn: chainBlurt === null && !chainMoved ? null : blurtMoved.in,
+			blurtOut: chainBlurt === null && !chainMoved ? null : blurtMoved.out
 		})
 	);
 	/** The line / prompt above the composer (not while the card is open). */
@@ -654,7 +737,7 @@
 	);
 	function openRateCard(): void {
 		closeOverflowMenu();
-		if (iRatedPeer && reviewVerdict.kind !== 'resend') {
+		if (iRatedPeer && !resendByHand) {
 			showToast($_('chat.trade_done.already_rated', { values: { peer } }) as string, 'info');
 			return;
 		}
@@ -662,6 +745,17 @@
 		manualRateOpen = true;
 		void tick().then(() => scrollToBottom(true));
 	}
+	// v1.24.14: a review reminder opened this thread. Once; and silently nothing
+	// when it was rated meanwhile.
+	let rateOpened = false;
+	$effect(() => {
+		if (!rate || rateOpened || !feedbackChecked || orderPermlink === undefined || !$isUnlocked)
+			return;
+		rateOpened = true;
+		untrack(() => {
+			if (!iRatedPeer) openRateCard();
+		});
+	});
 	let prefillNonce = 0;
 	function answerNotYet(): void {
 		notYetSaid = true;
@@ -718,9 +812,7 @@
 			(reviewWanted || manualRateOpen) &&
 			$isUnlocked &&
 			!$isPairedReadOnly &&
-			(manualRateOpen ||
-				reviewVerdict.kind === 'resend' ||
-				(opensCard(tradeDone) && !feedbackDismissed))
+			(manualRateOpen || resendByHand || (opensCard(tradeDone) && !feedbackDismissed))
 	);
 	/** v1.24.11: the card is part of the message list now; when it opens by
 	 *  itself and the reader is at the bottom, bring it into view. */
@@ -2965,9 +3057,14 @@
 		if (o.side !== 'buy') return 'fiat';
 		return o.asset === 'BLURT' ? 'blurt' : 'other_coin';
 	});
+	/** My order is completed naming nobody, and the indexer would now take this
+	 *  peer's name: it is what the other side's review waits for. */
+	let partnerNameable = $state(false);
 	const ownerAutoComplete = $derived(
 		ownerMayAutoComplete({
-			orderLive: orderRecord?.status === 'live',
+			// v1.24.14: or completed with no partner named (the name is dropped
+			// while the chat is too short to prove him): named once it can be.
+			orderLive: orderRecord?.status === 'live' || partnerNameable,
 			orderIsMine,
 			ownerReceives,
 			twoLeg: legPlan !== null,
@@ -2985,6 +3082,34 @@
 				orderRecord !== null && autoCompleteCounterparty(orderRecord, myTrade ?? undefined) === peer
 		})
 	);
+	/** Asked for at most this often: a name the indexer keeps dropping is not
+	 *  sent for ever. */
+	const PARTNER_NAME_TRIES = 3;
+	let partnerNameTries = 0;
+	const partnerMissing = $derived(
+		orderIsMine && orderRecord?.status === 'completed' && orderRecord.completed_counterparty == null
+	);
+	async function askPartnerNameable(): Promise<void> {
+		if (!partnerMissing || partnerNameable || !me || orderPermlink === undefined) return;
+		if (partnerNameTries >= PARTNER_NAME_TRIES) return;
+		const r = await getOrderCounterparties(me, orderPermlink, { limit: 500 });
+		if (viewDestroyed || !r.ok) return;
+		if (r.data.items.some((c) => c.peer === peer && c.reviewable)) {
+			partnerNameTries++;
+			autoCompleteSent = false;
+			partnerNameable = true;
+		}
+	}
+	$effect(() => {
+		if (!partnerMissing) return;
+		void messages.length; // each message may be what proves the trade
+		untrack(() => void askPartnerNameable().catch(() => undefined));
+		const t = setInterval(
+			() => void askPartnerNameable().catch(() => undefined),
+			TRADE_DONE_REFRESH_MS
+		);
+		return () => clearInterval(t);
+	});
 	let autoCompleteSent = false;
 	$effect(() => {
 		if (
@@ -2999,6 +3124,7 @@
 		if (!live) return;
 		const permlink = orderPermlink;
 		autoCompleteSent = true; // before the await: once
+		partnerNameable = false;
 		void broadcastOrderComplete(live, permlink, peer)
 			.then(() => {
 				if (viewDestroyed) return;
@@ -3698,7 +3824,7 @@
 					     order — completing is owner-only, and in that direction it's
 					     the peer's job. tester3 owned the order and reviewed
 					     from here, which is exactly why it sat "Live" forever. -->
-					{#if reviewVerdict.kind === 'resend'}
+					{#if resendByHand}
 						<!-- v1.24.12: a box, not a small grey line. The card comes back
 						     filled in with the stars and words already sent, and the owner,
 						     reading past the line, took it for the old card shown again by
@@ -3723,6 +3849,7 @@
 						completeOwnedOrder={orderIsMine &&
 							!(orderRecord?.status === 'completed' && orderRecord.completed_counterparty != null)}
 						resend={reviewResend}
+						pickedStars={rate ? rateStars : null}
 						onSuccess={onChatFeedbackSuccess}
 						onCancel={() => {
 							feedbackDismissed = true;
@@ -3730,30 +3857,34 @@
 						}}
 					/>
 				</div>
+			{:else if reviewSaved}
+				<!-- v1.24.14: the review is kept and the app sends it in again by
+				     itself; the reviewer is told so, not that something failed. -->
+				<p
+					class="mx-2 mb-2 mt-2 rounded-lg border border-ink-200 px-3 py-2 text-xs text-ink-700 dark:border-ink-700 dark:text-ink-200"
+					role="status"
+					data-testid="chat-review-saved"
+				>
+					{#if mySentReview}
+						<span
+							role="img"
+							class="me-1 tracking-wider text-amber-400"
+							aria-label={$_('chat.trade_done.stars_aria', {
+								values: { n: mySentReview.rating }
+							}) as string}>{starGlyphs(mySentReview.rating)}</span
+						>
+					{/if}
+					{$_('chat.feedback.saved', { values: { peer } })}
+					{reviewWaitsFor}
+				</p>
 			{:else if reviewNotCounted}
 				<p
 					class="mx-2 mb-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-ink-700 dark:bg-amber-950/30 dark:text-ink-200"
 					role="status"
 					data-testid="chat-review-not-counted"
 				>
-					{#if reviewNotCounted.kind === 'needs_transfer'}
-						{$_('chat.feedback.not_counted_needs_transfer', {
-							values: {
-								peer,
-								from: reviewNotCounted.from,
-								to: reviewNotCounted.to,
-								date: formatDayMonthTime(reviewNotCounted.after)
-							}
-						})}
-					{:else if reviewNotCounted.kind === 'later'}
-						{$_('chat.feedback.not_counted_later', {
-							values: { peer, date: formatDayMonthTime(reviewNotCounted.from) }
-						})}
-					{:else if reviewNotCounted.kind === 'refused' && refusalWhy(reviewNotCounted.reason) !== 'other'}
-						<!-- v1.24.12: say why, and what would make it count. -->
-						{$_(NOT_COUNTED_TEXT[refusalWhy(reviewNotCounted.reason) as 'conversation'].chat, {
-							values: { peer, date: formatDayMonthTime(TRADE_TRANSFER_PROOF_FROM) }
-						})}
+					{#if refusalWhy(reviewNotCounted.reason) === 'duplicate'}
+						{$_('chat.feedback.not_counted_duplicate', { values: { peer } })}
 					{:else}
 						{$_('chat.feedback.not_counted', { values: { peer } })}
 					{/if}

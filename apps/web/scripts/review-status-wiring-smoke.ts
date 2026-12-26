@@ -11,13 +11,15 @@
  * Tamper tests (each must turn this red):
  *   - The form stops keeping what it sent.
  *   - The chat asks for a review whatever the instance says (drop reviewWanted).
- *   - The chat stops saying a review did not count.
+ *   - The chat stops saying a review did not count, or calls one that only
+ *     waits for its trade a failure (v1.24.14).
+ *   - The site stops sending a waiting review in again by itself (v1.24.14).
  *   - The review stops naming the peer on an order completed with no partner
  *     named, or names one over a partner already named.
  *   - The inbox re-subscribes on every refresh, or loses the "not counted" label.
  *   - My profile stops listing what I sent that is not in the indexer's list,
  *     lists counted ones as news, or re-asks about every review on each change.
- *   - A text loses its {date} / @{peer} in any language.
+ *   - A text loses its @{peer} in any language.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -28,6 +30,7 @@ const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p: string): string => readFileSync(join(WEB, p), 'utf8');
 const form = read('src/lib/components/LeaveFeedbackForm.svelte');
 const chat = read('src/lib/components/ConversationView.svelte');
+const layout = read('src/routes/[lang]/+layout.svelte');
 const inbox = read('src/routes/[lang]/chat/+page.svelte');
 const profile = read('src/routes/[lang]/[x+40][account=account]/+page.svelte');
 
@@ -54,28 +57,26 @@ check(
 	/watchSentReview\(ref\)\.subscribe\(\(v\) => \(reviewVerdict = v\)\)/.test(chat)
 );
 check(
-	'the chat asks only when none was sent, or one may be sent again',
-	/reviewVerdict\.kind === 'resend' \|\| \(reviewVerdict\.kind === 'pending' && mySentReview === null\)/.test(
-		chat
-	) &&
+	'the chat asks only when none was sent, or nobody kept what was written',
+	/resendByHand \|\| \(reviewVerdict\.kind === 'pending' && mySentReview === null\)/.test(chat) &&
+		/reviewVerdict\.kind === 'resend' && !resendsByItself\(mySentReview\)/.test(chat) &&
 		// v1.24.10: or the member opened it from the menu ("Trade complete").
 		/!justSubmittedFeedback &&\s*(?:reviewWanted|\(reviewWanted \|\| manualRateOpen\)) &&/.test(
 			chat
 		)
 );
+// v1.24.14: a review waiting for its trade is "saved", never a failure, and the
+// app (any page, once unlocked) sends it in again (autoResend.test.ts).
 check(
-	'the chat says when a review did not count',
-	/\{:else if reviewNotCounted\}[\s\S]{0,600}chat\.feedback\.not_counted_later[\s\S]{0,700}chat\.feedback\.not_counted'/.test(
+	'the chat says a waiting review is saved, before it says one did not count',
+	/\{:else if reviewSaved\}[\s\S]{0,1200}chat\.feedback\.saved'[\s\S]{0,300}\{:else if reviewNotCounted\}[\s\S]{0,500}chat\.feedback\.not_counted'/.test(
 		chat
 	)
 );
-// v1.24.12: and why — the conversation, the order, or a second review of the
-// same trade — each in its own words, named in full (NOT_COUNTED_TEXT) so the
-// dead-key gate sees them.
 check(
-	'the chat says why a review did not count',
-	/\{:else if reviewNotCounted\.kind === 'refused' && refusalWhy\(reviewNotCounted\.reason\) !== 'other'\}[\s\S]{0,200}NOT_COUNTED_TEXT\[refusalWhy\(reviewNotCounted\.reason\)[^\]]*\]\.chat/.test(
-		chat
+	'the site sends waiting reviews in again by itself, only in a session that can sign',
+	/if \(!\$isUnlocked \|\| \$isPairedReadOnly\) return;[\s\S]{0,200}return startReviewAutoResend\(account, \{[\s\S]{0,400}broadcastFeedback\(live, review\)/.test(
+		layout
 	)
 );
 check(
@@ -96,13 +97,13 @@ check(
 	/\(sent \? sentReviewAsRecord\(sent\) : null\) \?\?/.test(inbox) &&
 		/data-testid="inbox-review-not-counted"/.test(inbox) &&
 		// a review that may be sent again has not counted either
-		/verdict\.kind === 'later' \|\|\s*verdict\.kind === 'resend' \|\|\s*verdict\.kind === 'needs_transfer'\s*\?\s*'later'/.test(
-			inbox
-		)
+		/isWaiting\(verdict\) \|\| verdict\.kind === 'resend'\s*\?\s*'later'/.test(inbox)
 );
 check(
-	'the inbox asks only when none was sent, or one may be sent again',
-	/verdict\.kind === 'resend' \|\| \(verdict\.kind === 'pending' && record === null\)/.test(inbox)
+	'the inbox asks only when none was sent, or nobody kept what was written',
+	/\(verdict\.kind === 'resend' && !resendsByItself\(sent\)\) \|\|\s*\(verdict\.kind === 'pending' && record === null\)/.test(
+		inbox
+	)
 );
 check(
 	'my profile lists what I sent that the indexer does not list',
@@ -114,21 +115,23 @@ check(
 );
 
 check(
-	'a first trade waiting for its proof says who must send whom 1 BLURT (chat, inbox, profile)',
-	/reviewNotCounted\.kind === 'needs_transfer'[\s\S]{0,120}chat\.feedback\.not_counted_needs_transfer/.test(
-		chat
-	) &&
-		/verdict\.kind === 'needs_transfer'\) &&/.test(inbox) &&
-		/v\?\.kind === 'needs_transfer'[\s\S]{0,80}profile\.given_needs_transfer/.test(profile)
+	'a review waiting for its trade says what it waits for (chat), and is saved (profile)',
+	/v\.kind === 'needs_transfer'[\s\S]{0,120}chat\.feedback\.saved_needs_transfer/.test(chat) &&
+		/chat\.feedback\.saved_needs_chat/.test(chat) &&
+		/chat\.feedback\.saved_needs_peer/.test(chat) &&
+		/isWaiting\(v\) \|\| \(v\.kind === 'resend' && resendsByItself\(r\)\)[\s\S]{0,160}profile\.given_waiting/.test(
+			profile
+		)
 );
 
 const needs: Array<[string, string, string[]]> = [
-	['chat', 'not_counted_needs_transfer', ['{peer}', '{from}', '{to}', '{date}']],
-	['profile', 'given_needs_transfer', ['{from}', '{to}', '{date}']],
-	['chat', 'not_counted_later', ['{peer}', '{date}']],
+	['chat', 'saved', ['{peer}']],
+	['chat', 'saved_needs_peer', ['{peer}']],
+	['chat', 'saved_needs_transfer', ['{from}', '{to}']],
+	['chat', 'now_counted', ['{peer}']],
 	['chat', 'not_counted', ['{peer}']],
-	['chat', 'resend_now', ['{peer}']],
-	['profile', 'given_not_counted_later', ['{date}']]
+	['chat', 'not_counted_duplicate', ['{peer}']],
+	['chat', 'resend_now', ['{peer}']]
 ];
 for (const { code } of SUPPORTED_LOCALES) {
 	const d = JSON.parse(read(`src/lib/i18n/locales/${code}.json`)) as {
@@ -142,7 +145,13 @@ for (const { code } of SUPPORTED_LOCALES) {
 			holes.every((h) => v?.includes(h))
 		);
 	}
-	for (const key of ['given_not_counted', 'given_send_again', 'given_pending', 'given_open_chat']) {
+	for (const key of [
+		'given_waiting',
+		'given_not_counted',
+		'given_send_again',
+		'given_pending',
+		'given_open_chat'
+	]) {
 		check(`${code} profile.${key}`, (d.profile[key] ?? '').length > 0);
 	}
 	for (const key of ['review_not_counted_yet', 'review_not_counted']) {

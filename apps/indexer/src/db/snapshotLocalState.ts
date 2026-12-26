@@ -37,6 +37,9 @@ export const LOCAL_ONLY_TABLES: readonly string[] = [
 	'offline_notify_key',
 	'offline_notify_leave',
 	'offline_notify_matrix_rooms',
+	// v80: who was reminded to review which trade, and those notes' queue.
+	'review_reminders',
+	'offline_notify_review_pending',
 	// Relay payout queue: THIS operator's wallet's pending transfers.
 	'relay_pending_transfers',
 	// Local view counters served by this instance's API.

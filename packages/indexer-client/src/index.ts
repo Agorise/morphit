@@ -639,6 +639,31 @@ export interface PartnersResponse {
 	readonly partners: readonly TradingPartner[];
 }
 
+/** (v1.24.14) One finished trade of an account, from
+ *  `GET /v1/accounts/:account/reviews-due`, seen from that account's side. */
+export interface ReviewDue {
+	readonly peer: string;
+	readonly order_owner: string;
+	readonly order_permlink: string;
+	readonly order_status: string;
+	readonly side: string;
+	readonly asset: string;
+	readonly completed_counterparty: string | null;
+	/** When the chain first showed the trade is done. */
+	readonly done_at: string;
+	/** `:account` sent a review of `peer` for it, whatever became of it. */
+	readonly reviewed: boolean;
+	readonly peer_reviewed: boolean;
+	/** BLURT `peer` sent `:account` for it (one transfer), or null. */
+	readonly blurt_in: number | null;
+	/** `:account` owns the order and may name `peer` on it now. */
+	readonly nameable: boolean;
+}
+export interface ReviewsDueResponse {
+	/** Newest first, at most 20. */
+	readonly items: readonly ReviewDue[];
+}
+
 /** A single account-history entry exactly as Blurt's
  *  `get_account_history` RPC returns it: `[sequence, op]`. The op shape
  *  matches the frontend `HistoryOp` (apps/web/src/lib/pnl/categorize.ts),

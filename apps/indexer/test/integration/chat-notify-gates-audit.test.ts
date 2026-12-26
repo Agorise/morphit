@@ -283,6 +283,17 @@ describe.skipIf(!INTEGRATION_ENABLED)('chat notification gates (full chat audit)
 		expect(await pushes('alice')).toBe(2);
 	});
 
+	it('v1.24.14: a review reminder about "bob" does not silence his message', async () => {
+		const t0 = new Date();
+		await fx.db.query(
+			`INSERT INTO push_pending (account, category, title, body, click_path, event_at, source_trx_id)
+			 VALUES ('alice', 'feedback', 't', 'b', '/en/chat/bob?order=order-1&rate=1', $1, 'review-due:x')`,
+			[t0]
+		);
+		await push('alice', 'bob', 'trx5', new Date(t0.getTime() + 1000));
+		expect(await pushes('alice')).toBe(2);
+	});
+
 	it('S-M3: the no-reply cap outlives the relay pruning sent pushes (a day, not an hour)', async () => {
 		await push('seller', 'stranger', 's1');
 		await fx.db.query(`UPDATE push_pending SET sent_at = NOW() - INTERVAL '61 minutes'`);

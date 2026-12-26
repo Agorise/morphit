@@ -312,6 +312,7 @@ try {
 			(e: unknown) => (e as { code?: string }).code ?? String(e)
 		);
 		await old.admin.query(schemaSection(71)); // the indexer's v71 migration (its SQL)
+		await old.admin.query(schemaSection(80)); // …and v80's
 		const upgraded = await old.open(); // the relay opens the store after the upgrade
 		const b2 = upgraded.matrixRoomBook();
 		const routes = await old.count(

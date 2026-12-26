@@ -23,8 +23,9 @@
 	import ToastRegion from '$components/ToastRegion.svelte';
 	import { startAmbientChannels } from '$lib/notifications/ambient';
 	import { bannerTriggered, clearBannerTrigger } from '$lib/notifications/native';
-	import { isUnlocked, lockSession } from '$stores/identity';
+	import { isPairedReadOnly, isUnlocked, liveIdentity, lockSession } from '$stores/identity';
 	import { initSettingsSync } from '$lib/settings/settingsSync';
+	import { get } from 'svelte/store';
 	import { startAutoLockTimer } from '$stores/autoLock';
 	import { instance, initInstance } from '$stores/instance';
 	import { resetForRoute as resetGlossarySeen } from '$stores/glossarySeen';
@@ -32,6 +33,9 @@
 	import { initRelease } from '$stores/release';
 	import { getUserBlurtAccount } from '$blurt/ops/profile';
 	import { startTradeEventListener, stopTradeEventListener } from '$lib/trades/tradeEventListener';
+	import { startReviewAutoResend } from '$lib/feedback/autoResend';
+	import { reviewsDue, startTradeFollowUp } from '$lib/trades/tradeFollowUp';
+	import { showToast } from '$lib/stores/toast';
 	import { crossPageTradeEventsEnabled } from '$lib/notifications/crossPageTradeEvents';
 	import { offlinePresenceWhileUnlocked } from '$lib/notifications/offlinePresence';
 	import { localePath } from '$i18n/path';
@@ -250,6 +254,47 @@
 		};
 	});
 
+	// v1.24.14: a review that did not count when it was sent (the other side had
+	// not finished the trade yet) is sent in again by the app, on any page, once
+	// it would count: nobody is asked to write it twice.
+	$effect(() => {
+		if (!$isUnlocked || $isPairedReadOnly) return;
+		const account = getUserBlurtAccount();
+		if (account === null) return;
+		return startReviewAutoResend(account, {
+			live: () => get(liveIdentity),
+			// Loaded when needed: it brings the signing code with it.
+			send: async (live, review) => {
+				const { broadcastFeedback } = await import('$blurt/ops/feedback');
+				return broadcastFeedback(live, review);
+			}
+		});
+	});
+
+	// v1.24.14: after a trade, on any page: finish the reader's own order when
+	// the chain shows it is done (his partner's review waits for that), and know
+	// which trades still wait for the reader's review.
+	const signedInAs = $derived($isUnlocked && !$isPairedReadOnly ? getUserBlurtAccount() : null);
+	$effect(() => {
+		const account = signedInAs;
+		if (account === null) return;
+		return startTradeFollowUp(account, {
+			live: () => get(liveIdentity),
+			threadOpen: (peer, permlink) =>
+				get(page).url.pathname.endsWith(`/chat/${peer}`) &&
+				get(page).url.searchParams.get('order') === permlink,
+			onFinished: (peer) =>
+				showToast(get(_)('chat.trade_done.auto_completed', { values: { peer } }), 'success')
+		});
+	});
+	/** The "How did your trade go?" bar: not in a conversation, not on My orders. */
+	const rateBarHere = $derived(
+		!isImmersiveChat && !($page.url?.pathname ?? '').endsWith('/my/orders')
+	);
+
+	const loadRateTraderBar = () =>
+		import('$components/RateTraderBar.svelte').then((m) => m.default);
+
 	const navLinks: { href: string; key: string; shortKey?: string }[] = $derived([
 		{ href: lp('/orderbook'), key: 'nav.orderbook' },
 		{ href: lp('/post'), key: 'nav.post_now', shortKey: 'nav.post' },
@@ -394,6 +439,11 @@
 	     localStorage anchors. -->
 	<InstallBanner />
 	<SeedBackupNudge />
+	{#if signedInAs !== null && rateBarHere && $reviewsDue.some((d) => !d.reviewed)}
+		{#await loadRateTraderBar() then RateTraderBar}
+			<RateTraderBar account={signedInAs} {lp} />
+		{/await}
+	{/if}
 
 	<main
 		bind:this={mainEl}

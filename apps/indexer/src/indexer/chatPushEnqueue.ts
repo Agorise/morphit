@@ -125,6 +125,9 @@ async function quietUntilReply(db: ChatPushDb, p: ChatPushParams): Promise<boole
 		     OR EXISTS (
 		          SELECT 1 FROM push_pending
 		           WHERE account = $1 AND event_at > $3
+		             -- (a review reminder opens the thread too, and says nothing
+		             --  about a message: v1.24.14)
+		             AND category <> 'feedback'
 		             AND (click_path LIKE '%/chat/' || $2
 		                  OR click_path LIKE '%/chat/' || $2 || '?%')
 		             AND source_trx_id IS DISTINCT FROM $5

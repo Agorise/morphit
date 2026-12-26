@@ -29,6 +29,7 @@ import { accountTopupRoute } from '$api/accountTopup';
 import { feedbackByAccountRoute } from '$api/feedback';
 import { reputationReceiptRoute } from '$api/reputationReceipt';
 import { accountPartnersRoute } from '$api/accountPartners';
+import { reviewsDueRoute } from '$api/reviewsDue';
 import { chatRoute } from '$api/chat';
 import { chatIdentityRoute } from '$api/chatIdentity';
 import { conversationsRoute } from '$api/conversations';
@@ -90,6 +91,7 @@ const MOUNTED: [string, string, Hono][] = [
 	['reputationReceipt.ts', '/v1/accounts', reputationReceiptRoute(db)],
 	// (v1.24.11) who an account has traded with (ADR-0055 M3/M4).
 	['accountPartners.ts', '/v1/accounts', accountPartnersRoute(db)],
+	['reviewsDue.ts', '/v1/accounts', reviewsDueRoute(db)],
 	['chat.ts', '/v1/chat', chatRoute(db)],
 	['chatIdentity.ts', '/v1/chat-identity', chatIdentityRoute(db)],
 	['conversations.ts', '/v1/conversations', conversationsRoute(db)],

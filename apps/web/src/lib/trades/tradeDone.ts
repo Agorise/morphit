@@ -34,6 +34,12 @@
  *    left, nothing opens for him (v1.24.10 opened the seller's card on the
  *    buyer's receipt, before the seller had sent anything).
  *  - When the chain could not be read, the v1.24.10 rules apply.
+ *
+ * v1.24.14 — the same for a trade of BLURT for another coin (2026-12-25: XMR
+ * for BLURT). Each side is asked to rate as soon as the trade is done for it:
+ * the one who gets the BLURT when it has arrived and he has sent his own coin;
+ * the one who sends it when it has left and the other coin's receipt is
+ * there. Nobody is asked before he has done his own part.
  */
 
 export type Stars = 1 | 2 | 3 | 4 | 5;
@@ -58,8 +64,11 @@ export interface TradeDoneInput {
 	readonly receiptFromPeer: boolean;
 	/** We posted one (does not open anything by itself). */
 	readonly receiptFromMe: boolean;
-	/** (v1.24.11) A one-leg BLURT order: its settlement is a BLURT transfer. */
+	/** (v1.24.11) A one-leg BLURT order: its settlement is a BLURT transfer.
+	 *  (v1.24.14) Or a coin-for-coin trade with BLURT on one side. */
 	readonly blurtTrade?: boolean;
+	/** (v1.24.14) Both sides send a coin. */
+	readonly twoLeg?: boolean;
 	/** (v1.24.11) We are the one who sends the BLURT in this trade. */
 	readonly iSendBlurt?: boolean;
 	/** (v1.24.11) BLURT the peer sent us since the trade began, from the
@@ -101,6 +110,8 @@ function completedNaming(i: TradeDoneInput, who: string): boolean {
  *  the chain (when read), else a receipt from the peer. */
 function paidOrMoved(i: TradeDoneInput): TradeDoneView {
 	if (i.blurtTrade === true) {
+		// His own coin has not left yet: the trade is not done for him.
+		if (i.twoLeg === true && i.iSendBlurt !== true && !i.receiptFromMe) return { kind: 'none' };
 		if (i.iSendBlurt !== true && typeof i.blurtIn === 'number' && i.blurtIn > 0) {
 			return { kind: 'blurt_arrived', amount: i.blurtIn };
 		}

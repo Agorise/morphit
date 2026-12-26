@@ -30,6 +30,8 @@
 	import { identity } from '$stores/identity';
 	import { sessionAccountName } from '$stores/sessionAccount';
 	import { getFeedback, getFeedbackGiven } from '$indexer/client';
+	import { reviewsDue } from '$lib/trades/tradeFollowUp';
+	import { sentReviewFor, sentReviewsTick } from '$lib/feedback/sentReviews';
 	import {
 		computePendingFeedbackReminders,
 		elapsedHours,
@@ -38,6 +40,13 @@
 	} from '$lib/feedback/pendingReminders';
 	import { notify } from '$lib/notifications';
 	import { isUnlocked } from '$stores/identity';
+
+	/** One trade to rate; `hours` since the other side rated, or null. */
+	interface ReminderRow {
+		readonly peer: string;
+		readonly orderPermlink: string;
+		readonly hours: number | null;
+	}
 
 	/** sessionStorage key tracking which reminder trx_ids have
 	 *  already fired an OS notification this session.  Plain
@@ -70,6 +79,33 @@
 	}
 
 	let reminders: readonly PendingFeedbackReminder[] = $state([]);
+	/** v1.24.14: and every other finished trade not rated yet, whether or not
+	 *  the other side has rated (lib/trades/tradeFollowUp.ts). A review this
+	 *  device sent already is not asked for again. */
+	const rows = $derived.by((): readonly ReminderRow[] => {
+		void $sentReviewsTick;
+		const me = sessionAccountName();
+		if (!me) return [];
+		const notSent = (peer: string, permlink: string): boolean =>
+			sentReviewFor(me, peer, permlink) === null;
+		const rated = reminders
+			.filter((r) => notSent(r.counterpartyAccount, r.orderPermlink))
+			.map((r) => ({
+				peer: r.counterpartyAccount,
+				orderPermlink: r.orderPermlink,
+				hours: elapsedHours(r)
+			}));
+		const seen = new Set(rated.map((r) => `${r.peer}/${r.orderPermlink}`));
+		const done = $reviewsDue
+			.filter(
+				(d) =>
+					!d.reviewed &&
+					!seen.has(`${d.peer}/${d.order_permlink}`) &&
+					notSent(d.peer, d.order_permlink)
+			)
+			.map((d) => ({ peer: d.peer, orderPermlink: d.order_permlink, hours: null }));
+		return [...done, ...rated];
+	});
 	let inlineFormFor: string | null = $state(null);
 	/** True after the first fetch completes — controls whether
 	 *  we render anything at all (no flash on a clean account). */
@@ -178,7 +214,7 @@
 	}
 </script>
 
-{#if loaded && reminders.length > 0}
+{#if loaded && rows.length > 0}
 	<aside
 		class="my-6 rounded-xl border-2 border-red-300 bg-red-50/70 p-4 dark:border-red-700/60 dark:bg-red-950/20"
 		aria-label={$_('feedback_reminder.aria_label')}
@@ -199,7 +235,7 @@
 			<div class="min-w-0 flex-1">
 				<h2 class="font-semibold text-red-900 dark:text-red-100">
 					{$_('feedback_reminder.heading', {
-						values: { count: reminders.length }
+						values: { count: rows.length }
 					})}
 				</h2>
 				<p class="mt-1 text-sm text-red-800 dark:text-red-200">
@@ -209,7 +245,7 @@
 		</header>
 
 		<ul class="space-y-3">
-			{#each reminders as reminder (reminder.counterpartyFeedbackTrxId)}
+			{#each rows as reminder (`${reminder.peer}/${reminder.orderPermlink}`)}
 				<li
 					class="rounded-lg border border-red-200 bg-white p-3 dark:border-red-800/60 dark:bg-ink-900"
 				>
@@ -217,10 +253,12 @@
 						<div class="min-w-0 flex-1">
 							<p class="text-sm text-ink-700 dark:text-ink-200">
 								{$_('feedback_reminder.row_intro')}
-								<IdentityLabel hydrate account={reminder.counterpartyAccount} />
-								{$_('feedback_reminder.row_after_name', {
-									values: { hours: elapsedHours(reminder) }
-								})}
+								<IdentityLabel hydrate account={reminder.peer} />
+								{reminder.hours === null
+									? $_('feedback_reminder.row_done')
+									: $_('feedback_reminder.row_after_name', {
+											values: { hours: reminder.hours }
+										})}
 							</p>
 							<p class="mt-1 text-xs text-ink-500 dark:text-ink-400">
 								{$_('feedback_reminder.row_order_label')}: {reminder.orderPermlink}
@@ -251,7 +289,7 @@
 						<div class="mt-3">
 							<LeaveFeedbackForm
 								orderPermlink={reminder.orderPermlink}
-								prefillSubject={reminder.counterpartyAccount}
+								prefillSubject={reminder.peer}
 								onSuccess={() => onFeedbackSuccess(reminder.orderPermlink)}
 								onCancel={closeInline}
 							/>

@@ -113,6 +113,15 @@ export interface DueNotice {
 	readonly attempts: number;
 }
 
+/** A finished trade `account` has not rated `peer` for (queued by the
+ *  indexer, reviewReminders.ts). */
+export interface DueReview {
+	readonly account: string;
+	readonly peer: string;
+	readonly orderPermlink: string;
+	readonly attempts: number;
+}
+
 /** A six-digit code (Telegram: eight, sent to the bot). */
 export function newCode(digits: 6 | 8): string {
 	return String(randomInt(0, 10 ** digits)).padStart(digits, '0');
@@ -137,6 +146,9 @@ export async function openSealedStore(
 	// (opening.ts) — notices never half-work on an older schema.
 	await db.query(`SELECT address_mac FROM offline_notify_matrix_rooms LIMIT 0`);
 	await db.query(`SELECT address_mac FROM offline_notify_leave LIMIT 0`);
+	// …and v80's (review reminders).
+	await db.query(`SELECT for_review FROM offline_notify_links LIMIT 0`);
+	await db.query(`SELECT 1 FROM offline_notify_review_pending LIMIT 0`);
 	const known = await db.query<{ key_check: Buffer }>(
 		`SELECT key_check FROM offline_notify_key WHERE id = 1`
 	);
@@ -828,6 +840,7 @@ export class OfflineNotifyStore {
 			);
 			if ((left.rowCount ?? 0) === 0) {
 				await c.query(`DELETE FROM offline_notify_pending WHERE account = $1`, [account]);
+				await c.query(`DELETE FROM offline_notify_review_pending WHERE account = $1`, [account]);
 				await c.query(`DELETE FROM offline_notify_links WHERE account = $1`, [account]);
 				// Not her code count: it holds the day only, goes tomorrow, and
 				// is the daily limit — deleting it would let anyone send codes
@@ -1197,6 +1210,52 @@ export class OfflineNotifyStore {
 		);
 	}
 
+	/** Review reminders whose quarter hour has come (v1.24.14). */
+	async takeReviewsDue(limit: number, now: Date): Promise<DueReview[]> {
+		const r = await this.db.query<{
+			account: string;
+			peer: string;
+			order_permlink: string;
+			attempts: number;
+		}>(
+			`DELETE FROM offline_notify_review_pending
+			  WHERE (account, peer, order_permlink) IN (
+			          SELECT account, peer, order_permlink FROM offline_notify_review_pending
+			           WHERE due_at <= $1 ORDER BY due_at LIMIT $2 FOR UPDATE SKIP LOCKED)
+			 RETURNING account, peer, order_permlink, attempts`,
+			[now, limit]
+		);
+		return r.rows.map((x) => ({
+			account: x.account,
+			peer: x.peer,
+			orderPermlink: x.order_permlink,
+			attempts: x.attempts
+		}));
+	}
+
+	/** Try a review reminder again: it reached none of her apps. */
+	async requeueReview(n: DueReview, due: Date): Promise<void> {
+		await this.db.query(
+			`INSERT INTO offline_notify_review_pending (account, peer, order_permlink, due_at, attempts)
+			 VALUES ($1, $2, $3, $4, $5) ON CONFLICT (account, peer, order_permlink) DO NOTHING`,
+			[n.account, n.peer, n.orderPermlink, due, n.attempts + 1]
+		);
+	}
+
+	/** Has she sent a review of `peer` for this order, whatever became of it?
+	 *  (The indexer's ops_feedback_status_idx, expression for expression.) */
+	async reviewSent(account: string, peer: string, orderPermlink: string): Promise<boolean> {
+		const r = await this.db.query(
+			`SELECT 1 FROM ops
+			  WHERE signer = $1 AND op_id = 'morphit_feedback_v1'
+			    AND payload->>'subject' = $2
+			    AND COALESCE(payload->>'order_permlink', '') = $3
+			  LIMIT 1`,
+			[account, peer, orderPermlink]
+		);
+		return (r.rowCount ?? 0) > 0;
+	}
+
 	/** A notice that reached no app: its link goes, so it does not count as a
 	 *  notice she was given (one per thread, strangers one a day). */
 	async dropLink(token: string): Promise<void> {
@@ -1281,7 +1340,7 @@ export class OfflineNotifyStore {
 	async alreadyNoticed(account: string, peer: string, orderPermlink: string): Promise<boolean> {
 		const r = await this.db.query(
 			`SELECT 1 FROM offline_notify_links l
-			  WHERE l.account = $1 AND l.peer = $2 AND l.order_permlink = $3
+			  WHERE l.account = $1 AND l.peer = $2 AND l.order_permlink = $3 AND NOT l.for_review
 			    AND l.created_at > COALESCE((
 			          SELECT max(last_read_at) FROM chat_read_state
 			           WHERE reader_account = $1 AND peer_account = $2 AND order_permlink IN ($3, '*')),
@@ -1298,7 +1357,8 @@ export class OfflineNotifyStore {
 	/** Was she sent a notice about `peer` since `since`? */
 	async noticedSince(account: string, peer: string, since: Date): Promise<boolean> {
 		const r = await this.db.query(
-			`SELECT 1 FROM offline_notify_links WHERE account = $1 AND peer = $2 AND created_at > $3 LIMIT 1`,
+			`SELECT 1 FROM offline_notify_links
+			  WHERE account = $1 AND peer = $2 AND created_at > $3 AND NOT for_review LIMIT 1`,
 			[account, peer, since]
 		);
 		return (r.rowCount ?? 0) > 0;
@@ -1309,19 +1369,24 @@ export class OfflineNotifyStore {
 		account: string,
 		peer: string,
 		orderPermlink: string,
-		now: Date
+		now: Date,
+		/** v1.24.14: the link of a review reminder (it opens the rating card,
+		 *  and never counts as a notice about a message). */
+		forReview = false
 	): Promise<string> {
 		const token = randomBytes(18).toString('base64url');
 		await this.db.query(
-			`INSERT INTO offline_notify_links (token_hash, account, peer, order_permlink, created_at, expires_at)
-			 VALUES ($1, $2, $3, $4, $5, $6)`,
+			`INSERT INTO offline_notify_links
+			   (token_hash, account, peer, order_permlink, created_at, expires_at, for_review)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 			[
 				this.vault.mac('link', token),
 				account,
 				peer,
 				orderPermlink,
 				now,
-				new Date(now.getTime() + LINK_TTL_MS)
+				new Date(now.getTime() + LINK_TTL_MS),
+				forReview
 			]
 		);
 		return token;
@@ -1332,14 +1397,16 @@ export class OfflineNotifyStore {
 		account: string,
 		token: string,
 		now: Date
-	): Promise<{ peer: string; orderPermlink: string } | null> {
-		const r = await this.db.query<{ peer: string; order_permlink: string }>(
-			`SELECT peer, order_permlink FROM offline_notify_links
+	): Promise<{ peer: string; orderPermlink: string; forReview: boolean } | null> {
+		const r = await this.db.query<{ peer: string; order_permlink: string; for_review: boolean }>(
+			`SELECT peer, order_permlink, for_review FROM offline_notify_links
 			  WHERE token_hash = $1 AND account = $2 AND expires_at > $3`,
 			[this.vault.mac('link', token), account, now]
 		);
 		const row = r.rows[0];
-		return row ? { peer: row.peer, orderPermlink: row.order_permlink } : null;
+		return row
+			? { peer: row.peer, orderPermlink: row.order_permlink, forReview: row.for_review }
+			: null;
 	}
 
 	/** Remove what has run its course. */
@@ -1350,6 +1417,10 @@ export class OfflineNotifyStore {
 		await this.db.query(`DELETE FROM offline_notify_links WHERE expires_at < $1`, [now]);
 		// A message that could not be announced within a day is not announced.
 		await this.db.query(`DELETE FROM offline_notify_pending WHERE event_at < $1`, [
+			new Date(now.getTime() - 24 * 60 * 60_000)
+		]);
+		// (Nor a review reminder; the indexer queues the second one itself.)
+		await this.db.query(`DELETE FROM offline_notify_review_pending WHERE due_at < $1`, [
 			new Date(now.getTime() - 24 * 60 * 60_000)
 		]);
 		// Codes nobody typed: a change gives back the address she had; a new
@@ -1395,6 +1466,11 @@ export class OfflineNotifyStore {
 			      AND NOT (c.channel = 'blurt' AND c.verified_at IS NULL))`
 		);
 		await this.db.query(
+			`DELETE FROM offline_notify_review_pending p WHERE NOT EXISTS (
+			   SELECT 1 FROM offline_notify_channels c WHERE c.account = p.account
+			      AND NOT (c.channel = 'blurt' AND c.verified_at IS NULL))`
+		);
+		await this.db.query(
 			`DELETE FROM offline_notify_links l WHERE NOT EXISTS (
 			   SELECT 1 FROM offline_notify_channels c WHERE c.account = l.account
 			      AND NOT (c.channel = 'blurt' AND c.verified_at IS NULL))`
@@ -1416,6 +1492,7 @@ export async function resetOfflineNotify(db: Database): Promise<void> {
 			'offline_notify_code_log',
 			'offline_notify_address_log',
 			'offline_notify_pending',
+			'offline_notify_review_pending',
 			'offline_notify_links',
 			'offline_notify_leave',
 			'offline_notify_matrix_rooms',

@@ -152,6 +152,9 @@ export const STORAGE_KEYS: readonly StorageKeySpec[] = [
 	// so a reload neither loses them nor asks for them again. The person's: swept
 	// at sign-out (the instance still knows what became of each, on chain).
 	{ key: 'morphit.sentReviews.v1', tier: 'account', protection: 'sweep-only' },
+	// v1.24.14 — trades whose rating was put off with "Later" (partner, order,
+	// until when). The person's: swept at sign-out.
+	{ key: 'morphit.rateLater.v1', tier: 'account', protection: 'sweep-only' },
 	// v1.21.1 — the orderbook language filter as the user last left it on the orderbook (empty =
 	// all languages). It says which languages the person reads, so it goes with the sign-out sweep;
 	// a Settings save re-seeds it.

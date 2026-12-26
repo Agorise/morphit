@@ -117,6 +117,8 @@ import { ChatFastDispatcher } from '$indexer/chatFastDispatcher';
 import { closePool } from '$indexer/hiddenServicePool';
 import { feedbackByAccountRoute } from '$api/feedback';
 import { feedbackStatusRoute } from '$api/feedbackStatus';
+import { reviewsDueRoute } from '$api/reviewsDue';
+import { startReviewReminders } from '$indexer/reviewReminders';
 import { reputationReceiptRoute } from '$api/reputationReceipt';
 import { accountPartnersRoute } from '$api/accountPartners';
 import { releaseRoute } from '$api/release';
@@ -1027,6 +1029,8 @@ async function main(): Promise<void> {
 	// ratings each way: the chat's first-trade note and the viewer's circle
 	// of trust, both worked out in the browser.
 	feedbackApp.route('/', accountPartnersRoute(apiDb));
+	// v1.24.14 — the finished trades that still wait for a review.
+	feedbackApp.route('/', reviewsDueRoute(apiDb));
 	app.route('/v1/accounts', feedbackApp);
 
 	// What became of one review (indexed / refused and why / not seen), from
@@ -1241,6 +1245,8 @@ async function main(): Promise<void> {
 	const accountPictures = new AccountPictures({ blurt });
 	const witnessService = new WitnessService({ blurt, db, apiDb, pictures: accountPictures });
 	witnessService.start();
+	// v1.24.14: whoever finished a trade and has not rated is reminded.
+	const stopReviewReminders = startReviewReminders(db);
 	app.route(
 		'/v1/witnesses',
 		witnessesRoute(witnessService, {
@@ -1403,6 +1409,7 @@ async function main(): Promise<void> {
 		// in-flight work to drain, just clear the interval timer).
 		if (fxSource) fxSource.stop();
 		coinQuotes?.stop();
+		stopReviewReminders();
 
 		// Stop the peer-price monitor's recurring tick.
 		// Same shape as priceSource.stop(): no in-flight work to
