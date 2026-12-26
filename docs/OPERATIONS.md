@@ -646,7 +646,8 @@ re-publishes the registration unattended (exactly the payload this
 indexer last applied — `/v1/operator-registration/<account>` — plus
 `fee_recipient`) and reads it back; otherwise it prints one line telling
 you to run `sudo morphit-ops register` on the server. From v1.24.13 it
-does this too when your fees account is the shared Morphit treasury:
+does this too when you SET the shared Morphit treasury as your fees
+account (a site that set none merely falls back to it and is left alone):
 every instance accepts that account either way, but the Operators page
 counts your site's BLURT fees only once the registration names it.
 

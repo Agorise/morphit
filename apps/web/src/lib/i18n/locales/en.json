@@ -4985,7 +4985,7 @@
 			"simplex_copy": "Copy address",
 			"simplex_qr_alt": "This site's SimpleX address as a QR code",
 			"simplex_from": "Notes come from this site's own SimpleX bot. SimpleX has no user names, so you connect to the bot once and send it a code.",
-			"blurt_label": "Also send my notes to my Blurt account, @{account}",
+			"blurt_label": "Notify my Blurt account, @{account}",
 			"blurt_explain": "Each note is a tiny transfer (0.001 BLURT, paid by this site) from @{bot}, with the note as its memo: you see it in your Blurt wallet and notifications. Blurt is public: anyone can see that this site sent your account a note, and when — never who wrote to you or what they said.",
 			"blurt_starts_later": "These start once one of the apps above is on.",
 			"blurt_only": "Send them to Blurt now, without another app"

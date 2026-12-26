@@ -76,6 +76,18 @@
 		session: '05…'
 	};
 
+	/** Each app's logo, faded, behind the start of its row (`.notify-row`). The
+	 *  site's own files: showing them asks nobody else for anything. */
+	const LOGO: Record<OfflineChannel, string> = {
+		matrix: '/icons/icon-matrix.svg',
+		session: '/icons/icon-session.svg',
+		simplex: '/icons/icon-simplex.svg',
+		xmpp: '/icons/icon-xmpp.svg',
+		telegram: '/icons/icon-telegram.svg',
+		email: '/icons/icon-email.svg',
+		blurt: '/icons/icon-blurt.svg'
+	};
+
 	/** `fresh`: not an answer from a few seconds ago (offlineStatus shares one
 	 *  between the card and the heartbeat as the page opens). */
 	async function refresh(fresh = false): Promise<void> {
@@ -386,10 +398,13 @@
 			<ul class="mt-5 space-y-5">
 				{#each offered as o (o.id)}
 					{@const c = o.id}
-					<li class="border-t border-ink-100 pt-4 first:border-t-0 first:pt-0 dark:border-ink-800">
+					<li
+						class="notify-row border-t border-ink-100 pt-4 first:border-t-0 first:pt-0 dark:border-ink-800"
+						style={`--row-logo: url('${LOGO[c]}')`}
+					>
 						<div class="flex flex-wrap items-center justify-between gap-2">
 							<span class="font-semibold">{label(c)}</span>
-							{#if states[c] === 'on' && c !== 'blurt'}
+							{#if states[c] === 'on'}
 								<span class="text-sm font-semibold text-morphit-emerald"
 									>✓ {$_('settings.offline_notify.on')}</span
 								>
@@ -673,7 +688,10 @@
 					</li>
 				{/each}
 				{#each leftover as c (c)}
-					<li class="border-t border-ink-100 pt-4 first:border-t-0 first:pt-0 dark:border-ink-800">
+					<li
+						class="notify-row border-t border-ink-100 pt-4 first:border-t-0 first:pt-0 dark:border-ink-800"
+						style={`--row-logo: url('${LOGO[c]}')`}
+					>
 						<span class="font-semibold">{label(c)}</span>
 						<p class="mt-1 text-sm text-ink-500">{$_('settings.offline_notify.not_offered')}</p>
 						<div class="mt-2">
@@ -711,3 +729,51 @@
 		{/if}
 	</section>
 {/if}
+
+<style>
+	/* v1.24.13: the logo stands a little inside the card's edge and passes
+	 * behind the start of the name and the buttons. Same treatment as
+	 * `.card-watermark` (app.css): no colour, dim, and not in the way of a
+	 * click. The text fields have a solid face, so what is typed stays clear. */
+	.notify-row {
+		position: relative;
+		isolation: isolate;
+		padding-inline-start: 1.25rem;
+	}
+
+	.notify-row::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		top: 0.75rem;
+		inset-inline-start: -0.625rem;
+		width: 4.25rem;
+		height: 4.25rem;
+		background: var(--row-logo) center / contain no-repeat;
+		filter: grayscale(1);
+		opacity: 0.15;
+		pointer-events: none;
+	}
+
+	/* The first row has no space above its name. */
+	.notify-row:first-child::before {
+		top: -0.25rem;
+	}
+
+	@media (min-width: 640px) {
+		.notify-row {
+			padding-inline-start: 3.625rem;
+		}
+
+		.notify-row::before {
+			top: 0.5rem;
+			inset-inline-start: -0.375rem;
+			width: 5.25rem;
+			height: 5.25rem;
+		}
+
+		.notify-row:first-child::before {
+			top: -0.5rem;
+		}
+	}
+</style>

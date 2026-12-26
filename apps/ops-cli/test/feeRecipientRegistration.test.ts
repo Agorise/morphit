@@ -379,7 +379,7 @@ describe('upgrade heal: publish the fees account when the chain lacks it', () =>
 		// says (accepted everywhere), so that answer must not count here.
 		const treasury = (feeAccountNow: () => string | null | undefined, over = {}) =>
 			harness({
-				env: () => ({ ...ENV, feeRecipient: 'morphit-fees' }),
+				env: () => ({ ...ENV, feeRecipient: 'morphit-fees', feeRecipientSet: true }),
 				localFeeView: async () => ({
 					feeRecipient: 'morphit-fees',
 					registered: true,
@@ -405,6 +405,57 @@ describe('upgrade heal: publish the fees account when the chain lacks it', () =>
 			expect(h.lines.join('\n')).not.toMatch(
 				/you earn none|hide the orders|other Morphit instances need/
 			);
+		});
+
+		it('leaves a site alone that only FALLS BACK to the treasury (no fees account set)', async () => {
+			// Registering it would credit that site, on /operators, with BLURT it
+			// never received.
+			const h = treasury(() => null, {
+				env: () => ({ ...ENV, feeRecipient: 'morphit-fees', feeRecipientSet: false })
+			});
+			expect(await healFeeRecipientRegistration(h.deps as never)).toBe('treasury_by_default');
+			expect([...h.sent, ...h.lines]).toEqual([]);
+		});
+
+		it('readRegisterEnv tells a chosen treasury from an unset or mistyped fees account', async () => {
+			const { readRegisterEnv } = await import('../src/commands/register.ts');
+			const dir = mkdtempSync(join(tmpdir(), 'morphit-fees-set-'));
+			vi.stubEnv('MORPHIT_ENV_ROOT', dir);
+			vi.stubEnv('MORPHIT_RELAY_ACCOUNT', 'b-relay');
+			vi.stubEnv('MORPHIT_RELAY_ACTIVE_KEY_FILE', '/x');
+			vi.stubEnv('MORPHIT_INSTANCE_NAME', 'B');
+			vi.stubEnv('MORPHIT_INSTANCE_ORIGIN', 'https://b.example');
+			try {
+				for (const [raw, set] of [
+					['morphit-fees', true],
+					['', false],
+					['Not An Account', false]
+				] as const) {
+					vi.stubEnv('MORPHIT_INDEXER_FEE_RECIPIENT', raw);
+					expect(readRegisterEnv(), raw).toMatchObject({
+						feeRecipient: 'morphit-fees',
+						feeRecipientSet: set
+					});
+				}
+			} finally {
+				vi.unstubAllEnvs();
+				rmSync(dir, { recursive: true, force: true });
+			}
+		});
+
+		it('never sends the operator to `status` for it: that page does not show it', async () => {
+			const unread = treasury(() => undefined, {
+				chainRegistration: async () => {
+					throw new Error('no answer');
+				}
+			});
+			expect(await healFeeRecipientRegistration(unread.deps as never)).toBe('unknown');
+			const unseen = treasury(() => null);
+			expect(await healFeeRecipientRegistration(unseen.deps as never)).toBe('published_unverified');
+			for (const h of [unread, unseen]) {
+				expect(h.lines.at(-1)).toMatch(/Operators page/);
+				expect(h.lines.join('\n')).not.toMatch(/morphit-ops status/);
+			}
 		});
 
 		it('does nothing once the registration names it', async () => {

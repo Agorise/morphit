@@ -4985,7 +4985,7 @@
 			"simplex_copy": "Copier l'adresse",
 			"simplex_qr_alt": "L'adresse SimpleX de ce site en code QR",
 			"simplex_from": "Les avis viennent du propre bot SimpleX de ce site. SimpleX n'a pas de noms d'utilisateur : vous vous connectez une fois au bot et lui envoyez un code.",
-			"blurt_label": "Envoyer aussi mes avis à mon compte Blurt, @{account}",
+			"blurt_label": "Prévenir mon compte Blurt, @{account}",
 			"blurt_explain": "Chaque avis est un tout petit virement (0,001 BLURT, payé par ce site) de @{bot}, avec l'avis en mémo : vous le voyez dans votre portefeuille et vos notifications Blurt. Blurt est public : tout le monde peut voir que ce site a envoyé un avis à votre compte, et quand — jamais qui vous a écrit ni ce qui a été dit.",
 			"blurt_starts_later": "Ils commencent dès qu'une des applis ci-dessus est activée.",
 			"blurt_only": "Les envoyer sur Blurt maintenant, sans autre appli"

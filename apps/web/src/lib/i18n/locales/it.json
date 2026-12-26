@@ -4985,7 +4985,7 @@
 			"simplex_copy": "Copia indirizzo",
 			"simplex_qr_alt": "L'indirizzo SimpleX di questo sito come codice QR",
 			"simplex_from": "Gli avvisi arrivano dal bot SimpleX di questo sito. SimpleX non ha nomi utente: ti colleghi al bot una volta e gli invii un codice.",
-			"blurt_label": "Invia i miei avvisi anche al mio account Blurt, @{account}",
+			"blurt_label": "Avvisa il mio account Blurt, @{account}",
 			"blurt_explain": "Ogni avviso è un trasferimento minuscolo (0,001 BLURT, pagato da questo sito) da @{bot}, con l'avviso come memo: lo vedi nel tuo wallet e nelle notifiche di Blurt. Blurt è pubblico: chiunque può vedere che questo sito ha inviato un avviso al tuo account, e quando — mai chi ti ha scritto o cosa ha detto.",
 			"blurt_starts_later": "Iniziano appena una delle app qui sopra è attiva.",
 			"blurt_only": "Inviali a Blurt ora, senza un'altra app"

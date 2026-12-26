@@ -21,6 +21,7 @@
 	}
 	let { n, account, testid, class: cls = '' }: Props = $props();
 	const tipValues = $derived({ account });
+	const line = $derived($_('reputation.partners_line', { values: { n } }));
 </script>
 
 <span class={cls} data-testid={testid}>
@@ -28,13 +29,13 @@
 		{#snippet trigger(toggle)}
 			<button
 				type="button"
-				class="cursor-help rounded text-left hover:text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:hover:text-ink-100"
-				aria-label={$_('reputation.partners_tip', { values: tipValues }) as string}
+				class="cursor-help rounded text-start hover:text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:hover:text-ink-100"
+				aria-label={`${line}. ${$_('reputation.partners_tip', { values: tipValues })}`}
 				onclick={(e) => {
 					e.preventDefault();
 					e.stopPropagation();
 					toggle();
-				}}>{$_('reputation.partners_line', { values: { n } })}</button
+				}}>{line}</button
 			>
 		{/snippet}
 	</Tooltip>

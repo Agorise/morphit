@@ -29,7 +29,10 @@
  *      The operators list is read instead: it names the fees account the
  *      registration carries. Until v1.24.13 this case was skipped, and
  *      /operators, which credits a fee only to a REGISTERED fees account,
- *      showed morphit.io as having earned 0 BLURT.
+ *      showed morphit.io as having earned 0 BLURT. Only when the operator SET
+ *      the treasury as the fees account: a site that set none merely falls
+ *      back to it, and registering that would credit the site with BLURT it
+ *      never received. Nothing is said or done there.
  *   3. Otherwise re-publishes the registration the chain ACCEPTED — verbatim,
  *      only fee_recipient added or changed (V3-4) — read from this node's
  *      indexer's event log (v1.20+), or, under an older indexer, the newest
@@ -76,6 +79,7 @@ import { BroadcastOutcomeUnknownError } from './chainAccess.ts';
 import { consensusV2Active } from '../../../indexer/src/indexer/consensusActivation.ts';
 
 export type FeeRecipientHealOutcome =
+	| 'treasury_by_default'
 	| 'not_registered'
 	| 'already_registered'
 	| 'published_verified'
@@ -141,10 +145,16 @@ export async function healFeeRecipientRegistration(
 	const acct = sanitizeForTerm(env.account);
 	const fees = sanitizeForTerm(env.feeRecipient);
 
-	// The shared treasury as fees account (morphit.io, or a site that set none
-	// of its own): accepted everywhere either way, but credited on the operators
-	// page only once the registration names it (step 2).
+	// The shared treasury as the CHOSEN fees account (morphit.io): accepted
+	// everywhere either way, but credited on the operators page only once the
+	// registration names it (step 2). A site that chose none is left alone.
 	const isTreasury = env.feeRecipient === CANONICAL_BLURT_TREASURY;
+	if (isTreasury && !env.feeRecipientSet) return 'treasury_by_default';
+	// Where the operator sees the result. `status` shows a fees account of
+	// your own; for the treasury it only says "accepted everywhere".
+	const seeIt = isTreasury
+		? 'The Operators page counts it once it is there; if it still shows 0 BLURT earned later, '
+		: null;
 
 	// Whether the 1-November rule is in force: this node's indexer's own answer
 	// when step 2 reads it (it advertises the treasury instead of an
@@ -184,8 +194,10 @@ export async function healFeeRecipientRegistration(
 	if (reg.state === 'unknown') {
 		deps.info(
 			`  Could not check whether your fees account @${fees} is in your on-chain registration ` +
-				`(this node's indexer did not answer). \`sudo morphit-ops status\` shows it once the ` +
-				`indexer is up; if it says it is not registered, run on this server:  ${COMMAND_LINE}`
+				`(this node's indexer did not answer). ` +
+				(seeIt ??
+					'`sudo morphit-ops status` shows it once the indexer is up; if it says it is not registered, ') +
+				`run on this server:  ${COMMAND_LINE}`
 		);
 		return 'unknown';
 	}
@@ -228,7 +240,8 @@ export async function healFeeRecipientRegistration(
 	if (already === null) {
 		deps.info(
 			`  Could not read your on-chain registration right now to check the fees account @${fees}. ` +
-				`\`sudo morphit-ops status\` shows it; if it says it is not registered, run on this server:  ${COMMAND_LINE}`
+				(seeIt ?? '`sudo morphit-ops status` shows it; if it says it is not registered, ') +
+				`run on this server:  ${COMMAND_LINE}`
 		);
 		return 'unknown';
 	}
@@ -384,8 +397,10 @@ export async function healFeeRecipientRegistration(
 	}
 	deps.info(
 		`  Your registration with the fees account @${fees} was broadcast (transaction ${sanitizeForTerm(trxLabel)}) ` +
-			'but was not seen on chain in time. `sudo morphit-ops status` shows whether it landed; if it ' +
-			`says the fees account is not registered, run on this server:  ${COMMAND_LINE}`
+			'but was not seen on chain in time. ' +
+			(seeIt ??
+				'`sudo morphit-ops status` shows whether it landed; if it says the fees account is not registered, ') +
+			`run on this server:  ${COMMAND_LINE}`
 	);
 	return 'published_unverified';
 }

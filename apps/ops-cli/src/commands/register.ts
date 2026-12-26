@@ -729,6 +729,9 @@ export interface ValidEnv {
 	/** v1.20.0 (G1) — the fees account the indexer SERVICE resolves
 	 *  (MORPHIT_INDEXER_FEE_RECIPIENT, or the canonical treasury). */
 	readonly feeRecipient: string;
+	/** Did the operator SET that account? false: unset (or not a valid account
+	 *  name), and it is the shared treasury only as the fallback (v1.24.13). */
+	readonly feeRecipientSet: boolean;
 }
 
 /** The register inputs from the environment (exported for the upgrade heal). */
@@ -769,6 +772,7 @@ function readEnv(): ValidEnv | { error: string; missing: readonly string[] } {
 	if (missing.length > 0) {
 		return { error: `missing settings: ${missing.join(', ')}`, missing };
 	}
+	const fees = configuredFeeRecipient();
 	return {
 		account: account!,
 		keyFile: keyFile!,
@@ -789,7 +793,8 @@ function readEnv(): ValidEnv | { error: string; missing: readonly string[] } {
 			lokinet: (process.env.MORPHIT_INSTANCE_LOKINET_ADDRESS ?? '').trim() || null,
 			ens: (process.env.MORPHIT_INSTANCE_ENS_NAME ?? '').trim() || null
 		},
-		feeRecipient: configuredFeeRecipient().recipient
+		feeRecipient: fees.recipient,
+		feeRecipientSet: !fees.fellBack
 	};
 }
 

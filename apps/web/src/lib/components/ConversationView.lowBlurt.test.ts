@@ -304,9 +304,11 @@ describe('"N different trading partners" in the chat header (ADR-0055 M1)', () =
 				`reputation.partners_line${JSON.stringify({ n: 3 })}`
 			);
 		});
-		// v1.24.13: a tooltip says what it counts, naming the trader.
+		// v1.24.13: a tooltip says what it counts, naming the trader. A screen
+		// reader hears the number too, not only what it means.
 		expect(v.q('chat-peer-partners')?.querySelector('button')?.getAttribute('aria-label')).toBe(
-			`reputation.partners_tip${JSON.stringify({ account: PEER })}`
+			`reputation.partners_line${JSON.stringify({ n: 3 })}. ` +
+				`reputation.partners_tip${JSON.stringify({ account: PEER })}`
 		);
 		v.close();
 	});

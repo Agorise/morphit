@@ -17,6 +17,8 @@
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { readable } from 'svelte/store';
 
 vi.mock(
@@ -702,6 +704,41 @@ describe('v1.24.12: SimpleX and Blurt notes', () => {
 			() => r().querySelector('[data-testid="offline-notify-blurt-later"]') === null,
 			'on'
 		);
+	});
+
+	it('Blurt shows the same "✓ On" as the other apps, only while its notes really go out (v1.24.13)', async () => {
+		offerNew();
+		await render();
+		const r = () => rowOf('blurt');
+		const on = () => r().textContent!.includes('✓ settings.offline_notify.on');
+		const box = () => r().querySelector<HTMLInputElement>('[data-testid="offline-notify-blurt"]')!;
+		// Ticked, but nothing goes out yet: no other app is on.
+		expect(box().checked).toBe(true);
+		expect(on()).toBe(false);
+		await click(button(r(), 'blurt_only'));
+		await until(on, 'on');
+		box().checked = false;
+		box().dispatchEvent(new Event('change', { bubbles: true }));
+		await until(() => !on(), 'gone when unticked');
+		box().checked = true;
+		box().dispatchEvent(new Event('change', { bubbles: true }));
+		await until(on, 'on again');
+	});
+
+	it("every app's row has its own faded logo, a file this site serves itself (v1.24.13)", async () => {
+		offerNew();
+		await render();
+		const logos = [...card().querySelectorAll<HTMLElement>('ul > li')].map(
+			(li) => /--row-logo:\s*url\(['"]?([^'")]+)['"]?\)/.exec(li.getAttribute('style') ?? '')?.[1]
+		);
+		expect(logos).toHaveLength(7);
+		expect(new Set(logos).size).toBe(7);
+		for (const l of logos) {
+			expect(l).toMatch(/^\/icons\/icon-[a-z]+\.svg$/);
+			const svg = readFileSync(resolve(process.cwd(), `static${l}`), 'utf8');
+			expect(svg).toMatch(/^<svg [^>]*viewBox=|^<svg [^>]*width=/);
+			expect(svg).not.toMatch(/<script|https?:\/\/(?!www\.w3\.org\/)/);
+		}
 	});
 
 	it('Blurt turned off on a site that no longer offers it: nothing left to turn off', async () => {

@@ -4985,7 +4985,7 @@
 			"simplex_copy": "复制地址",
 			"simplex_qr_alt": "本网站 SimpleX 地址的二维码",
 			"simplex_from": "提醒来自本网站自己的 SimpleX 机器人。SimpleX 没有用户名，所以你需要连接机器人一次并发给它一个验证码。",
-			"blurt_label": "同时把提醒发到我的 Blurt 账户 @{account}",
+			"blurt_label": "通知我的 Blurt 账户 @{account}",
 			"blurt_explain": "每条提醒是来自 @{bot} 的一笔极小转账（0.001 BLURT，由本网站支付），提醒内容写在备注里：你会在 Blurt 钱包和通知中看到它。Blurt 是公开的：任何人都能看到本网站给你的账户发了提醒以及发送时间——但永远看不到是谁给你写信、写了什么。",
 			"blurt_starts_later": "上面任一应用开启后，这些提醒就会开始。",
 			"blurt_only": "现在就发到 Blurt，无需其他应用"
@@ -5384,7 +5384,7 @@
 		"missed_short": "{count, plural, other {丢失 # 个}}"
 	},
 	"reputation": {
-		"partners_line": "{n, plural, other {# 位不同的交易伙伴}}",
+		"partners_line": "{n, plural, =1 {1 位交易伙伴} other {# 位不同的交易伙伴}}",
 		"partners_tip": "@{account} 与多少位不同的人交易过，只计算也与其他人交易的人。来自许多不同的人的星级，比来自一两个人的更有分量。",
 		"stars_aria": "评分 {rating}（满分 5）。打开可查看这个分数是怎么算的。",
 		"reviews_tip": "{n, plural, other {{count} 条评价}}，来自和此人交易过的人。评价越多，星级就越可信。",

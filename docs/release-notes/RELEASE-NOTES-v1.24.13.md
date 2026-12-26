@@ -23,7 +23,10 @@ earnings that count.**
   people you trust".
 - **The Operators page, easier to read.** What an operator earned is always on one line, the cards
   arrange themselves by the width they have, and the "Paid to the Morphit treasury" line is gone.
-- **Operators whose fees go to the shared treasury see their earnings.** The Operators page counts
+- **Offline Notifications in Settings.** Each app now shows its logo, large and faded, behind the
+  start of its row. Blurt has the same green "✓ On" as the other apps, shown only while notes to
+  your Blurt account really go out, and its box now says "Notify my Blurt account".
+- **Operators who chose the shared treasury for their fees see their earnings.** The Operators page counts
   a site's BLURT fees once its on-chain registration names its fees account. The upgrade adds that
   by itself, but it skipped sites whose fees account is the shared Morphit treasury, so morphit.io
   showed 0 BLURT earned with 40 orders to its name. It now does it for them too.
@@ -49,12 +52,17 @@ earnings that count.**
   order, nor for a trader you blocked). `OrderCard.svelte` puts expiry and price on the badge's row.
 - `PartnersLine.svelte` (new) with `reputation.partners_line` and `reputation.partners_tip`;
   `trustMarkerFor(…, 'chat')` leaves out your own rating of 3 stars or more.
+- `OfflineNotificationsCard.svelte`: `.notify-row` draws `--row-logo` behind the row, mirrored in
+  right-to-left languages. The Matrix, Session, SimpleX, XMPP and Telegram marks come from
+  simple-icons and are served by the site itself (`static/icons/`). `blurt_label` reworded in the 10
+  languages.
 - `operators/+page.svelte`: a container query decides the layout; the amount never wraps.
 
 ### ops-cli
 
 - `lib/feeRecipientHeal.ts`: the early exit for the canonical treasury (`not_needed_canonical`) is
-  gone. For the treasury the heal reads `fee_account` from this node's `/v1/operators` (the chain,
+  gone when the operator set it as the fees account; a site that set none is left alone, or it
+  would be credited with BLURT it never received. For the treasury the heal reads `fee_account` from this node's `/v1/operators` (the chain,
   when an older indexer does not list it), because `/v1/instance` calls the treasury registered
   whatever the chain says. When it cannot publish by itself it prints one line about the Operators
   page; nothing else depends on it.

@@ -4985,7 +4985,7 @@
 			"simplex_copy": "Kopiuj adres",
 			"simplex_qr_alt": "Adres SimpleX tej strony jako kod QR",
 			"simplex_from": "Powiadomienia przychodzą od własnego bota SimpleX tej strony. SimpleX nie ma nazw użytkowników: łączysz się z botem raz i wysyłasz mu kod.",
-			"blurt_label": "Wysyłaj powiadomienia także na moje konto Blurt, @{account}",
+			"blurt_label": "Powiadamiaj moje konto Blurt, @{account}",
 			"blurt_explain": "Każde powiadomienie to malutki przelew (0,001 BLURT, płaci ta strona) od @{bot}, z powiadomieniem w notatce: widzisz go w portfelu i powiadomieniach Blurt. Blurt jest publiczny: każdy może zobaczyć, że ta strona wysłała twojemu kontu powiadomienie, i kiedy — nigdy, kto do ciebie napisał ani co.",
 			"blurt_starts_later": "Zaczną przychodzić, gdy włączysz jedną z aplikacji powyżej.",
 			"blurt_only": "Wysyłaj je na Blurt już teraz, bez innej aplikacji"
