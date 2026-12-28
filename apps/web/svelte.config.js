@@ -76,11 +76,15 @@ const config = {
 		// made every build of the same source differ, so nobody could rebuild a
 		// release and get its exact bytes. A release build sets
 		// SOURCE_DATE_EPOCH (from release-info.json's build_time, release.yml);
-		// any other build keeps the clock (v1.24.6).
+		// any other build keeps the clock (v1.24.6), read ONCE: the build reads
+		// this file again in the process that writes the pages, and a second
+		// clock reading gave the pages and the app two different versions. Such
+		// a site showed its pages but none of its JavaScript started. (Releases
+		// were never affected.)
 		version: {
 			name: /^\d+$/.test(process.env.SOURCE_DATE_EPOCH ?? '')
 				? String(Number(process.env.SOURCE_DATE_EPOCH) * 1000)
-				: Date.now().toString()
+				: (process.env.MORPHIT_WEB_BUILD_CLOCK ??= Date.now().toString())
 		},
 		// Fully static output — deployable anywhere, no runtime server required.
 		adapter: withBrandSlots(

@@ -183,13 +183,17 @@ const SCENARIOS: readonly Scenario[] = [
 			'amount >= MIN_BLURT && hasBlurtPrecision(amount)',
 			'Number.isFinite(effectiveAmount)',
 			'formatBlurtAmount(Number.isFinite(effectiveAmount) && effectiveAmount > 0 ? effectiveAmount : 0)',
-			'onPaid({ trxId: result.trx_id, blockNum: result.block_num, amount: effectiveAmount });',
+			// The amount is taken when the payment is signed and handed on with the
+			// outcome (sendOnce.ts); behaviour: PayBlurtModal.sendOnce.test.ts.
+			'onPaid({ trxId: outcome.trxId, blockNum: outcome.block ?? 0, amount: paid });',
 			'{#if amountEditable}'
 		],
 		mustNotHave: [
 			// Pre-fix: onPaid without the amount → parent can't know what
 			// was actually sent in the composer flow.
-			'blockNum: result.block_num });'
+			'blockNum: outcome.block ?? 0 });',
+			// A lost answer must not become "failed, try again" (paid twice).
+			'broadcastSignedTransaction'
 		]
 	}
 ];

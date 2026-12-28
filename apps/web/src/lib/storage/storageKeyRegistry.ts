@@ -137,6 +137,9 @@ export const STORAGE_KEYS: readonly StorageKeySpec[] = [
 	// lands. Removed once applied — belongs to the in-flight update handoff, not to the person or
 	// durably to the device.
 	{ key: 'morphit.updateAcceptedRunning', tier: 'session' },
+	// A shop's bill on its way from /pay to the Approve screen, for this tab only: taken out once,
+	// ignored after 10 minutes. The same text as on the till; names no user.
+	{ key: 'morphit.bill', tier: 'session' },
 	// Browser-level permission bookkeeping. Re-prompting someone who declined at the OS level is
 	// noise, and the decision is per-browser anyway.
 	{ key: 'morphit.notifications.declineState', tier: 'device' },
@@ -155,6 +158,9 @@ export const STORAGE_KEYS: readonly StorageKeySpec[] = [
 	// v1.24.14 — trades whose rating was put off with "Later" (partner, order,
 	// until when). The person's: swept at sign-out.
 	{ key: 'morphit.rateLater.v1', tier: 'account', protection: 'sweep-only' },
+	// v1.24.16 — the last 50 shop bills paid from this browser, so that a bill opened again says
+	// it was sent instead of asking to pay it twice. The person's: swept at sign-out.
+	{ key: 'morphit.paidBills.v1', tier: 'account', protection: 'sweep-only' },
 	// v1.21.1 — the orderbook language filter as the user last left it on the orderbook (empty =
 	// all languages). It says which languages the person reads, so it goes with the sign-out sweep;
 	// a Settings save re-seeds it.

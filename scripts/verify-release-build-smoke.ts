@@ -395,6 +395,31 @@ check('a .shipped marker with content is refused', () => {
 	refused(verify(m.values()), /\.shipped is not empty/);
 });
 
+// 2026-12-28: a build without SOURCE_DATE_EPOCH read the clock again in the
+// process that writes the pages. The pages then named another version than the
+// app, and none of the site's JavaScript started.
+check('a build without a release time has ONE version, in every process of the build', () => {
+	const env: NodeJS.ProcessEnv = { ...process.env };
+	delete env.SOURCE_DATE_EPOCH;
+	delete env.MORPHIT_WEB_BUILD_CLOCK;
+	const code = `
+		const read = async (n) => (await import('./svelte.config.js?' + n)).default.kit.version.name;
+		const a = await read(1);
+		await new Promise((r) => setTimeout(r, 20));
+		const { execFileSync } = await import('node:child_process');
+		const child = execFileSync(process.execPath, ['--input-type=module', '-e',
+			"process.stdout.write((await import('./svelte.config.js')).default.kit.version.name)"]);
+		process.stdout.write(JSON.stringify([a, await read(2), String(child)]));`;
+	const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], {
+		cwd: join(HERE, '..', 'apps', 'web'),
+		env,
+		encoding: 'utf8'
+	});
+	if (r.status !== 0) throw new Error(r.stderr.slice(0, 400));
+	const names = JSON.parse(r.stdout) as string[];
+	if (new Set(names).size !== 1 || !/^\d{13}$/.test(names[0]!)) throw new Error(r.stdout);
+});
+
 rmSync(ROOT, { recursive: true, force: true });
 console.log('');
 if (failures > 0) {

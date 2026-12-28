@@ -3,6 +3,7 @@
 	import { localePath } from '$i18n/path';
 	import { DEFAULT_LOCALE, type LocaleCode } from '$i18n/locales';
 	import { onMount } from 'svelte';
+	import BillWaitingCard from '$components/BillWaitingCard.svelte';
 	import { _ } from 'svelte-i18n';
 	import { gotoLocale } from '$i18n/navigate';
 	import Head from '$components/Head.svelte';
@@ -783,6 +784,7 @@
 		</aside>
 	{:else}
 		<!-- No persisted keystore — offer import or onboarding. -->
+		<BillWaitingCard />
 		<header class="text-center">
 			<h1 class="font-display text-3xl font-extrabold leading-tight md:text-4xl">
 				<span class="brand-gradient-text">{$_('login.title')}</span>

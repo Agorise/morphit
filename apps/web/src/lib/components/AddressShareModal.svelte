@@ -65,6 +65,8 @@
 	import { resolveOrigin, MORPHIT_INDEXER_ORIGIN } from '$net/config';
 	import PrivacyWarningChip from './PrivacyWarningChip.svelte';
 	import AssetChoiceSelect from './AssetChoiceSelect.svelte';
+	import UsdValue from './UsdValue.svelte';
+	import { rateFor, type OrderRate } from '$lib/chat/orderRate';
 	import UsdtNetworkPicker from './UsdtNetworkPicker.svelte';
 	import UsdcNetworkPicker from './UsdcNetworkPicker.svelte';
 	import DaiNetworkPicker from './DaiNetworkPicker.svelte';
@@ -105,6 +107,8 @@
 		 *  (null when unknown): the order's own price for the order's coin,
 		 *  the live market price for a payment coin. */
 		coinValue?: (coin: ChatAssetTicker) => Promise<number | null>;
+		/** The order's own price in USD for the coin it trades (UsdValue). */
+		orderRate?: OrderRate | null;
 	}
 
 	let {
@@ -114,7 +118,8 @@
 		allowedMethods,
 		requireAmount = false,
 		orderValue,
-		coinValue
+		coinValue,
+		orderRate = null
 	}: Props = $props();
 
 	/** every method tab in on-screen order. `visibleMethods` filters
@@ -1030,6 +1035,14 @@
 					>
 				{/if}
 			</span>
+			{#if amountParse.ok && (fiatEquivalent === '' || orderValue?.currency.toUpperCase() !== 'USD')}
+				<UsdValue
+					coin={method}
+					amount={amountParse.number}
+					rate={rateFor(orderRate, method, orderRate?.permlink)}
+					class="mt-1 block text-sm text-ink-600 dark:text-ink-300"
+				/>
+			{/if}
 			{#if !amountParse.ok && amountParse.reason === 'ambiguous' && amountParse.readings}
 				<p class="mt-1 text-xs text-red-600 dark:text-red-400">
 					{$_('common.amount_input.ambiguous', {

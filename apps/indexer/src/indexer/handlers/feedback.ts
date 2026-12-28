@@ -48,6 +48,7 @@ import {
 } from '$indexer/chatGates';
 import { reviewCitationOf, type ReviewCitation } from '$indexer/reviewCitation';
 import { rewalkPairsOfTrade } from '$indexer/reputation/repeatTrades';
+import { workOutPairTrust } from '$indexer/reputation/reviewTrust';
 import { consensusV2Active } from '$indexer/consensusActivation';
 
 const log = logger('feedback');
@@ -320,6 +321,14 @@ const handle: Handler = async (ctx: OpContext, client: pg.PoolClient): Promise<H
 			rewalkPairsOfTrade(client, ctx.signer, subject)
 		).catch((err: unknown) => {
 			log.warn('repeat_spacing_failed', { err: String((err as Error)?.message ?? err) });
+		});
+		// What it weighs, now and not only at the next pass: until then it counted
+		// in full, and the score jumped up and fell back minutes later. Display
+		// only, in its own savepoint too; the pass works it out if this fails.
+		await inSavepoint(client, 'feedback_review_trust', () =>
+			workOutPairTrust(client, ctx.signer, subject, ctx.blockTime)
+		).catch((err: unknown) => {
+			log.warn('review_trust_pair_failed', { err: String((err as Error)?.message ?? err) });
 		});
 	}
 

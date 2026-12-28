@@ -6,15 +6,21 @@
 
 import type { OrderRecord } from '@morphit/indexer-client';
 import type { TradeState } from '$lib/trades/tradeStatusPure';
+import { isGoodsAsset, type AssetTicker } from '@morphit/asset-registry';
+import { isCryptoForCrypto } from '$lib/chat/cryptoLegs';
 
 /** The counterparty to name when /my/orders may broadcast
  *  `morphit_order_complete_v1` for this order by itself, or null when it must
  *  not (the seller uses "Mark as complete" instead).
  *
  *  Only a live order whose payment this client verified against the amount
- *  the seller asked for, from the counterparty the seller is trading with. */
+ *  the seller asked for, from the counterparty the seller is trading with.
+ *
+ *  On an order that also takes cash or Zelle, a payment in ANOTHER coin than
+ *  the order's own is only half of the trade (the order's coin may not have
+ *  been sent yet, and that is not known here): completed by hand. */
 export function autoCompleteCounterparty(
-	order: Pick<OrderRecord, 'status'>,
+	order: Pick<OrderRecord, 'status'> & Partial<Pick<OrderRecord, 'asset' | 'payment_methods'>>,
 	st: TradeState | undefined
 ): string | null {
 	if (order.status !== 'live' || st === undefined) return null;
@@ -24,6 +30,14 @@ export function autoCompleteCounterparty(
 	// Checked against the buyer's own figure only ("a payment arrived"): the
 	// seller confirms by hand.
 	if (st.amountConfirmed !== true) return null;
+	if (
+		order.asset !== undefined &&
+		!isGoodsAsset(order.asset as AssetTicker) &&
+		st.method !== order.asset.toLowerCase() &&
+		!isCryptoForCrypto(order)
+	) {
+		return null;
+	}
 	if (st.engagedPeer === undefined || st.engagedPeer === '' || st.peer !== st.engagedPeer) {
 		return null;
 	}

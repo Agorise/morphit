@@ -24,6 +24,7 @@ import {
 	healOrderAccounts,
 	provenTradeSql
 } from '../../src/indexer/reputation/repeatTrades';
+import { recomputeReviewTrust } from '../../src/indexer/reputation/reviewTrust';
 import { redoReviewSignals } from '../../src/indexer/reviewSignalsRedo';
 import {
 	CONSENSUS_V2_ACTIVATION_TIME,
@@ -217,6 +218,8 @@ describe.skipIf(!INTEGRATION_ENABLED)('repeat trades count toward ratings (v1.23
 	});
 
 	it('the profile, the receipt and the orderbook card agree: bob counts 1 + ½ + ½, carol 1 + ½', async () => {
+		// The weights of repeat trades alone: without the trust factors.
+		await fx.db.query(`UPDATE feedback SET ring_factor = NULL, maturity_factor = NULL`);
 		const res = await feedbackByAccountRoute(fx.db).request('/alice/feedback');
 		const body = (await res.json()) as {
 			summary: { count: number; weighted_rating: number };
@@ -940,5 +943,30 @@ describe.skipIf(!INTEGRATION_ENABLED)('repeat trades count toward ratings (v1.23
 		expect(await complete('hfa', 'hf2', 'hfb', t(1))).toEqual({ ok: true });
 		expect(await review('hfb', 'hfa', 5, 'hf2', t(1, 1))).toEqual({ ok: true });
 		expect(await row('hfb', 'hf2')).toMatchObject({ order_account: null, proven: false });
+	});
+
+	// 2026-12-28: a review counted in full until the next trust pass, so a score
+	// jumped (3.37 to 3.64) as it came in and fell back (3.41) minutes later.
+	it('a new review weighs what it should from its own block on: the next pass moves nothing', async () => {
+		await fx.db.query(
+			`INSERT INTO accounts (name, creator, created_block_num, created_block_time, created_trx_id)
+			 VALUES ('zoya', 'morphit-relay', 1, $1, 'x')`,
+			[new Date(Date.now() - 6 * D)]
+		);
+		const when = new Date(Date.now() - 3 * H);
+		await chat('yara', 'zoya', new Date(when.getTime() - 5 * H));
+		await trade('yara', 'zoya', 'ed1', when, 5);
+		const score = async () =>
+			(await (await reputationReceiptRoute(fx.db).request('/yara/reputation-receipt')).json()) as {
+				summary: { reputation_score: number };
+				rows: { ring_factor: number; maturity_factor: number }[];
+			};
+		const atOnce = await score();
+		// A newcomer (6 days old) who trades with nobody else.
+		expect(atOnce.rows[0]!.ring_factor).toBe(0.1);
+		expect(atOnce.rows[0]!.maturity_factor).toBeCloseTo(0.6, 1);
+		expect(atOnce.summary.reputation_score).toBeLessThan(3.1);
+		await recomputeReviewTrust(fx.db);
+		expect((await score()).summary.reputation_score).toBe(atOnce.summary.reputation_score);
 	});
 });

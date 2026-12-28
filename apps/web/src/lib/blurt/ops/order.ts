@@ -205,32 +205,30 @@ export async function broadcastNewOrder(
 	// resolved by the caller from /v1/instance.
 	const feeTransfers = feeTransfersFor(feeQuote.blurtAmount, feeRecipient, FEE_RECIPIENT, account);
 
-	const { prepareUnsignedOrderWithFee, broadcastSignedTransaction } = await import('$blurt/sign');
+	const [{ prepareUnsignedOrderWithFee }, { payOnce }] = await Promise.all([
+		import('$blurt/sign'),
+		import('$blurt/payOnce')
+	]);
 
-	// 1. Prepare unsigned tx (network call, no key in scope).
-	const unsigned = await prepareUnsignedOrderWithFee(
-		OP_IDS.order,
-		payload,
-		account,
-		feeTransfers,
-		memo
-	);
-
-	// 2. Sign via callback.  Caller's useActiveKey wraps this;
-	//    the active key is wiped immediately after.
-	const signed = await signCallback(unsigned);
-
-	// 3. Broadcast — no keys in scope.
-	const result = await broadcastSignedTransaction(signed);
-
-	return {
-		block_num: result.block_num,
-		trx_id: result.trx_id,
-		permlink,
-		feeQuote,
-		feeMethod: 'blurt',
-		payload
-	};
+	// The same order (its content, not its random permlink) is paid for once: a
+	// second try after a lost answer first asks what became of the first. An
+	// order the user changed meanwhile is another one.
+	const sameOrder = `order:${account}:${JSON.stringify({ ...payload, permlink: '' })}`;
+	return payOnce(sameOrder, async () => {
+		// 1. Prepare unsigned tx (network call, no key in scope).
+		const unsigned = await prepareUnsignedOrderWithFee(
+			OP_IDS.order,
+			payload,
+			account,
+			feeTransfers,
+			memo
+		);
+		// 2. Sign via callback.  Caller's useActiveKey wraps this;
+		//    the active key is wiped immediately after.
+		const signed = await signCallback(unsigned);
+		// 3. payOnce broadcasts — no keys in scope.
+		return { signed, result: { permlink, feeQuote, feeMethod: 'blurt' as const, payload } };
+	});
 }
 
 /**

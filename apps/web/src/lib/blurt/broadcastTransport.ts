@@ -82,6 +82,24 @@ export class BroadcastUnavailableError extends Error {
 	}
 }
 
+/** A payment without a clear answer that is now known not to have landed, and
+ *  never will: nothing was paid, trying again is safe (payOnce.ts). */
+export class PaymentNotSentError extends Error {
+	constructor() {
+		super('the payment did not reach the chain');
+		this.name = 'PaymentNotSentError';
+	}
+}
+
+/** Still not known whether the payment landed. The next try for the same thing
+ *  asks about this one before it signs anything (payOnce.ts). */
+export class PaymentUnclearError extends Error {
+	constructor() {
+		super('no answer yet about the payment');
+		this.name = 'PaymentUnclearError';
+	}
+}
+
 /**
  * Thrown when a broadcast can't proceed because of a structural issue
  * (not a transport failure). UI code catches this and maps `code` to a
@@ -137,6 +155,28 @@ export async function fetchDynamicGlobalProperties(): Promise<DynamicGlobalPrope
 		}
 	}
 	throw new BroadcastUnavailableError('your Morphit instance returned no chain head');
+}
+
+export interface ChainHead {
+	readonly number: number;
+	/** ms since 1970 */
+	readonly time: number;
+}
+
+/** The newest block, or null when it cannot be read now. */
+export async function fetchChainHead(): Promise<ChainHead | null> {
+	try {
+		const p = await fetchDynamicGlobalProperties();
+		const time = Date.parse(`${p.time}Z`);
+		return Number.isFinite(time) ? { number: p.head_block_number, time } : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Its time alone. A phone's own clock may be minutes off. */
+export async function fetchChainTime(): Promise<number | null> {
+	return (await fetchChainHead())?.time ?? null;
 }
 
 /**

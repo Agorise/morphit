@@ -144,6 +144,7 @@
 		twoLegButtons,
 		twoLegPlan,
 		isCryptoForCrypto,
+		openPaymentLeg,
 		type PaymentCheckVerdict,
 		type SharedAddressFact,
 		type ThreadFact
@@ -174,8 +175,10 @@
 	import { chatAssetFromTicker, getAsset } from '$lib/assets/registry';
 	import { isGoodsAsset } from '@morphit/asset-registry';
 	import { computeOrderPayAmount } from '$lib/orders/payAmount';
-	import { fetchFxRates, fiatToUsd } from '$lib/orders/fx';
-	import { fiatPerCoin } from '$lib/orders/coinValue';
+	import { fetchFxRates, fiatToUsd, usdToFiat } from '$lib/orders/fx';
+	import { coinAmountForFiat, fiatPerCoin } from '$lib/orders/coinValue';
+	import { fiatFor, rateFor, type OrderFiat, type OrderRate } from '$lib/chat/orderRate';
+	import UsdValue from '$components/UsdValue.svelte';
 	import { isOrderLive } from '$lib/orders/orderExpiry';
 	import { nowMs } from '$lib/stores/now';
 	import { getPrice, liveUsd, priceStore, type PricedSymbol } from '$lib/prices';
@@ -1373,6 +1376,10 @@
 		 *  newest ask in the thread). It fills the field, which stays
 		 *  editable; the dialog says how far the typed amount is from it. */
 		askedAmount?: number;
+		/** `amount` is a suggestion, not the order's minimum. */
+		suggested?: boolean;
+		/** Neither the order nor the peer named BLURT: say so. */
+		offList?: boolean;
 	} | null>(null);
 
 	async function fetchAdmission(): Promise<void> {
@@ -2302,8 +2309,7 @@
 		/** When the message was sent (ms; NaN when unknown). */
 		at: number;
 	};
-	const moneyFacts = $derived.by((): MoneyFact[] => {
-		if (legPlan === null) return [];
+	const threadMoney = $derived.by((): MoneyFact[] => {
 		const out: MoneyFact[] = [];
 		for (const m of messages) {
 			if (m.decryptFailed || m.senderUnverified === true) continue;
@@ -2343,6 +2349,9 @@
 		}
 		return out;
 	});
+
+	/** …for a two-leg trade. */
+	const moneyFacts = $derived(legPlan === null ? [] : threadMoney);
 
 	/** The payment leg's receipt (the asset receiver's), newest, and the
 	 *  address it was paid to: the asset sender's newest address of that coin
@@ -2628,8 +2637,28 @@
 		// Another inquirer's claim about the same order (or anyone's, before)
 		// hid this thread's Pay now / Share address.
 		const st = tradeStateWith($tradeStates, orderOwner, orderPermlink, peer);
-		return st !== null && st.phase !== 'address_shared';
+		const moved = st !== null && st.phase !== 'address_shared';
+		// The order's OWN coin: a payment for it in another coin (BLURT for his
+		// XMR) must hide neither "Send XMR" nor "Share your XMR address", and a
+		// later one must not bring them back.
+		const coin = orderChatAsset;
+		if (coin === null) return moved;
+		return (
+			(moved && st?.method === coin) ||
+			[...threadMoney, ...ledgerFacts].some(
+				(f) =>
+					// This order's only: one that names no order may be from any
+					// earlier trade of the two.
+					f.kind === 'funds_sent' && f.method === coin && f.orderPermlink === orderPermlink
+			)
+		);
 	});
+	/** Paying with a coin on an order that also takes cash, Zelle … */
+	const openLeg = $derived(
+		legPlan === null && orderPermlink
+			? openPaymentLeg(orderRecord, orderIsMine, [...threadMoney, ...ledgerFacts], orderPermlink)
+			: null
+	);
 
 	/** I send the crypto ⇒ show "Pay now". Only when a live order is connected
 	 *  AND the peer is buying the asset. Hidden with no live order — and once the
@@ -2704,6 +2733,7 @@
 			showShareAddressAgain ||
 			showShareMailingButton ||
 			showRecordShipmentButton ||
+			(openLeg !== null && (openLeg.payBlurt !== null || openLeg.shareCoins !== null)) ||
 			(legButtons !== null &&
 				(legButtons.sharePaymentAddress ||
 					legButtons.sendAsset ||
@@ -2839,6 +2869,68 @@
 		payPeerBlurtAsk(false);
 	}
 
+	/** What to pay for the order's coin, in the order's currency: what the peer
+	 *  sent (his newest receipt), else what I asked for, at the order's price;
+	 *  the order's minimum when that is what it comes to (the price moved a
+	 *  little since) or when nothing is known. */
+	function owedFiat(): number | null {
+		const o = orderRecord;
+		if (!o) return null;
+		const min = o.amount_min !== null && o.amount_min > 0 ? o.amount_min : null;
+		const per = payFiatPerUnit?.value ?? null;
+		let amount: number | null = null;
+		for (const m of messages) {
+			if (m.decryptFailed || m.senderUnverified === true || m.state === 'failed') continue;
+			const d = decodePayload(m.text);
+			if (d.kind !== 'address' && d.kind !== 'funds_sent') continue;
+			if (d.payload.method !== orderChatAsset || d.payload.amount === undefined) continue;
+			const order = d.payload.orderPermlink ?? m.orderPermlink ?? null;
+			if (order !== orderPermlink) continue;
+			const mine = m.sender === me;
+			if (mine !== (d.kind === 'address')) continue;
+			const n = Number(d.payload.amount);
+			if (Number.isFinite(n) && n > 0) amount = n;
+		}
+		if (amount === null || per === null) return min;
+		const worth = amount * per;
+		return min !== null && Math.abs(worth - min) <= min * 0.05
+			? min
+			: Math.round(worth * 100) / 100;
+	}
+	/** Pay in BLURT for a coin bought on an order that also takes other
+	 *  methods. The amount is filled in from what is owed, at the live BLURT
+	 *  price, and stays his to change. */
+	async function startPayOpenBlurt(): Promise<void> {
+		if (payNowPending || openLeg === null) return;
+		if (payPeerBlurtAsk(false)) return;
+		const offList = openLeg.offList;
+		payNowPending = true;
+		try {
+			await Promise.race([
+				Promise.all([refreshPayPrefill(), coinValueNow('blurt')]),
+				new Promise((r) => setTimeout(r, PAY_PREFILL_WAIT_MS))
+			]);
+		} catch {
+			/* no price: the amount stays blank */
+		} finally {
+			payNowPending = false;
+		}
+		if (payBlurtArgs !== null || showFundsSentModal) return;
+		const owed = owedFiat();
+		const amount =
+			owed === null ? null : coinAmountForFiat(owed, blurtFiatPerUnit?.value ?? null, 3);
+		markSentArgs = null;
+		payBlurtArgs = {
+			recipient: peer,
+			amount: amount ?? 0,
+			memo: '',
+			orderPermlink: orderPermlink ?? undefined,
+			amountEditable: true,
+			suggested: true,
+			...(offList ? { offList: true } : {})
+		};
+	}
+
 	/** Open PayBlurtModal on the peer's newest BLURT ask for this order;
 	 *  false (nothing opened) when he has not posted one. `orderIsBlurt`: the
 	 *  order's own asset is BLURT, so its pre-fill and "(≈ fiat)" are BLURT's
@@ -2848,6 +2940,8 @@
 		if (ask === null) return false;
 		const amount = ask.amount !== undefined ? Number(ask.amount) : NaN;
 		const asked = Number.isFinite(amount) && amount > 0;
+		// For the "(≈500 INR)" beside the amount.
+		void getPrice('BLURT').catch(() => {});
 		markSentArgs = null;
 		payBlurtArgs = {
 			recipient: ask.address,
@@ -3022,6 +3116,36 @@
 		const value = o.amount_min / pre.amount;
 		return Number.isFinite(value) && value > 0 ? { value, currency: o.fiat_currency } : null;
 	});
+	/** What one BLURT is worth in the order's currency at the live price, for a
+	 *  BLURT payment on an order for another coin. */
+	const blurtFiatPerUnit = $derived.by((): { value: number; currency: string } | null => {
+		const o = orderRecord;
+		if (!o || o.asset === 'BLURT') return null;
+		const value = fiatPerCoin(liveUsd($priceStore.BLURT), fxTable, o.fiat_currency);
+		return value === null ? null : { value, currency: o.fiat_currency };
+	});
+	/** The order's currency when it is not USD, for the "≈ 500 INR (5.90 USD)"
+	 *  beside every coin amount. */
+	const orderFiat = $derived.by((): OrderFiat | null => {
+		const o = orderRecord;
+		if (!o || orderPermlink === undefined || o.fiat_currency.toUpperCase() === 'USD') return null;
+		const perUsd = usdToFiat(fxTable, 1, o.fiat_currency);
+		return perUsd !== null && Number.isFinite(perUsd) && perUsd > 0
+			? { permlink: orderPermlink, currency: o.fiat_currency, perUsd }
+			: null;
+	});
+	/** The same rate in USD, for the "≈ 9.87 USD" beside every coin amount. */
+	const orderRate = $derived.by((): OrderRate | null => {
+		const o = orderRecord;
+		if (!o || payFiatPerUnit === null || orderPermlink === undefined) return null;
+		if (isGoodsAsset(o.asset)) return null;
+		const { value, currency } = payFiatPerUnit;
+		const coin = chatAssetFromTicker(o.asset);
+		const usd = currency.toUpperCase() === 'USD' ? value : fiatToUsd(fxTable, value, currency);
+		if (coin === null || usd === null || !Number.isFinite(usd) || usd <= 0) return null;
+		const kind = (o.price_model as Record<string, unknown> | null)?.kind;
+		return { permlink: orderPermlink, coin, usd, fixed: kind === 'fixed' };
+	});
 	/** v1.24.11: where the market price behind a BLURT pre-fill came from
 	 *  (the indexer's `blurt_price_source`), for "Market price from Cexius
 	 *  trades" in the Pay dialog. Only when the pre-fill rides on the market
@@ -3029,7 +3153,10 @@
 	const payRateSource = $derived.by((): string | undefined => {
 		const pre = payPrefill;
 		const o = orderRecord;
-		if (pre === null || !pre.approximate || !o || o.asset !== 'BLURT') return undefined;
+		if (!o) return undefined;
+		if (o.asset !== 'BLURT')
+			return blurtFiatPerUnit === null ? undefined : $priceStore.BLURT?.origin;
+		if (pre === null || !pre.approximate) return undefined;
 		return $priceStore.BLURT?.origin;
 	});
 	// ─── v1.24.11: the owner's app completes the order on the chain's proof ──
@@ -3641,6 +3768,13 @@
 							values: { peer, amount: formatBlurtAmount(tradeDone.amount) }
 						})}
 					{/if}
+					<UsdValue
+						coin="blurt"
+						amount={tradeDone.amount}
+						rate={rateFor(orderRate, 'blurt', orderPermlink)}
+						fiat={fiatFor(orderFiat, orderPermlink)}
+						class="whitespace-nowrap"
+					/>
 				</p>
 				<p class="text-xs text-ink-600 dark:text-ink-300">
 					{tradeDone.kind === 'blurt_arrived'
@@ -3800,6 +3934,8 @@
 						onMarkSent={cardPaymentsAllowed ? handleMarkSentClick : undefined}
 						onVerifyPeer={openVerifyPeerFor}
 						{orderOwner}
+						{orderRate}
+						{orderFiat}
 						paymentCheck={legCheckInput !== null && legCheck !== null
 							? { txid: legCheckInput.txid, state: legCheck }
 							: null}
@@ -4149,6 +4285,57 @@
 								})}
 							</button>
 						{/if}
+						{#if openLeg?.payBlurt === 'button'}
+							<button
+								type="button"
+								data-testid="pay-in-blurt"
+								class="min-h-11 w-full rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
+								onclick={startPayOpenBlurt}
+								disabled={payNowPending}
+								aria-busy={payNowPending}
+							>
+								{$_('chat.legs.pay_in_blurt', { values: { peer } })}
+							</button>
+						{:else if openLeg?.payBlurt === 'link'}
+							<button
+								type="button"
+								data-testid="pay-in-blurt-link"
+								class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
+								onclick={startPayOpenBlurt}
+								disabled={payNowPending}
+								aria-busy={payNowPending}
+							>
+								{$_('chat.legs.pay_in_blurt', { values: { peer } })}
+							</button>
+						{/if}
+						{#if openLeg !== null && openLeg.shareCoins !== null}
+							{#if openLeg.shareAgain}
+								<button
+									type="button"
+									data-testid="share-payment-again"
+									class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
+									onclick={() => openAddressShare(openLeg?.shareCoins ?? null, true)}
+								>
+									{$_('chat.address.share_another')}
+								</button>
+							{:else}
+								<button
+									type="button"
+									data-testid="share-payment-address"
+									class="min-h-11 w-full rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
+									onclick={() => openAddressShare(openLeg?.shareCoins ?? null, true)}
+								>
+									{$_('chat.address.share_button_asset', {
+										values: {
+											asset: formatDisjunction(
+												openLeg.shareCoins.map((c) => c.toUpperCase()),
+												currentLang
+											)
+										}
+									})}
+								</button>
+							{/if}
+						{/if}
 						{#if showShareAddressAgain}
 							<!-- v1.23.4 (independent review): as above, for one-coin orders. -->
 							<button
@@ -4272,6 +4459,7 @@
 		requireAmount={addressShareRequireAmount}
 		orderValue={addressShareOrderValue}
 		coinValue={coinValueNow}
+		{orderRate}
 		onShare={handleAddressShare}
 		onCancel={() => (showAddressShareModal = false)}
 	/>
@@ -4286,6 +4474,8 @@
 		allowedMethods={barterAcceptedMethods}
 		amountRequired={markSentArgs === null}
 		payHint={payPrefillHint}
+		{orderRate}
+		{orderFiat}
 		{peer}
 		initialUsdtNetwork={/* propagate the USDT network from the
 			   pill the user tapped, so they don't have to re-pick
@@ -4354,11 +4544,17 @@
 		recipient={payBlurtArgs.recipient}
 		amount={payBlurtArgs.amount}
 		amountEditable={payBlurtArgs.amountEditable ?? false}
-		fiatPerUnit={payBlurtArgs.fiatPerUnit}
+		fiatPerUnit={payBlurtArgs.fiatPerUnit ?? blurtFiatPerUnit ?? undefined}
+		suggested={payBlurtArgs.suggested ?? false}
+		notice={payBlurtArgs.offList
+			? ($_('chat.pay_blurt.off_list', { values: { peer } }) as string)
+			: ''}
+		orderRate={rateFor(orderRate, 'blurt', payBlurtArgs.orderPermlink)}
+		orderPermlink={payBlurtArgs.orderPermlink}
 		askedAmount={payBlurtArgs.askedAmount}
 		rateSource={payRateSource}
 		memo={payBlurtArgs.memo}
-		payHint={payPrefillHint}
+		payHint={orderRecord?.asset === 'BLURT' ? payPrefillHint : ''}
 		onPaid={handlePaidBlurt}
 		onCancel={handleCancelPayBlurt}
 	/>

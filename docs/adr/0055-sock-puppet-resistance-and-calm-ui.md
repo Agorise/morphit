@@ -60,7 +60,7 @@ Suggested order: M1 + M2, then M3, then M4; M9 alongside; M5–M8 as demand show
 
 ### 3a. M1 and M2 as built (v1.24.10)
 
-Both are display-only weights, like `feedback.review_weight`: no consensus rule reads them. `apps/indexer/src/indexer/reputation/reviewTrust.ts` works them out again every 10 minutes from the chain-derived rows and the clock (migration v76), so two instances agree to within one pass. Not worked out yet weighs 1, as before.
+Both are display-only weights, like `feedback.review_weight`: no consensus rule reads them. `apps/indexer/src/indexer/reputation/reviewTrust.ts` works them out again every 10 minutes from the chain-derived rows and the clock (migration v76), so two instances agree to within one pass. A new review gets its own factors as it is recorded (`workOutPairTrust`), so a score no longer jumps when a review comes in and falls back at the next pass. Not worked out yet weighs 1, as before.
 
 - **Partners.** Two accounts are partners when one completed a fee-paid order naming the other (a free first-buy waiver does not count, as for the trade count) or when either left the other an order-bound review. Pairs flagged by Signal A or B are left out.
 - **M1, ring factor.** For a review by R of S, R's *outside partners* are R's partners who are neither S nor one of S's partners. The review's weight is multiplied by min(1, 0.1 + 0.3 × outside partners): 0.1 with none, full at three. In a closed ring everyone R trades with is also S's partner, so every review inside it counts a tenth. A ring of six that each trade with the other five went from about 4.1 to below 3.3.

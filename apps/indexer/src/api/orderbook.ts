@@ -21,7 +21,8 @@
  * silently dropped into a wider result.
  *
  * Default sort (recent): (updated_at DESC, account, permlink).
- * sort=rating: (weighted_rating DESC NULLS LAST, feedback_count DESC, ...tiebreakers).
+ * sort=rating: (reputation_score DESC NULLS LAST, feedback_count DESC, ...tiebreakers):
+ *   the score the order cards show, not the plain average.
  * sort=trades: (trade_count DESC, ...tiebreakers).
  *
  * Each row carries feedback_count + weighted_rating from the LEFT
@@ -44,7 +45,8 @@ import {
 	profileJoin,
 	engagementJoin,
 	tradeCountJoin,
-	PREVIOUS_SELECT_COLUMNS_SQL
+	PREVIOUS_SELECT_COLUMNS_SQL,
+	reputationScoreSql
 } from '$api/reputationJoin';
 import { z } from 'zod';
 
@@ -115,17 +117,18 @@ interface Cursor {
 	 *  the sort feature. A cursor-continuation request whose `sort`
 	 *  doesn't match the cursor's `s` returns 400 invalid cursor. */
 	readonly s?: 'recent' | 'rating' | 'trades';
-	/** Sort-value tie-breakers. `r` is the cursor row's
-	 *  weighted_rating (or null if count=0).
+	/** Sort values. `q` is the cursor row's reputation score under
+	 *  sort=rating (null: none). A rating cursor without it was made before
+	 *  the sort went by the score.
 	 *
 	 *  `c` is the cursor row's numeric seek key, and v1.5.5 made it
 	 *  MODE-DEPENDENT: the FEEDBACK count under sort=rating (where it is the
-	 *  tiebreaker behind `r`), the TRADE count under sort=trades (where it is
+	 *  tiebreaker behind `q`), the TRADE count under sort=trades (where it is
 	 *  the primary key). It must always match the column the ORDER BY uses for
 	 *  that mode, or the seek walks a different ordering than the sort
 	 *  produces and pages skip/repeat rows. Present for sort=rating/trades,
 	 *  absent for sort=recent (where updated_at alone suffices). */
-	readonly r?: number | null;
+	readonly q?: number | null;
 	readonly c?: number;
 }
 
@@ -143,8 +146,8 @@ function narrowCursor(v: unknown): Cursor | null {
 	if (o.s === 'recent' || o.s === 'rating' || o.s === 'trades') {
 		(cursor as { s?: 'recent' | 'rating' | 'trades' }).s = o.s;
 	}
-	if (typeof o.r === 'number' || o.r === null) {
-		(cursor as { r?: number | null }).r = o.r;
+	if (typeof o.q === 'number' || o.q === null) {
+		(cursor as { q?: number | null }).q = o.q;
 	}
 	if (typeof o.c === 'number') {
 		(cursor as { c?: number }).c = o.c;
@@ -199,6 +202,8 @@ interface OrderRow {
 	/** Average rating across all received feedback (1-5 scale).
 	 *  Null when feedback_count is zero. */
 	weighted_rating: string | null; // NUMERIC returns as string from pg
+	/** Under sort=rating: the score as the database sorted it (the cursor). */
+	sort_score?: number | null;
 	/** MAX(created_at) of this account's included feedback — drives the
 	 *  recency factor of the composite reputation score. NULL when the
 	 *  account has no included feedback. */
@@ -318,13 +323,20 @@ export function orderbookRoute(db: Database, poller: Poller, operatorAccount: st
 				return c.json(errorBody('bad_request', 'cursor sort mismatch — reset pagination'), 400);
 			}
 
+			// A rating cursor from before the sort went by the score (a page
+			// open across the upgrade): start over. The page leaves out what it
+			// already shows, and the next cursor is a new one.
+			const startOver = sort === 'rating' && c2.q === undefined;
+
 			// Microsecond-exact (cursors from before carry milliseconds and
 			// still work, as they always did).
-			const uParam = `${p(c2.u)}::timestamptz`;
-			const aParam = p(c2.a);
-			const pParam = p(c2.p);
+			const uParam = startOver ? '' : `${p(c2.u)}::timestamptz`;
+			const aParam = startOver ? '' : p(c2.a);
+			const pParam = startOver ? '' : p(c2.p);
 
-			if (sort === 'recent') {
+			if (startOver) {
+				// no seek: from the top
+			} else if (sort === 'recent') {
 				// Existing three-term tuple seek (updated_at DESC,
 				// account ASC, permlink ASC).
 				where.push(
@@ -333,27 +345,28 @@ export function orderbookRoute(db: Database, poller: Poller, operatorAccount: st
 						`(o.updated_at = ${uParam} AND o.account = ${aParam} AND o.permlink > ${pParam}))`
 				);
 			} else if (sort === 'rating') {
-				// Primary: weighted_rating DESC NULLS LAST.
+				const score = reputationScoreSql('f');
+				// Primary: reputation score DESC NULLS LAST.
 				// Secondary: feedback_count DESC.
 				// Tertiary...: updated_at DESC, account ASC, permlink ASC.
-				// When the cursor's r is NULL, we're already in the
+				// When the cursor's score is NULL, we're already in the
 				// NULLS-LAST tail — all subsequent rows also have
 				// NULL rating, so we just continue on the
 				// tie-breakers.
-				if (c2.r === null || c2.r === undefined) {
+				if (c2.q === null || c2.q === undefined /* startOver took it */) {
 					where.push(
-						`(f.r IS NULL AND ` +
+						`(${score} IS NULL AND ` +
 							`(COALESCE(f.c, 0) < ${p(c2.c ?? 0)} OR ` +
 							`(COALESCE(f.c, 0) = ${p(c2.c ?? 0)} AND (o.updated_at < ${uParam} OR ` +
 							`(o.updated_at = ${uParam} AND o.account > ${aParam}) OR ` +
 							`(o.updated_at = ${uParam} AND o.account = ${aParam} AND o.permlink > ${pParam})))))`
 					);
 				} else {
-					const rParam = p(c2.r);
+					const qParam = `${p(c2.q)}::float8`;
 					const cParam = p(c2.c ?? 0);
 					where.push(
-						`(f.r < ${rParam} OR f.r IS NULL OR ` +
-							`(f.r = ${rParam} AND (COALESCE(f.c, 0) < ${cParam} OR ` +
+						`(${score} < ${qParam} OR ${score} IS NULL OR ` +
+							`(${score} = ${qParam} AND (COALESCE(f.c, 0) < ${cParam} OR ` +
 							`(COALESCE(f.c, 0) = ${cParam} AND (o.updated_at < ${uParam} OR ` +
 							`(o.updated_at = ${uParam} AND o.account > ${aParam}) OR ` +
 							`(o.updated_at = ${uParam} AND o.account = ${aParam} AND o.permlink > ${pParam})))))` +
@@ -394,6 +407,7 @@ export function orderbookRoute(db: Database, poller: Poller, operatorAccount: st
 			        COALESCE(f.c, 0)::int AS feedback_count,
 			        COALESCE(f.cw, 0)::float8 AS feedback_weight,
 			        CASE WHEN f.r IS NOT NULL THEN f.r::text ELSE NULL END AS weighted_rating,
+			        ${sort === 'rating' ? `${reputationScoreSql('f')} AS sort_score,` : ''}
 			        f.last_feedback_at,
 			        ${PREVIOUS_SELECT_COLUMNS_SQL},
 			        -- v1.5.5 — REAL completed trades, not the feedback proxy.
@@ -448,7 +462,7 @@ ${tradeCountJoin('o')}
 				// trades seek compare a rating count against a trade count and
 				// silently skip or repeat rows across pages.
 				c: sort === 'trades' ? last.trade_count : last.feedback_count,
-				r: last.weighted_rating === null ? null : Number(last.weighted_rating)
+				...(sort === 'rating' ? { q: last.sort_score } : {})
 			};
 			nextCursor = encodeCursor(cursorPayload);
 		}

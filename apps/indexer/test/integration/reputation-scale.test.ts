@@ -26,7 +26,7 @@ import { INTEGRATION_ENABLED, setupWithMigrations, type IntegrationFixture } fro
 import { orderbookRoute } from '../../src/api/orderbook';
 import { reputationReceiptRoute } from '../../src/api/reputationReceipt';
 import { rewalkAllPairs } from '../../src/indexer/reputation/repeatTrades';
-import { recomputeReviewTrust } from '../../src/indexer/reputation/reviewTrust';
+import { workOutPairTrust, recomputeReviewTrust } from '../../src/indexer/reputation/reviewTrust';
 import { reputationDecayWeightSql } from '../../src/indexer/reputation/decay';
 import type { Poller } from '../../src/indexer/poller';
 
@@ -146,6 +146,19 @@ describe.skipIf(!INTEGRATION_ENABLED)('reputation at 50,000 reviews', () => {
 			);
 		}
 	}, 120_000);
+
+	it('one review’s own trust factors, among 50,000 reviews', async () => {
+		const pair = (
+			await fx.db.query<{ reviewer: string; subject: string }>(
+				`SELECT reviewer, subject FROM feedback WHERE order_permlink IS NOT NULL LIMIT 1`
+			)
+		).rows[0]!;
+		const t = performance.now();
+		await workOutPairTrust(fx.db, pair.reviewer, pair.subject, new Date());
+		const ms = performance.now() - t;
+		console.log(`one pair ${ms.toFixed(0)} ms`);
+		expect(ms).toBeLessThan(1_000);
+	});
 
 	// v1.24.10 (ADR-0055 M1 + M2): the trust pass over the same 50,000 reviews
 	// and 20,000 trades, then the same page speed and the same agreement —

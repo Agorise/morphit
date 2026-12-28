@@ -122,6 +122,26 @@ export const ALLOW: readonly Allow[] = [
 		literal: '#d99000',
 		reason: 'var(--warn) fallback: semantic warning amber'
 	},
+	// The burning price fuse in the Send window (scan to pay): the same on every
+	// instance and on PalmPay's till.
+	...[
+		'#2fb873',
+		'#1e8f58',
+		'#f0a92b',
+		'#c27f0e',
+		'#e4572e',
+		'#b93a16',
+		'#ff6a1f',
+		'#ffd24a',
+		'#ffb02e',
+		'#ff7a2b',
+		'rgba(255,176,46,0.75)',
+		'rgba(255,110,30,0.28)'
+	].map((literal) => ({
+		file: 'apps/web/src/lib/components/PriceFuse.svelte',
+		literal,
+		reason: 'the price fuse: semantic green / amber / red, and fire'
+	})),
 	// Third-party / identity colours.
 	{
 		file: 'apps/web/src/routes/[lang]/+layout.svelte',

@@ -50,6 +50,12 @@
 			"url": "/pair?%s"
 		}
 	],
+	"share_target": {
+		"action": "/pay",
+		"method": "POST",
+		"enctype": "application/x-www-form-urlencoded",
+		"params": { "title": "title", "text": "text", "url": "url" }
+	},
 	"shortcuts": [
 		{
 			"name": "Post order",

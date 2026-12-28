@@ -169,6 +169,30 @@ describe('FeatureBidForm', () => {
 		expect(second.target.textContent).not.toContain('common.broadcast_err.low_blurt');
 	});
 
+	it('no clear answer: says so, and the next try is open although the payment may have emptied the wallet', async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		const { PaymentUnclearError, PaymentNotSentError } = await import('$blurt/broadcastTransport');
+		broadcastFeatureBid.mockImplementationOnce(async () => {
+			throw new PaymentUnclearError();
+		});
+		const { target, flushSync } = await mountForm();
+		clickPay(target);
+		await vi.advanceTimersByTimeAsync(30);
+		expect(target.textContent).toContain('common.broadcast_err.unclear');
+		liquid.set({ kind: 'ok', liquidBlurt: 3 });
+		flushSync();
+		expect(target.textContent).not.toContain('feature_bid.balance_short');
+		broadcastFeatureBid.mockImplementationOnce(async () => {
+			throw new PaymentNotSentError();
+		});
+		clickPay(target);
+		await vi.advanceTimersByTimeAsync(30);
+		expect(broadcastFeatureBid).toHaveBeenCalledTimes(2);
+		expect(target.textContent).toContain('common.broadcast_err.not_sent');
+		// Now it would be a new payment: the balance counts again.
+		expect(target.textContent).toContain('feature_bid.balance_short');
+	});
+
 	it('after sending, it reports the bid the indexer recorded', async () => {
 		vi.useFakeTimers({ shouldAdvanceTime: true });
 		const onSuccess = vi.fn();

@@ -754,7 +754,8 @@
 				"federated": "市場價格來自其他 Morphit 網站。",
 				"morphit_native": "市場價格來自本站嘅成交。",
 				"other": "市場價格來自本站嘅價格來源。"
-			}
+			},
+			"off_list": "此訂單沒有列出 BLURT。只有在你和 @{peer} 已約定用 BLURT，並且你還沒有用其他方式付款時，才發送。"
 		},
 		"trade_event": {
 			"address_shared_title": "已共享新地址",
@@ -884,7 +885,8 @@
 			"ask_blurt": "索取 BLURT",
 			"ask_blurt_aria": "告訴 @{peer} 向哪個 Blurt 帳戶支付多少 BLURT",
 			"payment_old": "@{peer} 的付款是在你分享這個地址之前付的：那是別人更早的付款，不是這筆交易的。不要發送任何東西。",
-			"waiting_asset_address": "@{peer} 嘅付款已經到咗。等緊 @{peer} 話你知收 {asset} 嘅地址。"
+			"waiting_asset_address": "@{peer} 嘅付款已經到咗。等緊 @{peer} 話你知收 {asset} 嘅地址。",
+			"pay_in_blurt": "用 BLURT 付款給 @{peer}"
 		},
 		"payment_check": {
 			"checking": "核對緊呢筆付款…",
@@ -925,7 +927,8 @@
 			"none_left": "你嘅 BLURT 已經唔夠發一條訊息。",
 			"topup_coming": "一筆 {amount} BLURT 嘅免費增值正喺路上。",
 			"get_more": "攞更多 BLURT"
-		}
+		},
+		"usd_today": "按今天的價格 ≈ {usd}"
 	},
 	"cheat_sheet": {
 		"heading": "{brand} 速查表",
@@ -1029,7 +1032,9 @@
 			"duplicate": "看來這已經成功了。請先重新整理頁面確認，再決定是否重試。（鏈：{reason}）",
 			"waf_too_large": "你所在實例嘅 Web 防火牆以過大為由拒絕咗呢次上傳（413）。請營運者調高請求體大小限制——升級 Morphit 會自動修復。",
 			"waf_blocked": "你所在實例嘅 Web 防火牆攔截咗呢個請求（403）。請營運者放行 /v1/ API——升級 Morphit 會自動修復。",
-			"invalid_text": "這段文字含有 {brand} 無法儲存的不可見字元（通常隨貼上的文字一併帶入）。請重新輸入貼上的部分再試——沒有傳送任何內容，也沒有付費。"
+			"invalid_text": "這段文字含有 {brand} 無法儲存的不可見字元（通常隨貼上的文字一併帶入）。請重新輸入貼上的部分再試——沒有傳送任何內容，也沒有付費。",
+			"not_sent": "付款未成功，你的錢包沒有被扣款。你可以再試一次。",
+			"unclear": "暫時未能確定這筆付款是否成功。請再試一次：系統會先核實第一筆付款，因此你不會重複付款。"
 		},
 		"copy_unavailable": "請揀選文字嚟複製",
 		"amount_input": {
@@ -3942,9 +3947,8 @@
 			"blurt_label": "BLURT",
 			"bp_staked_label": "BP（質押嘅 BLURT）",
 			"voting_label": "投票權",
-			"low_blurt_hint": "你的流動 BLURT 快用完了。充值以繼續發佈訂單。",
+			"low_blurt_hint": "你的 BLURT 快用完了。",
 			"low_voting_hint": "您的投票權較低。大約 5 天可恢復。將更多 BLURT 升級為 Blurt Power 可提高上限。",
-			"top_up_blurt": "充值 BLURT",
 			"apr_label": "年化收益率 {apr}",
 			"unclaimed_label": "未領取的獎勵",
 			"claim_now": "立即領取",
@@ -3954,6 +3958,7 @@
 		},
 		"pnl": {
 			"export_button": "匯出 P&L(過去 12 個月)",
+			"export_short": "匯出 P&L",
 			"exporting": "正在生成報告...",
 			"export_error": "無法生成報告",
 			"csv_header": {
@@ -4025,12 +4030,61 @@
 			"send_button": "發送",
 			"confirm": "發送 BLURT",
 			"qr_heading": "掃描收款人二維碼",
-			"qr_body": "將鏡頭對準 Blurt 帳戶二維碼即可填入收款人。",
-			"qr_start_button": "開啟鏡頭",
 			"qr_scanning_hint": "將二維碼穩定地保持在取景框內。",
 			"qr_camera_denied": "鏡頭存取被封鎖。請在瀏覽器設定中允許後重試。",
 			"qr_no_camera": "此裝置沒有可用於掃描的鏡頭。",
-			"qr_invalid": "該二維碼不包含 Blurt 帳戶。請換一個。"
+			"qr_invalid": "該二維碼不包含 Blurt 帳戶。請換一個。",
+			"scan_to_pay": "掃碼付款",
+			"pay_title": "確認付款",
+			"pay_to": "付款給",
+			"pay_tip": "小費給",
+			"pay_memo": "備註",
+			"pay_fee": "另加網絡手續費，最多 {amount} BLURT。",
+			"pay_tip_unusable": "@{tip} 無法收取小費，因此全數會付給 @{shop}。",
+			"pay_check_failed": "無法核實帳戶。",
+			"pay_short": "還欠 {amount} BLURT 才能付款。",
+			"pay_rescan": "重新掃描",
+			"pay_confirm": "發送 {amount} BLURT",
+			"paid_title": "已付款",
+			"paid_body": "付款已寫入區塊鏈。你可以向商店出示此畫面。",
+			"sent_title": "已發送",
+			"sent_body": "轉帳已寫入區塊鏈。",
+			"done": "完成",
+			"checking": "網絡較慢，正在核實你的付款是否成功。請不要關閉此視窗。",
+			"error_not_sent": "付款未成功，你的錢包沒有被扣款。你可以再試一次。",
+			"unclear": "暫時無法確定你的付款是否成功。再次付款前，請先重新核實。",
+			"check_again": "重新核實",
+			"qr_payment_broken": "這個付款碼有誤。請向商店索取新的付款碼。",
+			"paid_to": "已付給",
+			"tipped_to": "已付小費給",
+			"fuse_waiting": "等待付款",
+			"fuse_held": "價格保留 {t}",
+			"fuse_hurry": "快，時間不多了",
+			"fuse_hot": "最後幾秒，請立即付款",
+			"fuse_ended": "此價格已過期。請索取新的 QR code 再掃描。",
+			"sticker_use": "商店的貼紙",
+			"sticker_or_hold": "或者把手機靠近商店的貼紙。",
+			"sticker_hold": "把手機靠近商店的貼紙。",
+			"sticker_wrong": "這不是付款貼紙。請換一個試試。",
+			"sticker_off": "你的手機現在無法讀取貼紙。請在設定中開啟 NFC，並在這裡允許使用。",
+			"sticker_step_hold": "把手機靠近商店的貼紙。",
+			"sticker_step_copy": "打開出現的連結，在那裡複製帳單。",
+			"sticker_step_back": "回到這裡貼上。",
+			"sticker_none": "沒有貼紙？請商店做一張電話訂單：你會得到 8 個字母，在瀏覽器輸入即可。",
+			"shop_found": "已找到商店",
+			"shop_body": "商店的頁面會顯示你的帳單，然後帶你回到這裡付款。",
+			"shop_warning": "切勿在那裡輸入你的錢包密碼。",
+			"shop_open": "打開商店的頁面",
+			"bill_paste": "貼上帳單",
+			"bill_paste_field": "在這裡貼上帳單",
+			"bill_paste_none": "沒有可貼上的帳單。請先在商店的頁面複製。",
+			"already_title": "已經發送過",
+			"already_body": "你之前已發送過這筆付款。今次沒有發送任何款項。",
+			"already_again": "仍要再發送一次",
+			"bill_ready": "你的帳單已準備好",
+			"bill_elsewhere": "你是從主畫面或在其他瀏覽器使用 {brand} 嗎？請在那裏打開它，按「掃碼付款」，再按「貼上帳單」。",
+			"bill_copy": "複製帳單",
+			"bill_or_login": "或者在這裏登入並付款。"
 		},
 		"given_said": "我話：",
 		"received_rated": "畀我嘅評分：",

@@ -17,6 +17,8 @@
  *      through the throwing formatter.
  *   4. The memo carries a PROMINENT plaintext-public privacy warning.
  *   5. Signs inside runWithActiveKey, broadcasts outside, wipes password.
+ *      Behaviour of a shop's payment (scan to pay) and of an unclear answer:
+ *      SendBlurtModal.payment.test.ts, paymentQr.test.ts, sendOnce.test.ts.
  *   6. MyBalanceCard offers Send only to a signing-capable session and
  *      lazy-loads the modal; profile.send.* exists in all 10 locales.
  */
@@ -48,10 +50,10 @@ const modal = read('apps/web/src/lib/components/SendBlurtModal.svelte');
 
 // ─── 1. Transfer op + signer wiring ────────────────────────────────────
 check(
-	'imports the transfer op builder + signer + broadcast',
-	/prepareUnsignedTransfer\b/.test(modal) &&
+	'imports the transfer op builder + signer + the send-once submit',
+	/prepareUnsignedTransfers\b/.test(modal) &&
 		/signTransferWithKey/.test(modal) &&
-		/broadcastSignedTransaction/.test(modal)
+		/import \{ sendOnce, settle/.test(modal)
 );
 check(
 	'signs INSIDE runWithActiveKey (key never outlives the sync sign)',
@@ -60,12 +62,19 @@ check(
 );
 check(
 	'broadcasts after signing + wipes the password',
-	/broadcastSignedTransaction\(r\.value\)/.test(modal) && /passwordInput = '';/.test(modal)
+	/await deliver\(r\.value, legs\)/.test(modal) && /passwordInput = '';/.test(modal)
+);
+check(
+	'every way of signing hands in through sendOnce (an unclear answer is checked, never "try again")',
+	/await sendOnce\(signed,/.test(modal) &&
+		(modal.match(/await deliver\(/g) || []).length === 2 &&
+		!/broadcastSignedTransaction/.test(modal)
 );
 check(
 	'the transfer is built from the NORMALIZED recipient (not the raw field)',
-	/const to = normalizeAccount\(recipient\)/.test(modal) &&
-		/prepareUnsignedTransfer\(\s*account,\s*to,/.test(modal)
+	/const to = normalizeAccount\(recipient\);\s*return \[\{ to,/.test(modal) &&
+		(modal.match(/const legs = transfersToSend\(\)/g) || []).length === 2 &&
+		(modal.match(/prepareUnsignedTransfers\(account, legs, request\?\.endsAt\)/g) || []).length === 2
 );
 
 // ─── 2. Two-stage recipient validation ─────────────────────────────────
@@ -102,7 +111,8 @@ check(
 // ─── 3. Send is gated on a VALID recipient + a valid amount ─────────────
 check(
 	"canSend requires recipientState === 'valid'",
-	/canSend = \$derived\([\s\S]*?recipientState === 'valid'/.test(modal)
+	/canSend = \$derived\(formReady && passwordFilled\)/.test(modal) &&
+		/formReady = \$derived\([\s\S]*?recipientState === 'valid' && amountValid/.test(modal)
 );
 // the bound moved into the pure `$lib/blurt/sendValidation` module (so
 // it can be unit-tested), but it must still be ENFORCED and the amount must
@@ -171,9 +181,16 @@ check(
 	/function onScannedRecipient[\s\S]*?recipient = candidate[\s\S]*?onRecipientInput\(\)/.test(modal)
 );
 check(
-	'the scanner extracts only the account via extractRecipientFromQr',
-	/import \{ extractRecipientFromQr \}/.test(scanner) &&
-		/extractRecipientFromQr\(data\)/.test(scanner)
+	'the scanner reads a payment code first, else only the account via extractRecipientFromQr',
+	/readPaymentQr\(data\)[\s\S]*?extractRecipientFromQr\(data\)/.test(scanner) &&
+		/import \{ extractRecipientFromQr \}/.test(scanner)
+);
+check(
+	'a scanned payment is only SHOWN (both accounts checked); nothing in that path signs',
+	(() => {
+		const fn = /function onScannedPayment[\s\S]*?\n\t\}/.exec(modal)?.[0] ?? '';
+		return /checkRequest\(r\)/.test(fn) && !/confirm\(|deliver\(|sign/i.test(fn);
+	})()
 );
 check(
 	'an empty extraction shows an error, it does NOT fill the field',
@@ -181,12 +198,16 @@ check(
 		/onScanned\(candidate\)/.test(scanner)
 );
 check(
-	'the camera starts only on a user gesture (requestCamera, not on mount)',
-	/onclick=\{requestCamera\}/.test(scanner) && !/onMount\([\s\S]*?startScanner/.test(scanner)
+	'the camera starts only on a user gesture (the scanner exists only after a tap on a scan button)',
+	/\{#if scanning\}\s*\{#await loadScanner\(\)/.test(modal) &&
+		(modal.match(/scanning = true/g) || []).length === 1 &&
+		/onclick=\{openScanToPay\}/.test(card) &&
+		(card.match(/sendScanning = true/g) || []).length === 1
 );
 check(
 	'the camera is torn down on destroy (onDestroy stopScanner)',
-	/onDestroy\(stopScanner\)/.test(scanner) && /inst\?\.destroy\?\.\(\)/.test(scanner)
+	/onDestroy\(\(\) => \{\s*gone = true;\s*stopScanner\(\);/.test(scanner) &&
+		/await instance\.start\(\);\s*if \(gone \|\| phase !== 'scanning'\)/.test(scanner) && /inst\?\.destroy\?\.\(\)/.test(scanner)
 );
 
 
@@ -214,8 +235,34 @@ const SEND_KEYS = [
 	'send_button',
 	'confirm',
 	'qr_heading',
-	'qr_body',
-	'qr_start_button',
+	'qr_payment_broken',
+	'scan_to_pay',
+	'pay_title',
+	'pay_to',
+	'pay_tip',
+	'paid_to',
+	'tipped_to',
+	'pay_memo',
+	'pay_fee',
+	'pay_tip_unusable',
+	'pay_check_failed',
+	'pay_short',
+	'fuse_waiting',
+	'fuse_held',
+	'fuse_hurry',
+	'fuse_hot',
+	'fuse_ended',
+	'pay_rescan',
+	'pay_confirm',
+	'paid_title',
+	'paid_body',
+	'sent_title',
+	'sent_body',
+	'done',
+	'checking',
+	'error_not_sent',
+	'unclear',
+	'check_again',
 	'qr_scanning_hint',
 	'qr_camera_denied',
 	'qr_no_camera',

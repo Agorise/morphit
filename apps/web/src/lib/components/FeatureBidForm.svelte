@@ -37,7 +37,13 @@
 	import PasswordScope from '$components/PasswordScope.svelte';
 	import sodium from 'libsodium-wrappers-sumo';
 	import { broadcastFeatureBid } from '$blurt/ops/featureBid';
-	import { ChainRejectedError, BroadcastUnavailableError } from '$blurt/broadcastTransport';
+	import {
+		ChainRejectedError,
+		BroadcastUnavailableError,
+		PaymentNotSentError,
+		PaymentUnclearError
+	} from '$blurt/broadcastTransport';
+	import PaymentCheckingNote from '$components/PaymentCheckingNote.svelte';
 	import { classifyChainReason } from '$blurt/broadcastErrorClass';
 	import { getInstanceSnapshot } from '$stores/instance';
 	import { resolveFeeRecipient } from '$lib/orders/fee';
@@ -191,7 +197,14 @@
 	const payable = $derived(payableWith(liquid, cost.needBlurt));
 	/** Asking for the key is pointless while the wallet is short (or still
 	 *  being read). A balance that could not be read does not block. */
-	const affordable = $derived(payable.kind === 'enough' || payable.kind === 'unknown');
+	/** The hours of a bid whose payment has no clear answer yet. If it landed,
+	 *  the balance is that much lower: too low for "another" bid, but the next
+	 *  try only asks about the first (payOnce.ts), so it must not be blocked. */
+	let unclearHours = $state<number | null>(null);
+	const askingAgain = $derived(unclearHours === selectedHours);
+	const affordable = $derived(
+		payable.kind === 'enough' || payable.kind === 'unknown' || askingAgain
+	);
 	/** From the press of "Pay and Feature" until the bid is recorded (or
 	 *  fails): the key prompt and both buttons are gone, only the progress
 	 *  line shows (v1.21.17 — they stayed, greyed, under "Bid sent").
@@ -297,12 +310,16 @@
 				},
 				resolveFeeRecipient(getInstanceSnapshot().fee_recipient)
 			);
+			unclearHours = null;
 			confirming = true;
 			const verdict = await awaitVerdict();
 			confirming = false;
 			onSuccess?.({ trx_id: result.trx_id, blurtPaid: result.blurtPaid, verdict });
 		} catch (err) {
 			const kind = (err as Error & { kind?: string }).kind;
+			// A wrong password says nothing about the earlier payment.
+			if (kind === undefined)
+				unclearHours = err instanceof PaymentUnclearError ? selectedHours : null;
 			if (kind === 'bad_password') {
 				passwordError = $_('feature_bid.error_bad_password');
 				flashPasswordBorder();
@@ -326,6 +343,10 @@
 				errorMessage = $_('feature_bid.error_chain_rejected', {
 					values: { reason: err.message }
 				});
+			} else if (err instanceof PaymentUnclearError) {
+				errorMessage = $_('common.broadcast_err.unclear');
+			} else if (err instanceof PaymentNotSentError) {
+				errorMessage = $_('common.broadcast_err.not_sent');
 			} else if (err instanceof BroadcastUnavailableError) {
 				errorMessage = $_('feature_bid.error_unreachable');
 			} else {
@@ -392,7 +413,12 @@
 				unsigned: import('@beblurt/dblurt').Transaction
 			): Promise<import('@beblurt/dblurt').SignedTransaction> => {
 				const { signOrderWithFeeWithKey } = await import('$blurt/sign');
-				return signOrderWithFeeWithKey(unsigned, activeScalar);
+				try {
+					return signOrderWithFeeWithKey(unsigned, activeScalar);
+				} finally {
+					// Now, not after the payment is through: that can take minutes.
+					sodium.memzero(activeScalar);
+				}
 			};
 			await runBid(signCallback);
 		} finally {
@@ -497,7 +523,7 @@
 				</div>
 			{/if}
 		</div>
-		{#if payable.kind === 'short'}
+		{#if payable.kind === 'short' && !askingAgain}
 			<p class="mt-2 text-sm font-medium text-red-700 dark:text-red-300" role="alert">
 				{$_('feature_bid.balance_short', {
 					values: {
@@ -542,6 +568,7 @@
 	{:else if submitting}
 		<div class="mb-3" data-testid="feature-broadcasting">
 			<StatusLine kind="loading">{$_('common.broadcasting')}</StatusLine>
+			<PaymentCheckingNote />
 		</div>
 	{/if}
 

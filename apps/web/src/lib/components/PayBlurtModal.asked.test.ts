@@ -28,7 +28,7 @@ vi.mock('$blurt/ops/profile', () => ({ getUserBlurtAccount: () => 'sampletrader'
 vi.mock('$blurt/sign', () => ({
 	prepareUnsignedTransfer: vi.fn(),
 	signTransferWithKey: vi.fn(),
-	broadcastSignedTransaction: vi.fn()
+	signedTransactionId: vi.fn()
 }));
 vi.mock('$crypto/runWithActiveKey', () => ({ runWithActiveKey: vi.fn() }));
 

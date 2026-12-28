@@ -754,7 +754,8 @@
 				"federated": "Prix du marché fourni par d’autres sites Morphit.",
 				"morphit_native": "Prix du marché tiré des échanges sur ce site.",
 				"other": "Prix du marché tiré des sources de prix de ce site."
-			}
+			},
+			"off_list": "Cet ordre ne mentionne pas le BLURT. N'en envoyez que si vous vous êtes mis d'accord avec @{peer} et que vous n'avez pas déjà payé autrement."
 		},
 		"trade_event": {
 			"address_shared_title": "Nouvelle adresse partagée",
@@ -884,7 +885,8 @@
 			"ask_blurt": "Demander des BLURT",
 			"ask_blurt_aria": "Indiquez à @{peer} quel compte Blurt payer, et combien de BLURT",
 			"payment_old": "Le paiement de @{peer} a été fait avant que vous ne partagiez cette adresse : c'est le paiement antérieur de quelqu'un d'autre, pas celui de cette transaction. N'envoyez rien.",
-			"waiting_asset_address": "Le paiement de @{peer} est arrivé. En attente d'une adresse {asset} de @{peer} où envoyer."
+			"waiting_asset_address": "Le paiement de @{peer} est arrivé. En attente d'une adresse {asset} de @{peer} où envoyer.",
+			"pay_in_blurt": "Payer @{peer} en BLURT"
 		},
 		"payment_check": {
 			"checking": "Vérification de ce paiement…",
@@ -925,7 +927,8 @@
 			"none_left": "Il ne te reste plus assez de BLURT pour envoyer un message.",
 			"topup_coming": "Une recharge gratuite de {amount} BLURT arrive.",
 			"get_more": "Obtenir plus de BLURT"
-		}
+		},
+		"usd_today": "≈ {usd} au prix d'aujourd'hui"
 	},
 	"cheat_sheet": {
 		"heading": "Aide-mémoire {brand}",
@@ -1029,7 +1032,9 @@
 			"duplicate": "Cela semble déjà passé. Actualisez la page pour vérifier avant de réessayer. (Chaîne : {reason})",
 			"waf_too_large": "Le pare-feu web de ton instance a refusé cet envoi car trop volumineux (413). Demande à l'opérateur d'augmenter la limite de taille de requête — une mise à jour de Morphit le corrige automatiquement.",
 			"waf_blocked": "Le pare-feu web de ton instance a bloqué cette requête (403). Demande à l'opérateur d'exempter l'API /v1/ — une mise à jour de Morphit le corrige automatiquement.",
-			"invalid_text": "Ce texte contient un caractère invisible que le site {brand} ne peut pas enregistrer (souvent arrivé avec un texte collé). Retapez la partie collée et réessayez — rien n’a été envoyé ni payé."
+			"invalid_text": "Ce texte contient un caractère invisible que le site {brand} ne peut pas enregistrer (souvent arrivé avec un texte collé). Retapez la partie collée et réessayez — rien n’a été envoyé ni payé.",
+			"not_sent": "Le paiement n'est pas passé et rien n'a été prélevé sur votre portefeuille. Vous pouvez réessayer.",
+			"unclear": "Nous ne savons pas encore si ce paiement est passé. Réessayez : le premier paiement est vérifié avant tout, vous ne paierez donc pas deux fois."
 		},
 		"copy_unavailable": "Sélectionnez le texte pour le copier",
 		"amount_input": {
@@ -3942,9 +3947,8 @@
 			"blurt_label": "BLURT",
 			"bp_staked_label": "BP (BLURT bloqué)",
 			"voting_label": "Vote",
-			"low_blurt_hint": "Ton BLURT liquide est presque épuisé. Recharge pour continuer à publier des ordres.",
+			"low_blurt_hint": "Votre BLURT est presque épuisé.",
 			"low_voting_hint": "Votre pouvoir de vote est faible. Il se régénère en environ 5 jours. Convertir plus de BLURT en Blurt Power augmente votre plafond.",
-			"top_up_blurt": "Recharger BLURT",
 			"apr_label": "Rendement {apr} APR",
 			"unclaimed_label": "Récompenses non réclamées",
 			"claim_now": "Réclamer",
@@ -3954,6 +3958,7 @@
 		},
 		"pnl": {
 			"export_button": "Exporter P&L (12 derniers mois)",
+			"export_short": "Exporter P&L",
 			"exporting": "Génération du rapport...",
 			"export_error": "Impossible de générer le rapport",
 			"csv_header": {
@@ -4025,12 +4030,61 @@
 			"send_button": "Envoyer",
 			"confirm": "Envoyer des BLURT",
 			"qr_heading": "Scanner un QR de destinataire",
-			"qr_body": "Dirigez votre caméra vers un QR de compte Blurt pour renseigner le destinataire.",
-			"qr_start_button": "Activer la caméra",
 			"qr_scanning_hint": "Maintenez le QR code immobile dans le cadre.",
 			"qr_camera_denied": "L'accès à la caméra a été bloqué. Autorisez-le dans les réglages de votre navigateur, puis réessayez.",
 			"qr_no_camera": "Cet appareil n'a pas de caméra pour scanner.",
-			"qr_invalid": "Ce QR ne contenait pas de compte Blurt. Essayez-en un autre."
+			"qr_invalid": "Ce QR ne contenait pas de compte Blurt. Essayez-en un autre.",
+			"scan_to_pay": "Scanner pour payer",
+			"pay_title": "Approuver le paiement",
+			"pay_to": "Payer à",
+			"pay_tip": "Pourboire pour",
+			"pay_memo": "Note",
+			"pay_fee": "Plus des frais de réseau de {amount} BLURT au maximum.",
+			"pay_tip_unusable": "@{tip} ne peut pas recevoir le pourboire : la totalité du montant va à @{shop}.",
+			"pay_check_failed": "Impossible de vérifier les comptes.",
+			"pay_short": "Il vous manque {amount} BLURT pour payer.",
+			"pay_rescan": "Scanner à nouveau",
+			"pay_confirm": "Envoyer {amount} BLURT",
+			"paid_title": "Payé",
+			"paid_body": "Le paiement est sur la blockchain. Vous pouvez montrer cet écran au magasin.",
+			"sent_title": "Envoyé",
+			"sent_body": "Le transfert est sur la blockchain.",
+			"done": "Terminé",
+			"checking": "La connexion est lente. Nous vérifions si votre paiement est passé. Gardez cette fenêtre ouverte.",
+			"error_not_sent": "Le paiement n'est pas passé et rien n'a été prélevé sur votre portefeuille. Vous pouvez réessayer.",
+			"unclear": "Nous ne savons pas encore si votre paiement est passé. Vérifiez à nouveau avant de payer une seconde fois.",
+			"check_again": "Vérifier à nouveau",
+			"qr_payment_broken": "Ce code de paiement contient une erreur. Demandez-en un nouveau au magasin.",
+			"paid_to": "Payé à",
+			"tipped_to": "Pourboire versé à",
+			"fuse_waiting": "En attente du paiement",
+			"fuse_held": "Valable {t}",
+			"fuse_hurry": "Vite, le temps presse",
+			"fuse_hot": "Dernières secondes, payez",
+			"fuse_ended": "Ce prix a expiré. Demandez un nouveau code et scannez-le.",
+			"sticker_use": "Autocollant du magasin",
+			"sticker_or_hold": "Ou approchez votre téléphone de l'autocollant du magasin.",
+			"sticker_hold": "Approchez votre téléphone de l'autocollant du magasin.",
+			"sticker_wrong": "Ce n'est pas un autocollant de paiement. Essayez-en un autre.",
+			"sticker_off": "Votre téléphone ne peut pas lire d'autocollants pour l'instant. Activez le NFC dans ses réglages et autorisez-le ici.",
+			"sticker_step_hold": "Approchez votre téléphone de l'autocollant du magasin.",
+			"sticker_step_copy": "Ouvrez le lien qui apparaît et copiez-y l'addition.",
+			"sticker_step_back": "Revenez ici et collez-la.",
+			"sticker_none": "Pas d'autocollant ? Demandez au magasin une commande par téléphone : 8 lettres à taper dans votre navigateur.",
+			"shop_found": "Magasin trouvé",
+			"shop_body": "La page du magasin affiche votre addition et vous ramène ici pour payer.",
+			"shop_warning": "N'y tapez jamais le mot de passe de votre portefeuille.",
+			"shop_open": "Ouvrir la page du magasin",
+			"bill_paste": "Coller l'addition",
+			"bill_paste_field": "Collez l'addition ici",
+			"bill_paste_none": "Il n'y a pas d'addition à coller. Copiez-la d'abord sur la page du magasin.",
+			"already_title": "Déjà envoyé",
+			"already_body": "Vous avez déjà envoyé ce paiement. Rien n'a été envoyé cette fois.",
+			"already_again": "L'envoyer encore une fois quand même",
+			"bill_ready": "Votre addition est prête",
+			"bill_elsewhere": "Vous utilisez {brand} depuis l'écran d'accueil ou dans un autre navigateur ? Ouvrez-le là, touchez Scanner pour payer, puis Coller l'addition.",
+			"bill_copy": "Copier l'addition",
+			"bill_or_login": "Ou connectez-vous ici pour payer."
 		},
 		"given_said": "J'ai dit :",
 		"received_rated": "M'a noté :",

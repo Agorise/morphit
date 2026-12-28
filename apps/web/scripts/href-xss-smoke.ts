@@ -87,6 +87,15 @@ const SAFE_BUILDER_NAMES = [
  *  given <expr> to a value an attacker controls. */
 const ALLOWLIST_HREF_EXPR: ReadonlyMap<string, ReadonlySet<string>> = new Map([
 	[
+		'apps/web/src/lib/components/RecipientQrScanner.svelte',
+		// "Open the shop's page": `shop` comes only from shopPage()
+		// (lib/blurt/shopBill.ts), which REBUILDS the address: https (http only on
+		// .onion/.i2p/.loki), the fixed path /tap and a 43-character key. A
+		// sticker can never make it javascript: or data: (shopBill.test.ts), and
+		// the window shows the site's name before the user opens it.
+		new Set(['shop.url'])
+	],
+	[
 		'apps/web/src/lib/components/OfflineNotificationsCard.svelte',
 		// (v1.24.12) "Open in SimpleX": `link.bot` is the site's own SimpleX bot
 		// address from its relay, kept only when `isSimplexAddress()`

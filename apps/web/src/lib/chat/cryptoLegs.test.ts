@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	iSharedAddress,
 	isCryptoForCrypto,
+	openPaymentLeg,
 	twoLegButtons,
 	twoLegPlan,
 	type SharedAddressFact,
@@ -308,5 +309,48 @@ describe('iSharedAddress — the one-coin "Share your … address" button (v1.23
 	});
 	it('a barter order (no single coin): any coin of mine counts', () => {
 		expect(iSharedAddress([a(true, 'xmr')], ORDER, null)).toBe(true);
+	});
+});
+
+describe('openPaymentLeg: a coin on an order that also takes other methods', () => {
+	const MIXED = {
+		side: 'sell',
+		status: 'live',
+		asset: 'XMR',
+		payment_methods: ['zelle', 'pay_btc', 'pay_xmr']
+	};
+	const buyer = (facts: ThreadFact[], o = MIXED) => openPaymentLeg(o, false, facts, ORDER);
+	const seller = (facts: ThreadFact[], o = MIXED) => openPaymentLeg(o, true, facts, ORDER);
+
+	it('the buyer: a link, then a button once BLURT is on the table', () => {
+		expect(buyer([])).toMatchObject({ payBlurt: 'link', offList: true });
+		expect(buyer([paid(false, 'xmr')])).toMatchObject({ payBlurt: 'button', offList: true });
+		expect(buyer([addr(false, 'blurt')])).toMatchObject({ payBlurt: 'button', offList: false });
+		expect(buyer([], { ...MIXED, payment_methods: ['zelle', 'pay_blurt'] })).toMatchObject({
+			payBlurt: 'button',
+			offList: false
+		});
+		expect(buyer([], { ...MIXED, payment_methods: ['zelle'] })).toMatchObject({ payBlurt: 'link' });
+	});
+	it('gone once he recorded a payment in any other coin, for this order', () => {
+		expect(buyer([paid(true, 'blurt')])!.payBlurt).toBeNull();
+		expect(buyer([paid(true, 'btc')])!.payBlurt).toBeNull();
+		expect(buyer([{ ...paid(true, 'btc'), orderPermlink: 'other' }])!.payBlurt).toBe('link');
+		// From a chat without an order: it may be from any earlier trade.
+		expect(buyer([{ ...paid(true, 'btc'), orderPermlink: null }])!.payBlurt).toBe('link');
+		expect(buyer([{ ...paid(false, 'xmr'), orderPermlink: null }])!.payBlurt).toBe('link');
+	});
+	it('the seller shares an address for the listed coins only, never the asset itself', () => {
+		expect(seller([])).toMatchObject({ payBlurt: null, shareCoins: ['btc'], shareAgain: false });
+		expect(seller([addr(true, 'btc')])).toMatchObject({ shareCoins: ['btc'], shareAgain: true });
+		expect(seller([paid(false, 'btc')])!.shareCoins).toBeNull();
+		expect(seller([], { ...MIXED, payment_methods: ['zelle'] })!.shareCoins).toBeNull();
+	});
+	it('nothing for a BLURT order’s buyer, a coin-for-coin, barter or finished order', () => {
+		expect(buyer([], { ...MIXED, asset: 'BLURT' })!.payBlurt).toBeNull();
+		expect(buyer([], { ...MIXED, payment_methods: ['pay_btc'] })).toBeNull();
+		expect(buyer([], { ...MIXED, asset: 'BARTER' })).toBeNull();
+		expect(buyer([], { ...MIXED, status: 'completed' })).toBeNull();
+		expect(openPaymentLeg(null, false, [], ORDER)).toBeNull();
 	});
 });

@@ -175,14 +175,21 @@ scenario('orientation is permissive (any)', () => {
 	if (manifest.orientation !== 'any') throw new Error(`orientation=${manifest.orientation}`);
 });
 
-scenario('share_target is NOT present (deliberate)', () => {
-	// We considered adding share_target but Morphit has no
-	// page that gracefully receives shared text/URL — the most
-	// likely target (/pair) is a keystore-pairing flow, not
-	// a share-receiver.  Adding share_target without a real
-	// destination would create broken share UX.
-	if ('share_target' in manifest)
-		throw new Error('share_target present — was it added without a real receiver page?');
+scenario('share_target hands a bill to /pay, by POST only', () => {
+	// The service worker answers this POST and moves the bill behind the #, so
+	// the server never sees it. A GET would put the bill in the access log.
+	const t = manifest.share_target as
+		| { action?: string; method?: string; enctype?: string }
+		| undefined;
+	if (
+		t?.action !== '/pay' ||
+		t.method !== 'POST' ||
+		t.enctype !== 'application/x-www-form-urlencoded'
+	)
+		throw new Error(`share_target=${JSON.stringify(t)}`);
+	const sw = readFileSync(resolve(__dirname, '../../web/src/service-worker.ts'), 'utf8');
+	if (!/req\.method === 'POST' && new URL\(req\.url\)\.pathname === '\/pay'/.test(sw))
+		throw new Error('the service worker does not answer the shared bill');
 });
 
 scenario('id is NOT present (preserves installed-PWA continuity)', () => {

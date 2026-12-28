@@ -12,13 +12,17 @@
 	 *      below.
 	 *   2. Active-key password prompt.
 	 *   3. On confirm → prepareUnsignedTransfer → runWithActiveKey
-	 *      (signTransferWithKey) → broadcastSignedTransaction.
+	 *      (signTransferWithKey) → sendOnce.
 	 *      Phase F.5 audit fix (F-18): split sign+broadcast so
 	 *      the active key only lives during the synchronous sign.
 	 *   4. On success → onPaid(txid) so the parent can
 	 *      auto-broadcast a morphit_funds_sent chat payload.
 	 *   5. On failure → surface specific error (bad_password,
 	 *      locked, broadcast_failed).
+	 *   6. No clear answer (a phone that lost its connection) is not a
+	 *      failure: the payment may be on its way. sendOnce.ts asks the
+	 *      chain, and "try again" is offered only once nothing was sent
+	 *      for sure, so nobody pays twice.
 	 *
 	 * Memo policy: opaque tokens only. The `memo` prop carries a
 	 * random alphanumeric token (lowercase, 6..32 chars per
@@ -58,6 +62,8 @@
 	import { liveIdentity } from '$stores/identity';
 	import UnlockActiveKeyModal from '$components/UnlockActiveKeyModal.svelte';
 	import PasswordScope from '$components/PasswordScope.svelte';
+	import UsdValue from '$components/UsdValue.svelte';
+	import type { OrderRate } from '$lib/chat/orderRate';
 	import sodium from 'libsodium-wrappers-sumo';
 	import {
 		validateBlurtAmount,
@@ -66,9 +72,11 @@
 	} from '$lib/blurt/sendValidation';
 	import {
 		prepareUnsignedTransfer,
-		signTransferWithKey,
-		broadcastSignedTransaction
+		signTransferWithKey
 	} from '$blurt/sign';
+	import { sendOnce, settle, type SendOutcome } from '$blurt/sendOnce';
+	import { chatPaymentKey, unclearPayments } from '$blurt/unclearPayments';
+	import type { SignedTransaction } from '@beblurt/dblurt';
 	import { ChainRejectedError, BroadcastUnavailableError } from '$blurt/broadcastTransport';
 	import { classifyChainReason } from '$blurt/broadcastErrorClass';
 	import { getUserBlurtAccount } from '$blurt/ops/profile';
@@ -123,6 +131,15 @@
 		 *  from (/v1/listing-fee `blurt_price_source`): "Market price from
 		 *  Cexius trades (the median of the last 24 hours)". */
 		rateSource?: string;
+		/** The order's own price of a BLURT in USD, when it trades BLURT. */
+		orderRate?: OrderRate | null;
+		/** `amount` is only a suggestion, not the least that may be sent. */
+		suggested?: boolean;
+		/** A word of care above the amount ('' for none). */
+		notice?: string;
+		/** The order it pays for: an earlier payment for it without a clear
+		 *  answer is asked about first. */
+		orderPermlink?: string;
 	}
 
 	let {
@@ -135,7 +152,11 @@
 		payHint = '',
 		fiatPerUnit,
 		askedAmount,
-		rateSource
+		rateSource,
+		orderRate = null,
+		suggested = false,
+		notice = '',
+		orderPermlink
 	}: Props = $props();
 
 	/** (v1.24.11) The ask, when there is a usable one. */
@@ -157,8 +178,11 @@
 
 	type Phase =
 		| { kind: 'ready' }
-		| { kind: 'paying' }
-		| { kind: 'error'; messageKey: string; detail?: string };
+		/** `checking`: the first answer was not clear; the chain is being asked. */
+		| { kind: 'paying'; checking?: boolean }
+		| { kind: 'error'; messageKey: string; detail?: string; retry?: boolean }
+		/** Out of reach the whole time: ask again, never pay again. */
+		| { kind: 'unclear'; signed: SignedTransaction; amount: number };
 
 	/** Classify a broadcast/prepare failure into a specific, honest message +
 	 *  the chain/transport's own words. The generic "check your balance" was
@@ -182,7 +206,7 @@
 		};
 	}
 
-	let phase = $state<Phase>({ kind: 'ready' });
+	let phase = $state.raw<Phase>({ kind: 'ready' });
 	let passwordInput = $state('');
 	let passwordError = $state('');
 	/** format a seed number to a clean BLURT-precision input string
@@ -208,6 +232,13 @@
 	);
 
 	const myAccount = getUserBlurtAccount();
+	const paymentKey = untrack(() => chatPaymentKey(myAccount ?? '', recipient, orderPermlink));
+	untrack(() => {
+		const earlier = unclearPayments.get(paymentKey);
+		if (earlier === undefined) return;
+		const { signed, legs } = earlier;
+		phase = { kind: 'unclear', signed, amount: Number.parseFloat(legs[0]!.amount) };
+	});
 
 	/** the amount that will actually be sent: the entered
 	 *  value in composer mode, otherwise the pill-provided prop. Parsed
@@ -276,7 +307,9 @@
 	 *  to the absolute MIN_BLURT when the order min couldn't be derived (seed
 	 *  0), so the field is still floored at the chain minimum. */
 	const orderMinBlurt = $derived(
-		asked === null && amountEditable && Number.isFinite(amount) && amount > 0 ? amount : MIN_BLURT
+		asked === null && !suggested && amountEditable && Number.isFinite(amount) && amount > 0
+			? amount
+			: MIN_BLURT
 	);
 	const enteredNum = $derived(enteredParse.ok ? enteredParse.number : Number.NaN);
 	const aboveOrderMin = $derived(
@@ -344,6 +377,37 @@
 		if (el.value !== v) el.value = v;
 	}
 
+	/** Hand the signed payment in, once, and say what became of it. `paid` is
+	 *  the amount that was signed. */
+	async function deliver(signed: SignedTransaction, paid: number): Promise<void> {
+		showOutcome(
+			await sendOnce(signed, () => (phase = { kind: 'paying', checking: true })),
+			signed,
+			paid
+		);
+	}
+	async function checkAgain(signed: SignedTransaction, paid: number): Promise<void> {
+		phase = { kind: 'paying', checking: true };
+		showOutcome(await settle(signed), signed, paid);
+	}
+	function showOutcome(outcome: SendOutcome, signed: SignedTransaction, paid: number): void {
+		if (outcome.kind === 'unclear') {
+			const amount = `${paid.toFixed(3)} BLURT`;
+			unclearPayments.set(paymentKey, { signed, legs: [{ to: recipient, amount, memo }] });
+		} else unclearPayments.delete(paymentKey);
+		if (outcome.kind === 'sent') {
+			onPaid({ trxId: outcome.trxId, blockNum: outcome.block ?? 0, amount: paid });
+		} else if (outcome.kind === 'unclear') {
+			phase = { kind: 'unclear', signed, amount: paid };
+		} else if (outcome.kind === 'not_sent') {
+			phase = { kind: 'error', messageKey: 'profile.send.error_not_sent', retry: true };
+		} else {
+			// Surface the CHAIN's real reason (e.g. "missing required active
+			// authority") — not a misleading balance hint.
+			phase = { kind: 'error', ...classifyBroadcastError(outcome.error), retry: true };
+		}
+	}
+
 	/** a posting-only session unlocked its Active key just for this
 	 *  payment. The scalar exists in memory for the ~10ms signing window and is
 	 *  then wiped with `sodium.memzero`; it is NEVER written to the keystore.
@@ -354,6 +418,8 @@
 	async function payWithEphemeralActiveKey(activeScalar: Uint8Array): Promise<void> {
 		if (!amountValid || myAccount === null || myAccount === recipient) return;
 		phase = { kind: 'paying' };
+		const paid = effectiveAmount;
+		let signed;
 		try {
 			const unsignedTx = await prepareUnsignedTransfer(
 				myAccount,
@@ -361,24 +427,16 @@
 				formattedAmount,
 				memo
 			);
-			// Sign, then wipe. The key must not outlive the signature.
-			let signed;
-			try {
-				signed = signTransferWithKey(unsignedTx, activeScalar);
-			} finally {
-				sodium.memzero(activeScalar);
-			}
-			const result = await broadcastSignedTransaction(signed);
-			onPaid({ trxId: result.trx_id, blockNum: result.block_num, amount: effectiveAmount });
+			signed = signTransferWithKey(unsignedTx, activeScalar);
 		} catch (e) {
-			// Wipe on every path out, including a failed prepare.
-			try {
-				sodium.memzero(activeScalar);
-			} catch {
-				/* already zeroed */
-			}
-			phase = { kind: 'error', ...classifyBroadcastError(e) };
+			phase = { kind: 'error', ...classifyBroadcastError(e), retry: true };
+			return;
+		} finally {
+			// Wipe on every path out, including a failed prepare: the key must
+			// not outlive the signature.
+			sodium.memzero(activeScalar);
 		}
+		await deliver(signed, paid);
 	}
 
 	async function confirm(): Promise<void> {
@@ -400,6 +458,7 @@
 		//    activePriv only for the duration of the synchronous
 		//    signTransferWithKey call.
 		// 3. Broadcast outside — no keys in scope.
+		const paid = effectiveAmount;
 		let unsignedTx;
 		try {
 			unsignedTx = await prepareUnsignedTransfer(
@@ -412,7 +471,7 @@
 			// Hygiene: clear password if we're bailing before the
 			// active-key path even runs.
 			passwordInput = '';
-			phase = { kind: 'error', ...classifyBroadcastError(e) };
+			phase = { kind: 'error', ...classifyBroadcastError(e), retry: true };
 			return;
 		}
 
@@ -422,18 +481,9 @@
 		passwordInput = '';
 
 		if (r.ok) {
-			// Active key wiped already; signedTx holds only signatures.
-			try {
-				const result = await broadcastSignedTransaction(r.value);
-				onPaid({ trxId: result.trx_id, blockNum: result.block_num, amount: effectiveAmount });
-				return;
-			} catch (e) {
-				// Surface the CHAIN's real reason (e.g. "missing required active
-				// authority") or "instance unreachable" — not a misleading
-				// balance hint.
-				phase = { kind: 'error', ...classifyBroadcastError(e) };
-				return;
-			}
+			// Active key wiped already; the signed transaction holds only signatures.
+			await deliver(r.value, paid);
+			return;
 		}
 		if (r.kind === 'bad_password') {
 			phase = { kind: 'ready' };
@@ -485,6 +535,14 @@
 			{$_('chat.pay_blurt.title', { values: { recipient } })}
 		</h2>
 
+		{#if notice !== ''}
+			<p
+				class="mt-3 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-200"
+				data-testid="pay-blurt-notice"
+			>
+				{notice}
+			</p>
+		{/if}
 		{#if amountEditable}
 			<!-- composer "Pay now": the amount is entered here
 			     (there is no address pill to carry it). Validated to a
@@ -502,7 +560,7 @@
 						maxlength="20"
 						inputmode="decimal"
 						autocomplete="off"
-						disabled={phase.kind === 'paying'}
+						disabled={phase.kind === 'paying' || phase.kind === 'unclear'}
 						placeholder={$_('chat.pay_blurt.amount_placeholder') as string}
 						class="w-40 min-w-0 flex-none rounded-lg border bg-white px-3 py-2 font-mono text-sm dark:bg-ink-900 {amountFieldInvalid
 							? 'border-red-500 dark:border-red-500'
@@ -515,6 +573,14 @@
 						>
 					{/if}
 				</span>
+				{#if fiatEquivalent === '' || fiatPerUnit?.currency.toUpperCase() !== 'USD'}
+					<UsdValue
+						coin="blurt"
+						amount={effectiveAmount}
+						rate={orderRate}
+						class="mt-1 block text-sm text-ink-600 dark:text-ink-300"
+					/>
+				{/if}
 				{#if payHint}
 					<p class="mt-1 text-xs text-morphit-teal dark:text-morphit-emerald">{payHint}</p>
 				{/if}
@@ -663,6 +729,16 @@
 				</p>
 			{/if}
 
+			{#if phase.kind === 'paying' && phase.checking}
+				<p
+					class="mt-4 rounded-lg border border-amber-300/60 bg-amber-50 p-2.5 text-sm text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200"
+					role="status"
+					data-testid="payment-checking"
+				>
+					{$_('profile.send.checking')}
+				</p>
+			{/if}
+
 			{#if phase.kind === 'error'}
 				<div
 					class="mt-5 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-200"
@@ -679,6 +755,40 @@
 						onclick={onCancel}
 					>
 						{$_('common.close')}
+					</button>
+					{#if phase.retry}
+						<button
+							type="button"
+							class="rounded-lg bg-morphit-btn px-4 py-2 text-sm font-semibold text-morphit-btn-text hover:brightness-110"
+							onclick={() => (phase = { kind: 'ready' })}
+						>
+							{$_('common.retry')}
+						</button>
+					{/if}
+				</div>
+			{:else if phase.kind === 'unclear'}
+				{@const p = phase}
+				<div
+					class="mt-5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+					role="status"
+					data-testid="payment-unclear"
+				>
+					{$_('profile.send.unclear')}
+				</div>
+				<div class="mt-5 flex justify-center gap-2">
+					<button
+						type="button"
+						class="rounded-lg border border-ink-300 px-4 py-2 text-sm font-semibold hover:border-ink-400 dark:border-ink-700"
+						onclick={onCancel}
+					>
+						{$_('common.close')}
+					</button>
+					<button
+						type="button"
+						class="rounded-lg bg-morphit-btn px-4 py-2 text-sm font-semibold text-morphit-btn-text hover:brightness-110"
+						onclick={() => checkAgain(p.signed, p.amount)}
+					>
+						{$_('profile.send.check_again')}
 					</button>
 				</div>
 			{:else if !hasActiveKey}

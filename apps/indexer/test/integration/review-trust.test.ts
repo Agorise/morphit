@@ -19,7 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { INTEGRATION_ENABLED, setupWithMigrations, type IntegrationFixture } from './harness';
 import { orderbookRoute } from '../../src/api/orderbook';
 import { reputationReceiptRoute } from '../../src/api/reputationReceipt';
-import { recomputeReviewTrust } from '../../src/indexer/reputation/reviewTrust';
+import { recomputeReviewTrust, workOutPairTrust } from '../../src/indexer/reputation/reviewTrust';
 import type { Poller } from '../../src/indexer/poller';
 
 const poller = { getStatus: () => ({ indexedBlock: 1 }) } as unknown as Poller;
@@ -157,5 +157,16 @@ describe.skipIf(!INTEGRATION_ENABLED)('review trust (ADR-0055 M1 + M2)', () => {
 
 	it('a second pass changes nothing', async () => {
 		expect((await recomputeReviewTrust(fx.db)).reviews).toBe(0);
+	});
+
+	it('one pair worked out alone gets exactly what the whole pass gives it', async () => {
+		const all = () =>
+			fx.db.query<{ id: string; reviewer: string; subject: string }>(
+				`SELECT id::text AS id, reviewer, subject, outside_partners, ring_factor FROM feedback ORDER BY id`
+			);
+		const want = (await all()).rows;
+		await fx.db.query(`UPDATE feedback SET outside_partners = NULL, ring_factor = NULL`);
+		for (const f of want) await workOutPairTrust(fx.db, f.reviewer, f.subject, new Date());
+		expect((await all()).rows).toEqual(want);
 	});
 });

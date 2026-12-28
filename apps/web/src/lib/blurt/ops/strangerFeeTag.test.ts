@@ -21,8 +21,14 @@ vi.mock('$blurt/sign', () => ({
 			prepared.push({ opId, payload, transfers });
 			return { operations: [] };
 		}
-	),
-	broadcastSignedTransaction: vi.fn(async () => ({ block_num: 1, trx_id: 't' }))
+	)
+}));
+vi.mock('$blurt/payOnce', () => ({
+	payOnce: vi.fn(async (_p: string, make: () => Promise<{ result: object }>) => ({
+		...(await make()).result,
+		block_num: 1,
+		trx_id: 't'
+	}))
 }));
 vi.mock('$blurt/ops/profile', () => ({
 	getUserBlurtAccount: () => 'sam',

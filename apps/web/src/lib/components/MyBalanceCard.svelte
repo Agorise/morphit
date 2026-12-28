@@ -10,8 +10,10 @@
 	    into BP (staked VESTS).  More BP raises their voting-power
 	    ceiling; transfers spend the liquid BLURT balance.  A visible
 	    indicator lets them see where they stand at a glance.
-	  - The "Top up BLURT" button pre-fills a buy order so the user
-	    doesn't retype known fields.
+	  - Scan to pay, Send and the yearly export are one row of round
+	    buttons on a phone. When BLURT runs low, a line links to where to
+	    get more (it replaced a "Top up" button that opened a buy order,
+	    whose listing fee a nearly empty wallet can't pay).
 
 	Data flow:
 	  1. On mount, fetch the chain's get_accounts + DGP in parallel.
@@ -33,8 +35,9 @@
 	import { DEFAULT_LOCALE, type LocaleCode } from '$i18n/locales';
 	import { onMount, onDestroy } from 'svelte';
 	import { _, locale } from 'svelte-i18n';
-	import { goto } from '$app/navigation';
 	import { fetchAccountBalance } from '$blurt/accountBalance';
+	import type { PaymentRequest } from '$blurt/paymentQr';
+	import { takeBill } from '$blurt/shopBill';
 	import { computePowerDownProgress, type PowerDownProgress } from '$blurt/powerDownProgress';
 	import { fetchYearOfHistory } from '$lib/pnl/yearHistory';
 	import { resolveOrigin, MORPHIT_INDEXER_ORIGIN } from '$net/config';
@@ -54,13 +57,13 @@
 	import { fetchFxRates, fiatToUsd, usdToFiat } from '$lib/orders/fx';
 	import type { FxResponse } from '@morphit/indexer-client';
 	import { userPreferences } from '$stores/userPreferences';
-	import { safeSession } from '$lib/utils/safeStorage';
 	import { subscribeBalanceRefresh, triggerBalanceRefresh } from '$lib/balance/bus';
 	import { broadcastClaimReward } from '$blurt/sign';
 	import { liveIdentity } from '$stores/identity';
 	import AnimatedNumber from '$components/AnimatedNumber.svelte';
 	import Tooltip from '$components/Tooltip.svelte';
 	import LazyLoadError from '$components/LazyLoadError.svelte';
+	import ScanIcon from '$components/ScanIcon.svelte';
 
 	/** the Power up / Power down modal is lazy-loaded: it pulls in
 	 *  the active-key signing path (incl. the withdraw_vesting serializer +
@@ -161,10 +164,10 @@
 		return lang ? LOCALE_DEFAULT_FIAT[lang] : undefined;
 	}
 
-	const usdLabel = $derived.by(() => {
-		if (blurtPriceFiat === null || !Number.isFinite(blurtBalance)) return null;
+	function inFiat(blurt: number): { value: number; fiat: string } | null {
+		if (blurtPriceFiat === null || !Number.isFinite(blurt)) return null;
 		// Value in the operator's fiat (what blurtPriceFiat is denominated in).
-		const valueInDenom = blurtBalance * blurtPriceFiat;
+		const valueInDenom = blurt * blurtPriceFiat;
 		let value = valueInDenom;
 		let fiat = denomFiat;
 		// The user's saved preferred fiat wins — but only when it differs from
@@ -180,7 +183,16 @@
 				fiat = wantFiat;
 			}
 		}
-		return `~${formatFiatGlued(value, fiat)} ${fiat.toLowerCase()}`;
+		return { value, fiat };
+	}
+	const usdLabel = $derived.by(() => {
+		const v = inFiat(blurtBalance);
+		return v === null ? null : `~${formatFiatGlued(v.value, v.fiat)} ${v.fiat.toLowerCase()}`;
+	});
+	/** What one BLURT is worth, for the amount on a shop's bill. */
+	const fiatPerBlurt = $derived.by(() => {
+		const v = inFiat(1);
+		return v === null ? undefined : { value: v.value, currency: v.fiat };
 	});
 
 	/** Refresh interval.  Aggressive at 5 seconds: Blurt blocks
@@ -428,7 +440,27 @@
 	// Also active-key-signed, so gated on the same hasActiveKey as the
 	// staking actions.
 	let sendOpen = $state(false);
+	/** Opened by "Scan to pay": the Send modal starts with the camera. */
+	let sendScanning = $state(false);
+	/** A bill a shop's page handed over (/pay): Send opens on it, once the
+	 *  balance is known. */
+	let bill = $state.raw<PaymentRequest | null>(null);
+	$effect(() => {
+		if (loadState !== 'ready' || sendOpen) return;
+		const waiting = takeBill();
+		if (waiting === null) return;
+		bill = waiting;
+		sendScanning = false;
+		sendOpen = true;
+	});
 	function openSend(): void {
+		bill = null;
+		sendScanning = false;
+		sendOpen = true;
+	}
+	function openScanToPay(): void {
+		bill = null;
+		sendScanning = true;
 		sendOpen = true;
 	}
 	function closeSend(): void {
@@ -438,30 +470,6 @@
 		sendOpen = false;
 		triggerBalanceRefresh();
 		void refresh({ hard: true });
-	}
-
-	function topUpBlurt(): void {
-		// Stash a one-shot prefill request in sessionStorage; the
-		// post page reads + clears on mount.  We deliberately don't
-		// use URL params because the post page already has its own
-		// draft restoration logic — adding a second source of state
-		// would race.  Session storage gives us a clean handoff that
-		// expires when the tab closes.
-		safeSession.set(
-			'morphit.post.prefill',
-			JSON.stringify({
-				side: 'buy',
-				asset: 'BLURT',
-				// Min = $5-equivalent in the user's fiat; max blank. The
-				// post page converts $5 → fiat once fx + the chosen fiat
-				// are ready (it owns the fx table), so we pass the USD
-				// intent rather than a literal fiat amount here.
-				amountMax: '',
-				topupUsdMin: 5,
-				reason: 'topup'
-			})
-		);
-		void goto(lp('/post'));
 	}
 
 	// claim unclaimed rewards into usable balances. Broadcasts
@@ -822,7 +830,7 @@
 					<button
 						type="button"
 						onclick={() => openPower('up')}
-						class="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-morphit-teal underline decoration-dotted underline-offset-2 hover:text-morphit-emerald hover:no-underline dark:text-morphit-emerald"
+						class="mt-1.5 inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-morphit-teal underline decoration-dotted underline-offset-2 hover:text-morphit-emerald hover:no-underline dark:text-morphit-emerald"
 					><span aria-hidden="true">↑</span>{$_('profile.wallet.power_up_action')}</button>
 				{/if}
 			</div>
@@ -883,7 +891,7 @@
 					<button
 						type="button"
 						onclick={() => openPower('down')}
-						class="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-morphit-teal underline decoration-dotted underline-offset-2 hover:text-morphit-emerald hover:no-underline dark:text-morphit-emerald"
+						class="mt-1.5 inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-morphit-teal underline decoration-dotted underline-offset-2 hover:text-morphit-emerald hover:no-underline dark:text-morphit-emerald"
 					><span aria-hidden="true">↓</span>{$_('profile.wallet.power_down_action')}</button>
 				{/if}
 			</div>
@@ -909,22 +917,27 @@
 			</div>
 		</dl>
 
-		{#if showLowBalanceHint || showLowManaHint}
+		{#if showLowBalanceHint}
+			<p
+				class="mt-4 rounded-xl border border-ink-300 px-3 py-2.5 text-sm text-ink-700 dark:border-ink-700 dark:text-ink-200"
+				data-testid="wallet-low-blurt"
+			>
+				{$_('profile.my_balance.low_blurt_hint')}
+				<a
+					class="font-semibold text-morphit-teal underline underline-offset-2 hover:text-morphit-emerald dark:text-morphit-emerald"
+					href={lp('/faq?q=where_to_buy_blurt')}>{$_('chat.low_blurt.get_more')}</a
+				>
+			</p>
+		{:else if showLowManaHint}
 			<p class="mt-3 flex items-start gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
 				<span aria-hidden="true" class="flex-none">⚠</span>
-				<span>
-					{#if showLowBalanceHint}
-						{$_('profile.my_balance.low_blurt_hint')}
-					{:else}
-						{$_('profile.my_balance.low_voting_hint')}
-					{/if}
-				</span>
+				<span>{$_('profile.my_balance.low_voting_hint')}</span>
 			</p>
 		{/if}
 
 		{#if hasUnclaimed}
 			<!-- unclaimed author/curation rewards. Highlighted line ABOVE
-			     the Top up button; claiming sweeps them into usable balances (the
+			     the buttons; claiming sweeps them into usable balances (the
 			     odometers above animate up), then this line disappears. The Claim
 			     button only renders when keys are present (a paired-readonly device
 			     can't sign — it sees the line as info only). -->
@@ -964,70 +977,101 @@
 			{/if}
 		{/if}
 
-		<!-- P&L grouped next to Top up (stacked under on mobile). The
-		     "Send" button (right on desktop / stacked-under on mobile) lands in
-		     the reserved right slot with the Send modal in the next increment. -->
-		<div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-			<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-				<button
-					type="button"
-					onclick={topUpBlurt}
-					class="rounded-xl bg-morphit-btn px-4 py-2 text-sm font-semibold text-morphit-btn-text transition hover:brightness-110 active:scale-[0.98]"
+		{#snippet sendIcon(cls: string)}
+			<svg
+				xmlns="http://www.w3.org/2000/svg"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+				class="flex-none {cls}"
+			>
+				<path d="m22 2-7 20-4-9-9-4Z" />
+				<path d="M22 2 11 13" />
+			</svg>
+		{/snippet}
+		{#snippet exportIcon(cls: string)}
+			<svg
+				xmlns="http://www.w3.org/2000/svg"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+				class="flex-none {cls}"
+			>
+				<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+				<polyline points="7 10 12 15 17 10" />
+				<line x1="12" y1="15" x2="12" y2="3" />
+			</svg>
+		{/snippet}
+
+		<!-- Phones: three round buttons in one row. Scan to pay comes first,
+		     because someone is waiting at the counter; it is for phones only,
+		     like the scan icon in the Send modal. Send is always offered, also
+		     to a posting-only session: the modal explains and unlocks in place. -->
+		<div class="mt-6 grid grid-cols-3 gap-2 sm:hidden" data-testid="wallet-actions">
+			<button
+				type="button"
+				onclick={openScanToPay}
+				data-testid="scan-to-pay"
+				class="group flex min-w-0 flex-col items-center gap-2 text-center text-[13px] font-semibold leading-[18px]"
+			>
+				<span
+					class="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-morphit-btn text-morphit-btn-text transition group-hover:brightness-110 group-active:scale-95"
+					><ScanIcon class="h-[26px] w-[26px]" /></span
 				>
-					{$_('profile.my_balance.top_up_blurt')}
-				</button>
-				<button
-					type="button"
-					onclick={exportPnl}
-					disabled={exporting}
-					class="inline-flex items-center justify-center gap-2 rounded-xl border border-ink-300 px-4 py-2 text-sm font-semibold transition hover:bg-ink-50 active:scale-[0.98] disabled:opacity-50 dark:border-ink-700 dark:hover:bg-ink-900"
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="16"
-						height="16"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						aria-hidden="true"
-						class="h-4 w-4 flex-none"
-					>
-						<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-						<polyline points="7 10 12 15 17 10" />
-						<line x1="12" y1="15" x2="12" y2="3" />
-					</svg>
-					{exporting ? $_('profile.pnl.exporting') : $_('profile.pnl.export_button')}
-				</button>
-			</div>
-			<!-- Send used to be HIDDEN outright for a posting-only
-			     session. A control that silently isn't there teaches nothing; the
-			     user concludes Morphit can't send BLURT at all. The button is now
-			     always offered, and the modal explains + unlocks in place. -->
+				{$_('profile.send.scan_to_pay')}
+			</button>
 			<button
 				type="button"
 				onclick={openSend}
-				class="inline-flex items-center justify-center gap-2 rounded-xl bg-morphit-btn px-4 py-2 text-sm font-semibold text-morphit-btn-text transition hover:brightness-110 active:scale-[0.98]"
+				class="group flex min-w-0 flex-col items-center gap-2 text-center text-[13px] font-semibold leading-[18px]"
 			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="16"
-					height="16"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-					class="h-4 w-4 flex-none"
+				<span
+					class="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-morphit-btn text-morphit-btn-text transition group-hover:brightness-110 group-active:scale-95"
+					>{@render sendIcon('h-6 w-6')}</span
 				>
-					<path d="m22 2-7 20-4-9-9-4Z" />
-					<path d="M22 2 11 13" />
-				</svg>
 				{$_('profile.send.send_button')}
+			</button>
+			<button
+				type="button"
+				onclick={exportPnl}
+				disabled={exporting}
+				title={$_('profile.pnl.export_button')}
+				class="group flex min-w-0 flex-col items-center gap-2 text-center text-[13px] font-semibold leading-[18px] disabled:opacity-50"
+			>
+				<span
+					class="flex h-[60px] w-[60px] items-center justify-center rounded-full border border-ink-300 text-ink-700 transition group-hover:border-morphit-emerald group-active:scale-95 dark:border-ink-600 dark:text-ink-200"
+					>{@render exportIcon('h-[22px] w-[22px]')}</span
+				>
+				{exporting ? $_('profile.pnl.exporting') : $_('profile.pnl.export_short')}
+			</button>
+		</div>
+
+		<!-- Wider screens: Send, and the export as a quiet button beside it. -->
+		<div class="mt-6 hidden items-center justify-between gap-4 sm:flex">
+			<button
+				type="button"
+				onclick={openSend}
+				class="inline-flex min-h-11 min-w-[150px] items-center justify-center gap-2 rounded-xl bg-morphit-btn px-6 py-2 text-sm font-semibold text-morphit-btn-text transition hover:brightness-110 active:scale-[0.98]"
+			>
+				{@render sendIcon('h-[18px] w-[18px]')}
+				{$_('profile.send.send_button')}
+			</button>
+			<button
+				type="button"
+				onclick={exportPnl}
+				disabled={exporting}
+				class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-600 transition hover:text-morphit-emerald disabled:opacity-50 dark:text-ink-300"
+			>
+				{@render exportIcon('h-4 w-4')}
+				{exporting ? $_('profile.pnl.exporting') : $_('profile.pnl.export_button')}
 			</button>
 		</div>
 		{#if exportError}
@@ -1058,7 +1102,15 @@
 
 	{#if sendOpen}
 		{#await loadSendModal() then SendBlurtModal}
-			<SendBlurtModal {account} {blurtBalance} onDone={onSendDone} onCancel={closeSend} />
+			<SendBlurtModal
+				{account}
+				{blurtBalance}
+				{fiatPerBlurt}
+				startScanning={sendScanning}
+				payment={bill}
+				onDone={onSendDone}
+				onCancel={closeSend}
+			/>
 		{:catch}
 			<LazyLoadError />
 		{/await}

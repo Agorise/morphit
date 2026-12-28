@@ -72,6 +72,8 @@
 	import { VERIFY_RETRY_WINDOW_MS, VERIFY_RETRY_INTERVAL_MS } from '$lib/trades/tradeVerify';
 	import { isPairedReadOnly } from '$lib/stores/identity';
 	import QrPanel from '$components/QrPanel.svelte';
+	import UsdValue from '$components/UsdValue.svelte';
+	import { fiatFor, rateFor, type OrderFiat, type OrderRate } from '$lib/chat/orderRate';
 	import ConfirmModal from '$components/ConfirmModal.svelte';
 
 	interface Props {
@@ -79,6 +81,11 @@
 		 *  (amount reaching the shared address, confirmations), for the receipt
 		 *  card whose txid it is ($lib/chat/paymentChecks). */
 		paymentCheck?: { readonly txid: string; readonly state: PaymentCheckState } | null;
+		/** The order's own price in USD for the coin it trades ($components/
+		 *  UsdValue): null or absent = the market's. */
+		orderRate?: OrderRate | null;
+		/** The order's currency, when it is not USD (UsdValue). */
+		orderFiat?: OrderFiat | null;
 		message: LocalMessage;
 		/** The local user's account — used to determine whether
 		 *  this message is outgoing (align right, emerald) or
@@ -169,6 +176,8 @@
 
 	let {
 		paymentCheck = null,
+		orderRate = null,
+		orderFiat = null,
 		message,
 		me,
 		peer,
@@ -776,6 +785,17 @@
 	}
 </script>
 
+{#snippet usdOf(coin: string, amount: string, permlink: string | undefined, cls: string)}
+	<UsdValue
+		{coin}
+		{amount}
+		rate={rateFor(orderRate, coin, permlink ?? message.orderPermlink)}
+		fiat={fiatFor(orderFiat, permlink ?? message.orderPermlink)}
+		since={message.createdAt}
+		class={cls}
+	/>
+{/snippet}
+
 <li class="chat-message flex" class:justify-end={isOutgoing} class:justify-start={!isOutgoing}>
 	<div class="relative flex max-w-[85%] flex-col gap-1 sm:max-w-[70%]" bind:this={bubbleRowEl}>
 		{#if showWhoami}
@@ -1035,6 +1055,7 @@
 								{p.amount}
 								{p.method.toUpperCase()}
 							</div>
+							{@render usdOf(p.method, p.amount, p.orderPermlink, 'text-sm font-semibold')}
 						</div>
 					{/if}
 					<div class="flex items-start gap-2">
@@ -1317,7 +1338,10 @@
 						{/if}
 					</div>
 					{#if p.amount}
-						<div class="font-mono text-lg font-bold leading-tight">{p.amount}</div>
+						<div>
+							<div class="font-mono text-lg font-bold leading-tight">{p.amount}</div>
+							{@render usdOf(p.method, p.amount, p.orderPermlink, 'text-sm font-semibold')}
+						</div>
 					{/if}
 					{#if paymentCheck !== null && paymentCheck.txid === p.txid}
 						{@const c = paymentCheck.state}
@@ -1355,7 +1379,10 @@
 							{:else if c.short && !/[1-9]/.test(c.amount)}
 								{$_('chat.payment_check.wrong_address', { values: { coin } })}
 							{:else if c.short}
-								{$_('chat.payment_check.short', { values: { amount: c.amount, coin } })}
+								<span>
+									{$_('chat.payment_check.short', { values: { amount: c.amount, coin } })}
+									{@render usdOf(p.method, c.amount, p.orderPermlink, 'whitespace-nowrap')}
+								</span>
 							{:else}
 								<!-- v1.23.2: the real number of confirmations, also once
 								     enough, and how old the answer is when the explorers have

@@ -216,6 +216,28 @@ function cleanRedirect(res: Response): Response {
 self.addEventListener('fetch', (event: FetchEvent) => {
 	const req = event.request;
 
+	// The phone's share menu hands a shop's bill to the installed app
+	// (`share_target` in the manifest). Answered here, with the bill moved behind
+	// the #: neither the POST nor the bill ever reaches the server. The page
+	// reads and checks it ($lib/blurt/shopBill).
+	if (req.method === 'POST' && new URL(req.url).pathname === '/pay') {
+		event.respondWith(
+			(async () => {
+				const form = await req.formData().catch(() => new FormData());
+				const shared = ['text', 'url', 'title']
+					.map((k) => form.get(k))
+					.filter((v): v is string => typeof v === 'string')
+					.join(' ')
+					.slice(0, 2000);
+				return Response.redirect(
+					new URL(`/pay#${encodeURIComponent(shared)}`, self.location.origin).href,
+					303
+				);
+			})()
+		);
+		return;
+	}
+
 	// Pass through non-GET, cross-origin, and opt-outs.
 	if (!isCacheable(req)) return;
 

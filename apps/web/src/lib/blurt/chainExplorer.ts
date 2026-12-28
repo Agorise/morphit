@@ -23,6 +23,7 @@ import type { BlurtBlock, BlurtTransaction } from '$blurt/client';
 import { isBlockNumber } from '$lib/explorer/blockNumber';
 import type { ChainBlockResponse, ChainTxResponse } from '@morphit/indexer-client';
 import { chainCallTimeoutMs } from '$net/transportBudget';
+import { fetchWithTimeout } from '$net/fetchWithTimeout';
 
 export type ChainBlockFetchResult =
 	| { kind: 'ok'; block: BlurtBlock }
@@ -71,6 +72,30 @@ export async function fetchChainBlock(
 /** Clearnet budget for one tx lookup; hidden transports get the chain floor
  *  from chainCallTimeoutMs (the indexer answers it with a real chain RPC). */
 export const CHAIN_TX_TIMEOUT_MS = 20_000;
+
+/** The transactions of one block, by id, and its time (ms). */
+export interface BlockIds {
+	readonly ids: readonly string[];
+	readonly time: number;
+}
+
+/** What a block holds; null when it cannot be read or says neither. */
+export async function fetchBlockIds(
+	indexerOrigin: string,
+	blockNumber: number,
+	fetchImpl: typeof fetch = (url, init) =>
+		fetchWithTimeout(url, init ?? {}, chainCallTimeoutMs(CHAIN_TX_TIMEOUT_MS, indexerOrigin))
+): Promise<BlockIds | null> {
+	const r = await fetchChainBlock(indexerOrigin, blockNumber, fetchImpl);
+	if (r.kind !== 'ok') return null;
+	const { transaction_ids: ids, timestamp } = r.block as {
+		transaction_ids?: unknown;
+		timestamp?: unknown;
+	};
+	const time = typeof timestamp === 'string' ? Date.parse(`${timestamp}Z`) : NaN;
+	if (!Array.isArray(ids) || !Number.isFinite(time)) return null;
+	return { ids: ids.map((id) => String(id).toLowerCase()), time };
+}
 
 /** Fetch `GET /v1/chain/tx/:id` from the indexer.
  *

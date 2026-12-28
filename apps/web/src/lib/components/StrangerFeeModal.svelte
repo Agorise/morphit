@@ -33,6 +33,8 @@
 	import { liveIdentity } from '$stores/identity';
 	import UnlockActiveKeyModal from '$components/UnlockActiveKeyModal.svelte';
 	import PasswordScope from '$components/PasswordScope.svelte';
+	import PaymentCheckingNote from '$components/PaymentCheckingNote.svelte';
+	import { PaymentNotSentError, PaymentUnclearError } from '$blurt/broadcastTransport';
 	import sodium from 'libsodium-wrappers-sumo';
 	import { broadcastStrangerFee } from '$blurt/ops/strangerFee';
 	import { getInstanceSnapshot } from '$stores/instance';
@@ -182,6 +184,16 @@
 				phase = { kind: 'ready', priceQuote };
 				return;
 			}
+			if (err instanceof PaymentUnclearError || err instanceof PaymentNotSentError) {
+				phase = {
+					kind: 'error',
+					messageKey:
+						err instanceof PaymentUnclearError
+							? 'common.broadcast_err.unclear'
+							: 'common.broadcast_err.not_sent'
+				};
+				return;
+			}
 			// Sign-time crypto failure or broadcast network error.
 			phase = { kind: 'error', messageKey: 'chat.stranger_fee.error.broadcast_failed' };
 		}
@@ -241,7 +253,12 @@
 				unsigned: import('@beblurt/dblurt').Transaction
 			): Promise<import('@beblurt/dblurt').SignedTransaction> => {
 				const { signOrderWithFeeWithKey } = await import('$blurt/sign');
-				return signOrderWithFeeWithKey(unsigned, activeScalar);
+				try {
+					return signOrderWithFeeWithKey(unsigned, activeScalar);
+				} finally {
+					// Now, not after the payment is through: that can take minutes.
+					sodium.memzero(activeScalar);
+				}
 			};
 			await broadcastWithSigner(priceQuote, signCallback);
 		} finally {
@@ -324,6 +341,8 @@
 		{:else}
 			<!-- ready or paying — both show the quote card. paying
 			     disables the buttons and shows a busy label. -->
+
+			<PaymentCheckingNote />
 
 			<!-- Escalation warning. Only renders when the indexer
 			     reports multiplier > 1 — i.e. the user has paid for

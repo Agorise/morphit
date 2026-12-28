@@ -1,7 +1,6 @@
 /**
  * postPrefill — read the one-shot /post prefill another page left in
- * sessionStorage (profile "Top up BLURT", the welcome CTA, "Re-list this
- * order").
+ * sessionStorage (the welcome CTA, "Re-list this order").
  *
  * The writer (e.g. `buildRelistPrefill` in ./relist) and this reader are the
  * two halves of one hand-off; /post applies only what this returns. Kept pure
@@ -34,7 +33,6 @@ export interface PostPrefill {
 	daiNetwork?: DaiNetwork;
 	amountMin?: string;
 	amountMax?: string;
-	topupUsdMin?: number;
 	fiat?: string;
 	priceModelKind?: 'spread' | 'fixed';
 	spreadPercent?: string;
@@ -77,9 +75,6 @@ export function parsePostPrefill(raw: string): PostPrefill | null {
 
 	if (typeof p.amountMin === 'string') out.amountMin = p.amountMin;
 	if (typeof p.amountMax === 'string') out.amountMax = p.amountMax;
-	if (typeof p.topupUsdMin === 'number' && Number.isFinite(p.topupUsdMin)) {
-		out.topupUsdMin = p.topupUsdMin;
-	}
 	if (typeof p.fiat === 'string') out.fiat = p.fiat;
 	if (p.priceModelKind === 'spread' || p.priceModelKind === 'fixed') {
 		out.priceModelKind = p.priceModelKind;

@@ -51,7 +51,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { feedbackAggregateJoin } from '../src/api/reputationJoin.ts';
+import { feedbackAggregateJoin, reputationScoreSql } from '../src/api/reputationJoin.ts';
 import { orderbookOrderBy } from '../src/api/orderbookStreamHelpers.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -209,8 +209,12 @@ check(
 );
 check(
 	'sort=rating still tiebreaks on the feedback count',
-	orderbookOrderBy('rating').startsWith('f.r DESC NULLS LAST, COALESCE(f.c, 0) DESC'),
-	'rating ties are broken by how many RATINGS back the average — that is a rating-shaped question, not a trade-shaped one'
+	// The score itself (what the cards show), not the plain average; order on
+	// real Postgres: test/integration/orderbook-rating-sort.test.ts.
+	orderbookOrderBy('rating').startsWith(
+		`${reputationScoreSql('f')} DESC NULLS LAST, COALESCE(f.c, 0) DESC`
+	),
+	'rating ties are broken by how many RATINGS back the score — that is a rating-shaped question, not a trade-shaped one'
 );
 
 // ── the proxy must be gone, not half-replaced ───────────────────────

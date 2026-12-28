@@ -226,6 +226,22 @@ function checkPasswordClearAtCallSites(): void {
 	}
 }
 
+// ─── Scenario 5a: a just-typed Active key is wiped when the order fails ─
+//
+// /post asks for the key before it prepares anything, so a failure before the
+// signature (the network, or an earlier payment asked about first, which signs
+// nothing) must wipe it: its lifetime is the signing window, not the page.
+function checkPostWipesTypedActiveKey(): void {
+	const src = readFileSync(path.join(APP_WEB_SRC, 'routes/[lang]/post/+page.svelte'), 'utf8');
+	const from = src.indexOf('const signCallback = async (');
+	const failed = src.indexOf('} catch (err) {', from);
+	const body = src.slice(failed, src.indexOf('if (err instanceof', failed));
+	if (from < 0 || failed < 0) fail('/post: the paid order broadcast was not found');
+	else if (!/^\s*wipeEphemeralActive\(\)/m.test(body))
+		fail('/post: a failed paid order leaves the just-typed Active key in memory');
+	else pass('/post: a just-typed Active key is wiped when the paid order fails');
+}
+
 // ─── Scenario 5b: identity-boot routes clear their password ──
 //
 // These routes don't directly invoke runWithActiveKey, but they
@@ -322,17 +338,18 @@ checkEntryPointsToActiveOwner();
 await checkUseActiveKeyHandsOutActiveAndWipes();
 await checkIdentityMismatchRefused();
 checkPasswordClearAtCallSites();
+checkPostWipesTypedActiveKey();
 checkBootRoutesPasswordClear();
 checkSourcemapsDisabled();
 checkHardwareKeyCardErrorClear();
 
 // Total scenario count used by run-smokes.sh's aggregator.
 // live session + entry-points + active key handed out & wiped + M6
-// + 4 active-key call-sites
+// + 4 active-key call-sites + /post's typed key
 // + 3 boot-route call-sites
 // + sourcemaps + HardwareKeyCard
-// = 13 total.
-const TOTAL_SCENARIOS = 13;
+// = 14 total.
+const TOTAL_SCENARIOS = 14;
 
 if (failures > 0) {
 	console.error(`\n✗ ${failures} invariant(s) violated`);

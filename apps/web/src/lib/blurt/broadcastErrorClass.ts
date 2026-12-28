@@ -8,7 +8,13 @@
  * returned i18n key (under `common.broadcast_err.*`) with `$_`.
  */
 import { AccountBindingError } from './accountBinding';
-import { ChainRejectedError, BroadcastUnavailableError, BroadcastError } from './broadcastTransport';
+import {
+	ChainRejectedError,
+	BroadcastUnavailableError,
+	BroadcastError,
+	PaymentNotSentError,
+	PaymentUnclearError
+} from './broadcastTransport';
 
 export interface BroadcastErrorCopy {
 	/** i18n key under `common.broadcast_err`. */
@@ -65,6 +71,10 @@ export function classifyBroadcastError(err: unknown, account: string): Broadcast
 	if (err instanceof BroadcastError && (err.code === 'no_account' || err.code === 'locked'))
 		return { key: err.code };
 	if (err instanceof BroadcastError && err.code === 'invalid_text') return { key: 'invalid_text' };
+
+	// A fee payment whose first answer got lost (payOnce.ts).
+	if (err instanceof PaymentNotSentError) return { key: 'not_sent' };
+	if (err instanceof PaymentUnclearError) return { key: 'unclear' };
 
 	// Transport couldn't reach the instance / chain — the most common opaque
 	// failure (offline or still-syncing instance). Now named + actionable, and for

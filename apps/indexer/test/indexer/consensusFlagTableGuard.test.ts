@@ -89,6 +89,10 @@ const ALLOWED: Record<string, { tables: string[]; why: string }> = {
 		tables: ['relay_pending_transfers'],
 		why: "queues this node's relay payout (welcome bonus); the verdict is decided before"
 	},
+	'indexer/reputation/reviewTrust.ts': {
+		tables: ['related_accounts', 'suspicious_reciprocity', 'trader_partners'],
+		why: 'how much a review weighs in the score this node SHOWS (feedback.ring_factor, maturity_factor): no rule reads it'
+	},
 	'indexer/loyalty.ts': {
 		tables: ['relay_pending_transfers'],
 		why: "queues this node's relay payout (loyalty milestone)"

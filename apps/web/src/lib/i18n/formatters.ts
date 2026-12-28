@@ -210,6 +210,19 @@ export function formatFiatCode(amount: number, ticker: string): string {
 	return `${n} ${ticker.toUpperCase()}`;
 }
 
+/** A coin amount's worth, "9.87 USD": always 2 decimals, "<0.01 USD" for less
+ *  than a cent (never "0.00"). */
+export function formatUsdValue(usd: number): string {
+	if (!Number.isFinite(usd)) return '';
+	const tiny = usd > 0 && usd < 0.01;
+	const n = getNumberFormat(activeLocale(), {
+		style: 'decimal',
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2
+	}).format(tiny ? 0.01 : usd);
+	return `${tiny ? '<' : ''}${n} USD`;
+}
+
 /**
  * like formatFiat, but with the currency symbol GLUED to the
  * number (no separating space): "3,98€" instead of "3,98 €". Some

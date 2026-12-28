@@ -38,10 +38,12 @@
  * Display only, like feedback.review_weight: no consensus rule reads these.
  * They are a function of the chain-derived rows (feedback, orders, accounts)
  * and the clock, worked out again every TRUST_PASS_INTERVAL_MS, so two
- * instances agree to within one pass. NULL factors (not worked out yet) weigh
- * 1, exactly as before v1.24.10.
+ * instances agree to within one pass. A new review gets its own as it is
+ * recorded (workOutPairTrust). NULL factors (not worked out yet) weigh 1,
+ * exactly as before v1.24.10.
  */
 import type { Database } from '$db/pool';
+import type { Queryable } from '$indexer/signalVerdicts';
 
 /** Outside partners at which a review counts in full (M1). */
 export const RING_OUTSIDE_FULL = 3;
@@ -113,34 +115,9 @@ export const PARTNER_EDGES_SQL = `
 	      WHERE ra.account_a = LEAST(e.account, e.partner)
 	        AND ra.account_b = GREATEST(e.account, e.partner))`;
 
-export interface TrustPassResult {
-	/** Reviews whose factors changed. */
-	readonly reviews: number;
-	/** Traders with a partner count. */
-	readonly traders: number;
-}
-
-/**
- * Work the factors out again for every order-bound review, and the partner
- * counts for every trader. One transaction; the partner relation lives in a
- * temporary table for the duration.
- */
-export async function recomputeReviewTrust(
-	db: Pick<Database, 'withTx'>,
-	nowMs: number = Date.now()
-): Promise<TrustPassResult> {
-	const now = new Date(nowMs);
-	return db.withTx(async (c) => {
-		await c.query(`CREATE TEMP TABLE trust_p ON COMMIT DROP AS ${PARTNER_EDGES_SQL}`);
-		await c.query(`CREATE INDEX ON trust_p (account, partner)`);
-		await c.query(`ANALYZE trust_p`);
-
-		const upd = await c.query(
-			`WITH pairs AS (
-			   SELECT DISTINCT f.reviewer, f.subject
-			     FROM feedback f
-			    WHERE f.order_permlink IS NOT NULL AND f.reviewer <> f.subject
-			 ),
+/** The factors of the pairs in a `pairs` relation, from the partner relation
+ *  `trust_p`, stored where they changed. `$1` is the time they are for. */
+const STORE_FACTORS_SQL = `
 			 outside AS (
 			   SELECT pr.reviewer, pr.subject,
 			          (SELECT COUNT(*) FROM trust_p rp
@@ -174,7 +151,36 @@ export async function recomputeReviewTrust(
 			    AND f.order_permlink IS NOT NULL
 			    AND (f.outside_partners IS DISTINCT FROM x.n
 			         OR f.ring_factor IS DISTINCT FROM x.ring
-			         OR f.maturity_factor IS DISTINCT FROM x.maturity)`,
+			         OR f.maturity_factor IS DISTINCT FROM x.maturity)`;
+
+export interface TrustPassResult {
+	/** Reviews whose factors changed. */
+	readonly reviews: number;
+	/** Traders with a partner count. */
+	readonly traders: number;
+}
+
+/**
+ * Work the factors out again for every order-bound review, and the partner
+ * counts for every trader. One transaction; the partner relation lives in a
+ * temporary table for the duration.
+ */
+export async function recomputeReviewTrust(
+	db: Pick<Database, 'withTx'>,
+	nowMs: number = Date.now()
+): Promise<TrustPassResult> {
+	const now = new Date(nowMs);
+	return db.withTx(async (c) => {
+		await c.query(`CREATE TEMP TABLE trust_p ON COMMIT DROP AS ${PARTNER_EDGES_SQL}`);
+		await c.query(`CREATE INDEX ON trust_p (account, partner)`);
+		await c.query(`ANALYZE trust_p`);
+
+		const upd = await c.query(
+			`WITH pairs AS (
+			   SELECT DISTINCT f.reviewer, f.subject
+			     FROM feedback f
+			    WHERE f.order_permlink IS NOT NULL AND f.reviewer <> f.subject
+			 ),${STORE_FACTORS_SQL}`,
 			[now]
 		);
 
@@ -201,4 +207,31 @@ export async function recomputeReviewTrust(
 		await c.query(`DELETE FROM trader_partners WHERE computed_at < $1`, [now]);
 		return { reviews: upd.rowCount ?? 0, traders: tp.rowCount ?? 0 };
 	});
+}
+
+/**
+ * The same factors for ONE pair, as its review is recorded (v1.24.16).
+ *
+ * A review whose factors are not worked out yet weighs 1, so until the next
+ * pass a newcomer's review counted in full: on 2026-12-28 a trader's score
+ * went 3.37 → 3.64 when his review came in and fell to 3.41 minutes later,
+ * with nothing in between but the pass. Now it weighs what it should from its
+ * own block on. The other pairs it touches (a new partner for both) wait for
+ * the pass, as before: those steps are small.
+ */
+export async function workOutPairTrust(
+	db: Queryable,
+	reviewer: string,
+	subject: string,
+	at: Date
+): Promise<void> {
+	if (reviewer === subject) return;
+	await db.query(
+		`WITH trust_p AS MATERIALIZED (
+		   SELECT p.account, p.partner FROM (${PARTNER_EDGES_SQL}) p
+		    WHERE p.account IN ($2, $3)
+		 ),
+		 pairs AS (SELECT $2::text AS reviewer, $3::text AS subject),${STORE_FACTORS_SQL}`,
+		[at, reviewer, subject]
+	);
 }

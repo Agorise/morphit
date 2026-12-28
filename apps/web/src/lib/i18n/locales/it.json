@@ -754,7 +754,8 @@
 				"federated": "Prezzo di mercato da altri siti Morphit.",
 				"morphit_native": "Prezzo di mercato dagli scambi su questo sito.",
 				"other": "Prezzo di mercato dalle fonti di prezzo di questo sito."
-			}
+			},
+			"off_list": "Questo ordine non prevede BLURT. Invialo solo se ti sei accordato con @{peer} e non hai già pagato in altro modo."
 		},
 		"trade_event": {
 			"address_shared_title": "Nuovo indirizzo condiviso",
@@ -884,7 +885,8 @@
 			"ask_blurt": "Chiedi BLURT",
 			"ask_blurt_aria": "Indica a @{peer} quale account Blurt pagare e quanti BLURT",
 			"payment_old": "Il pagamento di @{peer} è stato fatto prima che condividessi questo indirizzo: è un pagamento precedente di qualcun altro, non di questo scambio. Non inviare nulla.",
-			"waiting_asset_address": "Il pagamento di @{peer} è arrivato. In attesa che @{peer} condivida un indirizzo {asset} a cui inviare."
+			"waiting_asset_address": "Il pagamento di @{peer} è arrivato. In attesa che @{peer} condivida un indirizzo {asset} a cui inviare.",
+			"pay_in_blurt": "Paga @{peer} in BLURT"
 		},
 		"payment_check": {
 			"checking": "Verifica di questo pagamento…",
@@ -925,7 +927,8 @@
 			"none_left": "Non ti resta abbastanza BLURT per inviare un messaggio.",
 			"topup_coming": "Una ricarica gratuita di {amount} BLURT è in arrivo.",
 			"get_more": "Ottieni altri BLURT"
-		}
+		},
+		"usd_today": "≈ {usd} al prezzo di oggi"
 	},
 	"cheat_sheet": {
 		"heading": "Foglio di riferimento {brand}",
@@ -1029,7 +1032,9 @@
 			"duplicate": "Sembra che sia già andato a buon fine. Ricarica la pagina per controllare prima di riprovare. (Catena: {reason})",
 			"waf_too_large": "Il firewall web della tua istanza ha rifiutato questo caricamento perché troppo grande (413). Chiedi all'operatore di aumentare il limite di dimensione della richiesta — un aggiornamento di Morphit lo risolve automaticamente.",
 			"waf_blocked": "Il firewall web della tua istanza ha bloccato questa richiesta (403). Chiedi all'operatore di esentare l'API /v1/ — un aggiornamento di Morphit lo risolve automaticamente.",
-			"invalid_text": "Questo testo contiene un carattere invisibile che {brand} non può salvare (spesso arriva con un testo incollato). Riscrivi la parte incollata e riprova: non è stato inviato né pagato nulla."
+			"invalid_text": "Questo testo contiene un carattere invisibile che {brand} non può salvare (spesso arriva con un testo incollato). Riscrivi la parte incollata e riprova: non è stato inviato né pagato nulla.",
+			"not_sent": "Il pagamento non è andato a buon fine e dal tuo portafoglio non è stato prelevato nulla. Puoi riprovare.",
+			"unclear": "Non è ancora chiaro se questo pagamento sia andato a buon fine. Riprova: prima di tutto viene verificato il primo pagamento, quindi non pagherai due volte."
 		},
 		"copy_unavailable": "Seleziona il testo per copiarlo",
 		"amount_input": {
@@ -3942,9 +3947,8 @@
 			"blurt_label": "BLURT",
 			"bp_staked_label": "BP (BLURT in staking)",
 			"voting_label": "Voto",
-			"low_blurt_hint": "Il tuo BLURT liquido è quasi finito. Ricarica per continuare a pubblicare ordini.",
+			"low_blurt_hint": "Il tuo BLURT è quasi finito.",
 			"low_voting_hint": "Il tuo potere di voto è basso. Si rigenera in circa 5 giorni. Convertire più BLURT in Blurt Power alza il tuo limite.",
-			"top_up_blurt": "Ricarica BLURT",
 			"apr_label": "Rendimento {apr} APR",
 			"unclaimed_label": "Ricompense non riscosse",
 			"claim_now": "Riscuoti ora",
@@ -3954,6 +3958,7 @@
 		},
 		"pnl": {
 			"export_button": "Esporta P&L (ultimi 12 mesi)",
+			"export_short": "Esporta P&L",
 			"exporting": "Generazione del report...",
 			"export_error": "Impossibile generare il report",
 			"csv_header": {
@@ -4025,12 +4030,61 @@
 			"send_button": "Invia",
 			"confirm": "Invia BLURT",
 			"qr_heading": "Scansiona un QR del destinatario",
-			"qr_body": "Inquadra con la fotocamera un QR di un account Blurt per compilare il destinatario.",
-			"qr_start_button": "Accendi la fotocamera",
 			"qr_scanning_hint": "Tieni il codice QR fermo dentro il riquadro.",
 			"qr_camera_denied": "L'accesso alla fotocamera è stato bloccato. Consentilo nelle impostazioni del browser e riprova.",
 			"qr_no_camera": "Questo dispositivo non ha una fotocamera per scansionare.",
-			"qr_invalid": "Quel QR non conteneva un account Blurt. Provane un altro."
+			"qr_invalid": "Quel QR non conteneva un account Blurt. Provane un altro.",
+			"scan_to_pay": "Scansiona per pagare",
+			"pay_title": "Approva il pagamento",
+			"pay_to": "Paga a",
+			"pay_tip": "Mancia per",
+			"pay_memo": "Nota",
+			"pay_fee": "Più una commissione di rete di {amount} BLURT al massimo.",
+			"pay_tip_unusable": "@{tip} non può ricevere la mancia, quindi l'intero importo va a @{shop}.",
+			"pay_check_failed": "Impossibile verificare gli account.",
+			"pay_short": "Ti mancano {amount} BLURT per pagare.",
+			"pay_rescan": "Scansiona di nuovo",
+			"pay_confirm": "Invia {amount} BLURT",
+			"paid_title": "Pagato",
+			"paid_body": "Il pagamento è sulla blockchain. Puoi mostrare questa schermata al negozio.",
+			"sent_title": "Inviato",
+			"sent_body": "Il trasferimento è sulla blockchain.",
+			"done": "Fatto",
+			"checking": "La connessione è lenta. Stiamo verificando se il pagamento è andato a buon fine. Tieni aperta questa finestra.",
+			"error_not_sent": "Il pagamento non è andato a buon fine e dal tuo portafoglio non è stato prelevato nulla. Puoi riprovare.",
+			"unclear": "Non sappiamo ancora se il pagamento è andato a buon fine. Verifica di nuovo prima di pagare una seconda volta.",
+			"check_again": "Verifica di nuovo",
+			"qr_payment_broken": "Questo codice di pagamento contiene un errore. Chiedine uno nuovo al negozio.",
+			"paid_to": "Pagato a",
+			"tipped_to": "Mancia data a",
+			"fuse_waiting": "In attesa del pagamento",
+			"fuse_held": "Valido {t}",
+			"fuse_hurry": "Presto, il tempo scade",
+			"fuse_hot": "Ultimi secondi, paga ora",
+			"fuse_ended": "Questo prezzo è scaduto. Chiedi un nuovo codice e scansionalo.",
+			"sticker_use": "Adesivo del negozio",
+			"sticker_or_hold": "Oppure avvicina il telefono all'adesivo del negozio.",
+			"sticker_hold": "Avvicina il telefono all'adesivo del negozio.",
+			"sticker_wrong": "Questo non è un adesivo per pagare. Provane un altro.",
+			"sticker_off": "Il telefono non può leggere adesivi in questo momento. Attiva l'NFC nelle impostazioni e consentilo qui.",
+			"sticker_step_hold": "Avvicina il telefono all'adesivo del negozio.",
+			"sticker_step_copy": "Apri il link che appare e copia lì il conto.",
+			"sticker_step_back": "Torna qui e incollalo.",
+			"sticker_none": "Nessun adesivo? Chiedi al negozio un ordine telefonico: 8 lettere da scrivere nel browser.",
+			"shop_found": "Negozio trovato",
+			"shop_body": "La pagina del negozio mostra il tuo conto e ti riporta qui per pagare.",
+			"shop_warning": "Non scrivere mai lì la password del tuo wallet.",
+			"shop_open": "Apri la pagina del negozio",
+			"bill_paste": "Incolla il conto",
+			"bill_paste_field": "Incolla qui il conto",
+			"bill_paste_none": "Non c'è nessun conto da incollare. Prima copialo nella pagina del negozio.",
+			"already_title": "Già inviato",
+			"already_body": "Hai già inviato questo pagamento. Ora non è stato inviato nulla.",
+			"already_again": "Invialo di nuovo comunque",
+			"bill_ready": "Il tuo conto è pronto",
+			"bill_elsewhere": "Usi {brand} dalla schermata Home o in un altro browser? Aprilo lì, tocca Scansiona per pagare e poi Incolla il conto.",
+			"bill_copy": "Copia il conto",
+			"bill_or_login": "Oppure accedi qui per pagare."
 		},
 		"given_said": "Ho detto:",
 		"received_rated": "Mi ha valutato:",

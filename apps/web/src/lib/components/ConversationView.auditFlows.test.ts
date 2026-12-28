@@ -134,6 +134,10 @@ const payBlurtOpened = vi.hoisted(
 			askedAmount?: number;
 			recipient?: string;
 			memo?: string;
+			fiatPerUnit?: { value: number; currency: string };
+			suggested?: boolean;
+			notice?: string;
+			payHint?: string;
 		}[]
 );
 vi.mock('$components/PayBlurtModal.svelte', () => ({
@@ -146,6 +150,10 @@ vi.mock('$components/PayBlurtModal.svelte', () => ({
 			askedAmount?: number;
 			recipient?: string;
 			memo?: string;
+			fiatPerUnit?: { value: number; currency: string };
+			suggested?: boolean;
+			notice?: string;
+			payHint?: string;
 		}
 	) => {
 		payBlurtOpened.push({
@@ -153,7 +161,11 @@ vi.mock('$components/PayBlurtModal.svelte', () => ({
 			amountEditable: props.amountEditable,
 			askedAmount: props.askedAmount,
 			recipient: props.recipient,
-			memo: props.memo
+			memo: props.memo,
+			fiatPerUnit: props.fiatPerUnit,
+			suggested: props.suggested,
+			notice: props.notice,
+			payHint: props.payHint
 		});
 		queueMicrotask(() => props.onPaid({ trxId: 'c'.repeat(40), blockNum: 1, amount: 5 }));
 	}
@@ -180,7 +192,7 @@ vi.mock('$lib/orders/fx', async (orig) => ({
 			kind: 'ok',
 			table: {
 				base: 'USD',
-				rates: { BRL: market.brlPerUsd, MXN: 18 },
+				rates: { BRL: market.brlPerUsd, MXN: 18, INR: 90 },
 				updated_at: new Date().toISOString(),
 				stale: false,
 				source: 'pricenodes'
@@ -2176,5 +2188,178 @@ describe('W-L6 / W-L7: the thread’s order reaches the bubbles and the composer
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+/**
+ * 2026-12-28: "Selling 10-100 USD of XMR for Zelle, cash or BTC". The buyer got
+ * his XMR and the two had agreed on BLURT; the chat gave him no way to pay it,
+ * nor any idea how much it was.
+ */
+describe('paying with a coin on an order that also takes cash or Zelle', () => {
+	const METHODS = ['zelle', 'cash_in_person', 'pay_btc'];
+	const facts = async () => {
+		const { encodeAddressPayload, encodeFundsSentPayload } = await import('$lib/chat/payload');
+		const askXmr = {
+			sender: ME,
+			text: encodeAddressPayload({
+				v: 1,
+				kind: 'morphit_addr',
+				method: 'xmr',
+				address: '8' + 'A'.repeat(94),
+				amount: '0.0248',
+				orderPermlink: ORDER
+			} as never)
+		};
+		const sent = (sender: string, method: string, amount: string) => ({
+			sender,
+			text: encodeFundsSentPayload({
+				v: 1,
+				kind: 'morphit_funds_sent',
+				method,
+				txid: (method === 'blurt' ? 'b' : 'a').repeat(method === 'blurt' ? 40 : 64),
+				amount,
+				orderPermlink: ORDER
+			} as never)
+		});
+		return { askXmr, sent };
+	};
+	const PRICE = { kind: 'fixed', price: 403.33 };
+	const usd = { fiat_currency: 'USD', amount_min: 10, amount_max: 100, price_model: PRICE };
+	beforeEach(() => {
+		orderMethods = METHODS;
+		orderOverrides = usd;
+		payBlurtOpened.length = 0;
+	});
+	afterEach(() => {
+		orderMethods = ['paypal'];
+		orderOverrides = {};
+		orderStatus = 'live';
+	});
+	const at = (v: { target: HTMLElement }, id: string) =>
+		v.target.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+	const share = (v: { button: (p: (b: HTMLButtonElement) => boolean) => unknown }) =>
+		v.button((b) =>
+			(b.getAttribute('aria-label') ?? '').startsWith('chat.address.share_button_aria')
+		);
+	const sendXmr = (v: { button: (p: (b: HTMLButtonElement) => boolean) => unknown }) =>
+		v.button((b) => (b.getAttribute('aria-label') ?? '').startsWith('chat.funds_sent.button_aria'));
+
+	it('the buyer: a small link at first, a button once the XMR was sent, and the 10 USD in BLURT filled in', async () => {
+		const { askXmr, sent } = await facts();
+		const v = await render(PEER, 'sell');
+		expect(at(v, 'pay-in-blurt-link')).not.toBeNull();
+		expect(at(v, 'pay-in-blurt')).toBeNull();
+		await v.push([askXmr, sent(PEER, 'xmr', '0.0248')]);
+		expect(at(v, 'pay-in-blurt-link')).toBeNull();
+		at(v, 'pay-in-blurt')!.click();
+		await vi.waitFor(() => expect(payBlurtOpened.length).toBe(1));
+		const w = payBlurtOpened[0]!;
+		expect(w.recipient).toBe(PEER);
+		expect(w.amount).toBeCloseTo(10 / 0.00072966, 3);
+		expect(w.amount! * w.fiatPerUnit!.value).toBeCloseTo(10, 4);
+		expect(w.fiatPerUnit!.currency).toBe('USD');
+		// Editable, no floor, no hint about XMR, and a word that BLURT is not listed.
+		expect(w).toMatchObject({ amountEditable: true, suggested: true, payHint: '' });
+		expect(w.notice).toBe('chat.pay_blurt.off_list');
+	});
+	it('more than the minimum: what the peer sent is what is owed', async () => {
+		const { sent } = await facts();
+		const v = await render(PEER, 'sell');
+		await v.push([sent(PEER, 'xmr', '0.1')]);
+		at(v, 'pay-in-blurt')!.click();
+		await vi.waitFor(() => expect(payBlurtOpened.length).toBe(1));
+		expect(payBlurtOpened[0]!.amount).toBeCloseTo(40.33 / 0.00072966, 2);
+	});
+	it('an order in rupees: owed, shown and filled in from rupees', async () => {
+		const { askXmr, sent } = await facts();
+		orderOverrides = {
+			fiat_currency: 'INR',
+			amount_min: 500,
+			amount_max: 5000,
+			price_model: { kind: 'fixed', price: 36_000 }
+		};
+		const v = await render(PEER, 'sell');
+		await v.push([askXmr, sent(PEER, 'xmr', '0.0139')]);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.target.textContent).toContain('≈ 500.4 INR (5.56 USD)');
+		});
+		at(v, 'pay-in-blurt')!.click();
+		await vi.waitFor(() => expect(payBlurtOpened.length).toBe(1));
+		const w = payBlurtOpened[0]!;
+		expect(w.fiatPerUnit!.currency).toBe('INR');
+		expect(w.amount! * w.fiatPerUnit!.value).toBeCloseTo(500, 2);
+	});
+	it('paid in BLURT: the button goes, and "Share your XMR address" stays until the XMR is sent', async () => {
+		const { sent } = await facts();
+		const { recordFundsSent } = await import('$lib/trades/tradeStatus');
+		const v = await render(PEER, 'sell');
+		const mine = {
+			orderOwner: PEER,
+			orderPermlink: ORDER,
+			peer: PEER,
+			method: 'blurt' as const,
+			txid: 'b'.repeat(40),
+			direction: 'outgoing' as const
+		};
+		recordFundsSent(mine);
+		await v.push([sent(ME, 'blurt', '13705')]);
+		expect(at(v, 'pay-in-blurt')).toBeNull();
+		expect(at(v, 'pay-in-blurt-link')).toBeNull();
+		expect(share(v)).toBeDefined();
+		await v.push([sent(ME, 'blurt', '13705'), sent(PEER, 'xmr', '0.0248')]);
+		expect(share(v)).toBeUndefined();
+	});
+	it('the seller: "Share your BTC address" beside "Send XMR"; a BLURT payment does not hide "Send XMR", nor bring it back', async () => {
+		const { sent } = await facts();
+		const { recordFundsSent } = await import('$lib/trades/tradeStatus');
+		const v = await render(ME, 'sell');
+		expect(at(v, 'share-payment-address')).not.toBeNull();
+		expect(sendXmr(v)).toBeDefined();
+		recordFundsSent({
+			orderOwner: ME,
+			orderPermlink: ORDER,
+			peer: PEER,
+			method: 'blurt',
+			txid: 'b'.repeat(40),
+			direction: 'incoming'
+		});
+		await v.push([sent(PEER, 'blurt', '13705')]);
+		expect(sendXmr(v)).toBeDefined();
+		expect(at(v, 'share-payment-address')).toBeNull();
+		await v.push([sent(ME, 'xmr', '0.0248'), sent(PEER, 'blurt', '13705')]);
+		expect(sendXmr(v)).toBeUndefined();
+	});
+	it('a receipt that names no order (an earlier trade of the two) hides nothing and is not what is owed', async () => {
+		const { encodeFundsSentPayload } = await import('$lib/chat/payload');
+		const old = (sender: string, method: string) => ({
+			sender,
+			orderPermlink: null,
+			text: encodeFundsSentPayload({
+				v: 1,
+				kind: 'morphit_funds_sent',
+				method,
+				txid: (method === 'blurt' ? 'c' : 'd').repeat(method === 'blurt' ? 40 : 64),
+				amount: '3'
+			} as never)
+		});
+		const seller = await render(ME, 'sell');
+		await seller.push([old(ME, 'xmr'), old(PEER, 'blurt')]);
+		expect(sendXmr(seller)).toBeDefined();
+		expect(at(seller, 'share-payment-address')).not.toBeNull();
+		const buyer = await render(PEER, 'sell');
+		await buyer.push([old(PEER, 'xmr'), old(ME, 'blurt')]);
+		expect(share(buyer)).toBeDefined();
+		at(buyer, 'pay-in-blurt-link')!.click();
+		await vi.waitFor(() => expect(payBlurtOpened.length).toBe(1));
+		expect(payBlurtOpened[0]!.amount! * payBlurtOpened[0]!.fiatPerUnit!.value).toBeCloseTo(10, 4);
+	});
+	it('a finished order has none of it', async () => {
+		orderStatus = 'completed';
+		const v = await render(PEER, 'sell');
+		expect(at(v, 'pay-in-blurt')).toBeNull();
+		expect(at(v, 'pay-in-blurt-link')).toBeNull();
+		expect(at(v, 'share-payment-address')).toBeNull();
 	});
 });

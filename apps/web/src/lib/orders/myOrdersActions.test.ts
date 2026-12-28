@@ -37,6 +37,20 @@ describe('autoCompleteCounterparty', () => {
 		expect(autoCompleteCounterparty(live, st({ amountConfirmed: false }))).toBeNull();
 		expect(autoCompleteCounterparty(live, st({ amountConfirmed: undefined }))).toBeNull();
 	});
+	it('a payment in another coin completes only a coin-for-coin order', () => {
+		const xmr = { status: 'live' as const, asset: 'XMR' as const };
+		const by = (payment_methods: string[], method: string) =>
+			autoCompleteCounterparty({ ...xmr, payment_methods } as never, st({ method } as never));
+		expect(by(['zelle', 'pay_blurt'], 'blurt')).toBeNull();
+		expect(by(['zelle'], 'xmr')).toBe('bob');
+		expect(by(['pay_blurt'], 'blurt')).toBe('bob');
+		expect(
+			autoCompleteCounterparty(
+				{ status: 'live', asset: 'BARTER', payment_methods: ['pay_blurt'] } as never,
+				st({ method: 'blurt' } as never)
+			)
+		).toBe('bob');
+	});
 	it('does not complete for a stranger (no engaged peer, or a different one)', () => {
 		expect(autoCompleteCounterparty(live, st({ engagedPeer: undefined }))).toBeNull();
 		expect(autoCompleteCounterparty(live, st({ peer: 'mallory' }))).toBeNull();

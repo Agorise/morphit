@@ -21,9 +21,20 @@
  * splice it into any query without disturbing its own $N numbering.
  */
 
-import { computeReputationScore } from '$indexer/reputation/score';
+import {
+	computeReputationScore,
+	REPUTATION_BONUS_MAX,
+	REPUTATION_EXPERIENCE_FULL,
+	REPUTATION_PRIOR_MEAN,
+	REPUTATION_PRIOR_WEIGHT,
+	REPUTATION_RECENCY_HALF_LIFE_DAYS
+} from '$indexer/reputation/score';
 import { REPUTATION_DECAY_HALF_LIFE_DAYS } from '$indexer/reputation/decay';
-import { SCORE_RISE_WINDOW_DAYS, trustFactorSql } from '$indexer/reputation/reviewTrust';
+import {
+	SCORE_RISE_CAP,
+	SCORE_RISE_WINDOW_DAYS,
+	trustFactorSql
+} from '$indexer/reputation/reviewTrust';
 
 /**
  * A feedback row's time-decay weight, 0.5^(age / half-life), in DOUBLE
@@ -567,6 +578,38 @@ export function reputationScoreOfRow(r: {
 					: r.last_feedback_at_prev.getTime()
 		}
 	);
+}
+
+/**
+ * The same score in SQL (DOUBLE PRECISION, two decimals, NULL without a counted
+ * review), over the columns of {@link feedbackAggregateJoin} aliased `agg`: for
+ * ORDER BY and the page cursor. "Highest rated first" sorted by the plain
+ * average instead, so with everybody at 5.00 a 3.58 stood below a 3.19. It
+ * must stay equal to {@link reputationScoreOfRow}, which the cards show
+ * (test/integration/orderbook-rating-sort.test.ts compares them).
+ */
+export function reputationScoreSql(agg = 'f'): string {
+	const M = `${REPUTATION_PRIOR_MEAN}::float8`;
+	const W = `${REPUTATION_PRIOR_WEIGHT}::float8`;
+	const uncapped = (count: string, avg: string, last: string, asOf: string): string => {
+		const base = `((${count} * ${avg}::float8 + ${W} * ${M}) / (${count} + ${W}))`;
+		const experience = `LEAST(1, LN(1 + ${count}) / LN(1 + ${REPUTATION_EXPERIENCE_FULL}::float8))`;
+		const ageDays = `GREATEST(0, EXTRACT(EPOCH FROM (${asOf} - ${last}))::float8 / 86400)`;
+		const recency = `POWER(0.5::float8, ${ageDays} / ${REPUTATION_RECENCY_HALF_LIFE_DAYS})`;
+		const aboveNeutral = `LEAST(1, GREATEST(0, (${base} - ${M}) / (5 - ${M})))`;
+		const score = `${base} + ${REPUTATION_BONUS_MAX}::float8 * ${experience} * ${recency} * ${aboveNeutral}`;
+		return `CASE WHEN ${count} > 0 AND ${avg} IS NOT NULL
+			THEN FLOOR(LEAST(5, GREATEST(0, ${score})) * 100 + 0.5) / 100 END`;
+	};
+	const now = uncapped(`${agg}.cw`, `${agg}.r`, `${agg}.last_feedback_at`, 'NOW()');
+	const then = uncapped(
+		`${agg}.cw_prev`,
+		`${agg}.r_prev`,
+		`${agg}.last_prev`,
+		`(NOW() - INTERVAL '${SCORE_RISE_WINDOW_DAYS * 24} hours')`
+	);
+	return `(CASE WHEN ${agg}.cw > 0 AND ${agg}.r IS NOT NULL
+		THEN LEAST(${now}, FLOOR((COALESCE(${then}, ${M}) + ${SCORE_RISE_CAP}) * 100 + 0.5) / 100) END)`;
 }
 
 /**

@@ -34,7 +34,8 @@
  * registered that account on chain), so the payload now carries it.
  */
 
-import { prepareUnsignedOrderWithFee, broadcastSignedTransaction } from '$blurt/sign';
+import { prepareUnsignedOrderWithFee } from '$blurt/sign';
+import { payOnce } from '$blurt/payOnce';
 import type { Transaction, SignedTransaction } from '@beblurt/dblurt';
 import { getUserBlurtAccount, BroadcastError } from '$blurt/ops/profile';
 import { OP_IDS } from '$net/config';
@@ -120,13 +121,15 @@ export async function broadcastStrangerFee(
 	// fee split at payment time (90% owner / 10% canonical, or a single
 	// 100% transfer when the recipient is canonical).
 	const feeTransfers = feeTransfersFor(amountBlurt, feeRecipient, FEE_RECIPIENT, account);
-	const unsigned = await prepareUnsignedOrderWithFee(
-		OP_IDS.strangerFee,
-		payload,
-		account,
-		feeTransfers,
-		`morphit-stranger:${recipient}`
-	);
-	const signed = await signCallback(unsigned);
-	return broadcastSignedTransaction(signed);
+	// Paid once per person: a second try first asks about the first.
+	return payOnce(`stranger:${account}:${recipient}`, async () => {
+		const unsigned = await prepareUnsignedOrderWithFee(
+			OP_IDS.strangerFee,
+			payload,
+			account,
+			feeTransfers,
+			`morphit-stranger:${recipient}`
+		);
+		return { signed: await signCallback(unsigned), result: {} };
+	});
 }

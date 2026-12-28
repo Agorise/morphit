@@ -316,6 +316,84 @@ export function twoLegButtons(
 	};
 }
 
+/** The payment side of an order whose payment is not only coins. */
+export interface OpenPaymentLeg {
+	/** Payer: pay in BLURT, from the app. 'button' once it is plainly on the
+	 *  table (the order lists BLURT, it was asked for, or the other side has
+	 *  sent his coin); until then a small link. */
+	readonly payBlurt: 'button' | 'link' | null;
+	/** Payer: neither the order nor the other side named BLURT. */
+	readonly offList: boolean;
+	/** The one being paid: the coins he can share an address for, or null. */
+	readonly shareCoins: readonly ChatAssetTicker[] | null;
+	/** …he shared one already: a small "share a different address". */
+	readonly shareAgain: boolean;
+}
+
+/**
+ * How a coin can be paid with on an order that ALSO takes other methods
+ * ("Selling XMR for Zelle, cash or BTC"), or on one that lists no coin at all
+ * but where the two agreed on BLURT. Such an order has no two-leg plan (its
+ * payment may never touch the app), and the chat used to offer the payer
+ * nothing: on 2026-12-28 a buyer who had received his XMR had to work out
+ * 10 USD of BLURT by himself and send it from his wallet page.
+ *
+ * Null for a barter order, a finished order and every crypto-for-crypto order
+ * (twoLegPlan has the buttons there).
+ */
+export function openPaymentLeg(
+	order: {
+		side: string;
+		status?: string;
+		asset?: string;
+		payment_methods?: readonly string[];
+	} | null,
+	orderIsMine: boolean,
+	facts: readonly ThreadFact[],
+	orderPermlink: string
+): OpenPaymentLeg | null {
+	if (!order || order.asset === undefined || isGoodsAsset(order.asset as AssetTicker)) return null;
+	const asset = chatAssetFromTicker(order.asset);
+	if (asset === null || isCryptoForCrypto(order)) return null;
+	const flow = chatMoneyFlow(order, orderIsMine);
+	if (!flow.payNow && !flow.shareAddress) return null;
+	const iPay = flow.shareAddress;
+	const coins: ChatAssetTicker[] = [];
+	for (const m of order.payment_methods ?? []) {
+		const rail = /^pay_([a-z0-9]+)$/.exec(m);
+		const coin = rail ? chatAssetFromTicker(rail[1]!) : null;
+		if (coin !== null && coin !== asset && !coins.includes(coin)) coins.push(coin);
+	}
+	// A receipt without an order may be from any earlier trade of the two: it
+	// must not hide this order's buttons.
+	const here = facts.filter(
+		(f) => f.orderPermlink === orderPermlink || (f.kind === 'address' && f.orderPermlink === null)
+	);
+	const paid = here.some((f) => f.kind === 'funds_sent' && f.method !== asset && f.mine === iPay);
+	const none: OpenPaymentLeg = {
+		payBlurt: null,
+		offList: false,
+		shareCoins: null,
+		shareAgain: false
+	};
+	if (paid) return none;
+	if (!iPay) {
+		if (coins.length === 0) return none;
+		const shared = here.some((f) => f.kind === 'address' && f.mine && coins.includes(f.method));
+		return { ...none, shareCoins: coins, shareAgain: shared };
+	}
+	// BLURT cannot pay for BLURT.
+	if (asset === 'blurt') return none;
+	const listed = coins.includes('blurt');
+	const asked = here.some((f) => f.kind === 'address' && !f.mine && f.method === 'blurt');
+	const assetSent = here.some((f) => f.kind === 'funds_sent' && !f.mine && f.method === asset);
+	return {
+		...none,
+		payBlurt: listed || asked || assetSent ? 'button' : 'link',
+		offList: !listed && !asked
+	};
+}
+
 /** One decoded money message of a thread, as `iSharedAddress` reads it. */
 export interface SharedAddressFact {
 	readonly kind: 'address' | 'funds_sent';

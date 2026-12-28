@@ -46,6 +46,8 @@
 		type DaiNetwork
 	} from '$lib/assets/networks';
 	import AssetChoiceSelect from './AssetChoiceSelect.svelte';
+	import UsdValue from './UsdValue.svelte';
+	import { fiatFor, rateFor, type OrderFiat, type OrderRate } from '$lib/chat/orderRate';
 	import UsdtNetworkPicker from './UsdtNetworkPicker.svelte';
 	import UsdcNetworkPicker from './UsdcNetworkPicker.svelte';
 	import DaiNetworkPicker from './DaiNetworkPicker.svelte';
@@ -112,6 +114,10 @@
 		 *  accepted_assets). Undefined → all methods. Ignored when
 		 *  `lockedMethod` is set (the tabs aren't shown then). */
 		allowedMethods?: readonly ChatAssetTicker[];
+		/** The order's own price in USD for the coin it trades (UsdValue). */
+		orderRate?: OrderRate | null;
+		/** The order's currency, when it is not USD (UsdValue). */
+		orderFiat?: OrderFiat | null;
 	}
 
 	let {
@@ -127,7 +133,9 @@
 		onShare,
 		onCancel,
 		payHint = '',
-		allowedMethods
+		allowedMethods,
+		orderRate = null,
+		orderFiat = null
 	}: Props = $props();
 
 	/** every method tab in on-screen order; `visibleMethods` filters
@@ -587,6 +595,15 @@
 				autocomplete="off"
 				class="mt-1 w-full rounded-lg border border-ink-300 bg-white px-3 py-2 font-mono text-sm dark:border-ink-700 dark:bg-ink-900"
 			/>
+			{#if amountParse.ok}
+				<UsdValue
+					coin={method}
+					amount={amountParse.number}
+					rate={rateFor(orderRate, method, orderPermlink)}
+					fiat={fiatFor(orderFiat, orderPermlink)}
+					class="mt-1 block text-sm text-ink-600 dark:text-ink-300"
+				/>
+			{/if}
 			{#if payHint}
 				<p class="mt-1 text-xs text-morphit-teal dark:text-morphit-emerald">{payHint}</p>
 			{/if}

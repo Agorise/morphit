@@ -21,7 +21,8 @@
  * slightly overpays rather than risking an `fee_underpaid` reject.
  */
 
-import { prepareUnsignedOrderWithFee, broadcastSignedTransaction } from '$blurt/sign';
+import { prepareUnsignedOrderWithFee } from '$blurt/sign';
+import { payOnce } from '$blurt/payOnce';
 import type { Transaction, SignedTransaction } from '@beblurt/dblurt';
 import { getUserBlurtAccount, BroadcastError } from '$blurt/ops/profile';
 import { OP_IDS } from '$net/config';
@@ -113,20 +114,23 @@ export async function broadcastFeatureBid(
 	// fee split at payment time (90% owner / 10% canonical, or a single
 	// 100% transfer when the recipient is canonical).
 	const feeTransfers = feeTransfersFor(blurtAmount, feeRecipient, FEE_RECIPIENT, account);
-	const unsigned = await prepareUnsignedOrderWithFee(
-		OP_IDS.featureBid,
-		payload,
-		account,
-		feeTransfers,
-		memo
-	);
-	const signed = await signCallback(unsigned);
-	const result = await broadcastSignedTransaction(signed);
-
-	return {
-		block_num: result.block_num,
-		trx_id: result.trx_id,
-		blurtPaidFormatted: blurtFormatted,
-		blurtPaid: Math.ceil(blurtAmount * 1000) / 1000
-	};
+	// Paid once: a second try for the same hours first asks about the first.
+	const sameBid = `feature:${account}:${input.orderPermlink}:${input.hoursRequested}`;
+	return payOnce(sameBid, async () => {
+		const unsigned = await prepareUnsignedOrderWithFee(
+			OP_IDS.featureBid,
+			payload,
+			account,
+			feeTransfers,
+			memo
+		);
+		const signed = await signCallback(unsigned);
+		return {
+			signed,
+			result: {
+				blurtPaidFormatted: blurtFormatted,
+				blurtPaid: Math.ceil(blurtAmount * 1000) / 1000
+			}
+		};
+	});
 }

@@ -754,7 +754,8 @@
 				"federated": "市场价格来自其他 Morphit 站点。",
 				"morphit_native": "市场价格来自本站的成交。",
 				"other": "市场价格来自本站的价格来源。"
-			}
+			},
+			"off_list": "此订单没有列出 BLURT。只有在你和 @{peer} 已约定用 BLURT、并且你还没有用其他方式付款时，才发送。"
 		},
 		"trade_event": {
 			"address_shared_title": "已共享新地址",
@@ -884,7 +885,8 @@
 			"ask_blurt": "索取 BLURT",
 			"ask_blurt_aria": "告诉 @{peer} 向哪个 Blurt 账户支付多少 BLURT",
 			"payment_old": "@{peer} 的付款是在你分享这个地址之前付的：那是别人更早的付款，不是这笔交易的。不要发送任何东西。",
-			"waiting_asset_address": "@{peer} 的付款已到。正在等待 @{peer} 提供接收 {asset} 的地址。"
+			"waiting_asset_address": "@{peer} 的付款已到。正在等待 @{peer} 提供接收 {asset} 的地址。",
+			"pay_in_blurt": "用 BLURT 付款给 @{peer}"
 		},
 		"payment_check": {
 			"checking": "正在核对这笔付款…",
@@ -925,7 +927,8 @@
 			"none_left": "你的 BLURT 已不够发送一条消息。",
 			"topup_coming": "一笔 {amount} BLURT 的免费充值正在路上。",
 			"get_more": "获取更多 BLURT"
-		}
+		},
+		"usd_today": "按今天的价格 ≈ {usd}"
 	},
 	"cheat_sheet": {
 		"heading": "{brand} 速查表",
@@ -1029,7 +1032,9 @@
 			"duplicate": "看起来这已经成功了。请先刷新页面确认，再决定是否重试。（链：{reason}）",
 			"waf_too_large": "你所在实例的 Web 防火墙以过大为由拒绝了此次上传（413）。请运营者调高请求体大小限制——升级 Morphit 会自动修复。",
 			"waf_blocked": "你所在实例的 Web 防火墙拦截了此请求（403）。请运营者放行 /v1/ API——升级 Morphit 会自动修复。",
-			"invalid_text": "这段文字含有 {brand} 无法保存的不可见字符（通常随粘贴的文字一起带入）。请重新输入粘贴的部分后再试——没有发送任何内容，也没有付费。"
+			"invalid_text": "这段文字含有 {brand} 无法保存的不可见字符（通常随粘贴的文字一起带入）。请重新输入粘贴的部分后再试——没有发送任何内容，也没有付费。",
+			"not_sent": "付款未成功，你的钱包没有扣款。你可以重试。",
+			"unclear": "目前还不清楚这笔付款是否成功。请重试：系统会先核实第一笔付款，因此你不会重复付款。"
 		},
 		"copy_unavailable": "请选中文本进行复制",
 		"amount_input": {
@@ -3942,9 +3947,8 @@
 			"blurt_label": "BLURT",
 			"bp_staked_label": "BP（质押的 BLURT）",
 			"voting_label": "投票权",
-			"low_blurt_hint": "你的流动 BLURT 即将用完。充值以继续发布订单。",
+			"low_blurt_hint": "你的 BLURT 即将用完。",
 			"low_voting_hint": "您的投票权较低。大约 5 天可恢复。将更多 BLURT 升级为 Blurt Power 可提高上限。",
-			"top_up_blurt": "充值 BLURT",
 			"apr_label": "年化收益率 {apr}",
 			"unclaimed_label": "未领取的奖励",
 			"claim_now": "立即领取",
@@ -3954,6 +3958,7 @@
 		},
 		"pnl": {
 			"export_button": "导出 P&L(过去 12 个月)",
+			"export_short": "导出 P&L",
 			"exporting": "正在生成报告...",
 			"export_error": "无法生成报告",
 			"csv_header": {
@@ -4025,12 +4030,61 @@
 			"send_button": "发送",
 			"confirm": "发送 BLURT",
 			"qr_heading": "扫描收款人二维码",
-			"qr_body": "将摄像头对准 Blurt 账户二维码即可填入收款人。",
-			"qr_start_button": "开启摄像头",
 			"qr_scanning_hint": "将二维码稳定地保持在取景框内。",
 			"qr_camera_denied": "摄像头访问被阻止。请在浏览器设置中允许后重试。",
 			"qr_no_camera": "此设备没有可用于扫描的摄像头。",
-			"qr_invalid": "该二维码不包含 Blurt 账户。请换一个。"
+			"qr_invalid": "该二维码不包含 Blurt 账户。请换一个。",
+			"scan_to_pay": "扫码支付",
+			"pay_title": "确认付款",
+			"pay_to": "付款给",
+			"pay_tip": "小费给",
+			"pay_memo": "备注",
+			"pay_fee": "另加网络手续费，最多 {amount} BLURT。",
+			"pay_tip_unusable": "@{tip} 无法接收小费，因此全部金额将付给 @{shop}。",
+			"pay_check_failed": "无法核实账户。",
+			"pay_short": "还差 {amount} BLURT 才能付款。",
+			"pay_rescan": "重新扫描",
+			"pay_confirm": "发送 {amount} BLURT",
+			"paid_title": "已付款",
+			"paid_body": "付款已写入区块链。你可以向商家出示此页面。",
+			"sent_title": "已发送",
+			"sent_body": "转账已写入区块链。",
+			"done": "完成",
+			"checking": "网络较慢，正在核实你的付款是否成功。请不要关闭此窗口。",
+			"error_not_sent": "付款未成功，你的钱包没有扣款。你可以重试。",
+			"unclear": "目前还无法确定你的付款是否成功。再次付款之前，请先重新核实。",
+			"check_again": "重新核实",
+			"qr_payment_broken": "此付款码有误。请向商家索取新的付款码。",
+			"paid_to": "已付给",
+			"tipped_to": "已付小费给",
+			"fuse_waiting": "等待付款",
+			"fuse_held": "价格保留 {t}",
+			"fuse_hurry": "快，时间不多了",
+			"fuse_hot": "最后几秒，请马上付款",
+			"fuse_ended": "此价格已过期。请索取新的二维码再扫描。",
+			"sticker_use": "商店的贴纸",
+			"sticker_or_hold": "或者把手机靠近商店的贴纸。",
+			"sticker_hold": "把手机靠近商店的贴纸。",
+			"sticker_wrong": "这不是付款贴纸。请换一个试试。",
+			"sticker_off": "你的手机现在无法读取贴纸。请在设置中打开 NFC，并在这里允许使用。",
+			"sticker_step_hold": "把手机靠近商店的贴纸。",
+			"sticker_step_copy": "打开出现的链接，在那里复制账单。",
+			"sticker_step_back": "回到这里粘贴。",
+			"sticker_none": "没有贴纸？请商店做一个电话订单：你会得到 8 个字母，在浏览器中输入即可。",
+			"shop_found": "已找到商店",
+			"shop_body": "商店的页面会显示你的账单，然后带你回到这里付款。",
+			"shop_warning": "切勿在那里输入你的钱包密码。",
+			"shop_open": "打开商店的页面",
+			"bill_paste": "粘贴账单",
+			"bill_paste_field": "在这里粘贴账单",
+			"bill_paste_none": "没有可粘贴的账单。请先在商店的页面上复制。",
+			"already_title": "已经发送过",
+			"already_body": "你之前已发送过这笔付款。这次没有发送任何款项。",
+			"already_again": "仍要再发送一次",
+			"bill_ready": "你的账单已准备好",
+			"bill_elsewhere": "你是从主屏幕或在其他浏览器中使用 {brand} 吗？请在那里打开它，点“扫码支付”，再点“粘贴账单”。",
+			"bill_copy": "复制账单",
+			"bill_or_login": "或者在这里登录并付款。"
 		},
 		"given_said": "我说：",
 		"received_rated": "给我的评分：",

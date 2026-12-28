@@ -17,7 +17,7 @@
 
 import { cryptoFacingSideWhere, escapeLike } from '$api/shared';
 import { locallyShownSql } from '$api/localHiding';
-import { reputationScoreOfRow } from '$api/reputationJoin';
+import { reputationScoreOfRow, reputationScoreSql } from '$api/reputationJoin';
 import type { AssetTicker } from '@morphit/asset-registry';
 import { isOrderLang } from '@morphit/operator-config';
 import { sanitizeStoredProfileMetadata } from '$indexer/handlers/profile';
@@ -56,11 +56,12 @@ export interface OrderbookStreamQuery {
 
 /** ORDER BY for an orderbook sort. Tiebreakers are always updated_at DESC,
  *  account ASC, permlink ASC (what makes cursor seeks deterministic). The
- *  rating sort reads the feedback aggregate (`f`), trades the trade count
- *  (`tc`); the REST cursor seek must compare the same expressions. */
+ *  rating sort goes by the trust score the cards show (from the feedback
+ *  aggregate `f`), then the number of reviews; trades by the trade count
+ *  (`tc`). The REST cursor seek must compare the same expressions. */
 export function orderbookOrderBy(sort: 'recent' | 'rating' | 'trades' = 'recent'): string {
 	if (sort === 'rating') {
-		return 'f.r DESC NULLS LAST, COALESCE(f.c, 0) DESC, o.updated_at DESC, o.account ASC, o.permlink ASC';
+		return `${reputationScoreSql('f')} DESC NULLS LAST, COALESCE(f.c, 0) DESC, o.updated_at DESC, o.account ASC, o.permlink ASC`;
 	}
 	if (sort === 'trades') {
 		return 'COALESCE(tc.c, 0) DESC, o.updated_at DESC, o.account ASC, o.permlink ASC';

@@ -754,7 +754,8 @@
 				"federated": "Market price from other Morphit sites.",
 				"morphit_native": "Market price from trades on this site.",
 				"other": "Market price from this site’s price sources."
-			}
+			},
+			"off_list": "This order doesn't list BLURT. Send it only if you and @{peer} agreed on BLURT and you haven't paid another way."
 		},
 		"trade_event": {
 			"address_shared_title": "New address shared",
@@ -884,7 +885,8 @@
 			"ask_blurt": "Ask for BLURT",
 			"ask_blurt_aria": "Tell @{peer} which Blurt account to pay, and how much BLURT",
 			"payment_old": "@{peer}'s payment was made before you shared this address: it is someone's earlier payment, not this trade's. Send nothing.",
-			"waiting_asset_address": "The payment from @{peer} is in. Waiting for @{peer} to share an {asset} address to send to."
+			"waiting_asset_address": "The payment from @{peer} is in. Waiting for @{peer} to share an {asset} address to send to.",
+			"pay_in_blurt": "Pay @{peer} in BLURT"
 		},
 		"payment_check": {
 			"checking": "Checking this payment…",
@@ -925,7 +927,8 @@
 			"none_left": "Not enough BLURT left to send a message.",
 			"topup_coming": "A free top-up of {amount} BLURT is on its way.",
 			"get_more": "Get more BLURT"
-		}
+		},
+		"usd_today": "≈ {usd} at today's price"
 	},
 	"cheat_sheet": {
 		"heading": "{brand} cheat-sheet",
@@ -1029,7 +1032,9 @@
 			"duplicate": "This looks like it already went through. Refresh the page to check before trying again. (Chain: {reason})",
 			"waf_too_large": "Your instance's web firewall rejected this upload as too large (413). Ask the operator to raise its request body-size limit — a Morphit upgrade fixes this automatically.",
 			"waf_blocked": "Your instance's web firewall blocked this request (403). Ask the operator to exempt the /v1/ API — a Morphit upgrade fixes this automatically.",
-			"invalid_text": "This text holds an invisible character {brand} cannot store (often pasted along with the text). Retype the part you pasted and try again — nothing was sent and nothing was paid."
+			"invalid_text": "This text holds an invisible character {brand} cannot store (often pasted along with the text). Retype the part you pasted and try again — nothing was sent and nothing was paid.",
+			"not_sent": "The payment did not go through and nothing was taken from your wallet. You can try again.",
+			"unclear": "It isn't clear yet whether this payment went through. Try again: the first payment is checked before anything else, so you won't pay twice."
 		},
 		"copy_unavailable": "Select the text to copy it",
 		"amount_input": {
@@ -3942,9 +3947,8 @@
 			"blurt_label": "BLURT",
 			"bp_staked_label": "BP (staked BLURT)",
 			"voting_label": "Voting",
-			"low_blurt_hint": "Your liquid BLURT is running low. Top up to keep posting orders.",
+			"low_blurt_hint": "Your BLURT is running low.",
 			"low_voting_hint": "Your voting power is low. It regenerates over about 5 days. Powering up more BLURT raises your ceiling.",
-			"top_up_blurt": "Top up BLURT",
 			"apr_label": "Earning {apr} APR",
 			"unclaimed_label": "Unclaimed rewards",
 			"claim_now": "Claim now",
@@ -3954,6 +3958,7 @@
 		},
 		"pnl": {
 			"export_button": "Export P&L (last 12 months)",
+			"export_short": "Export P&L",
 			"exporting": "Building report...",
 			"export_error": "Couldn't build report",
 			"csv_header": {
@@ -4025,12 +4030,61 @@
 			"send_button": "Send",
 			"confirm": "Send BLURT",
 			"qr_heading": "Scan a recipient QR",
-			"qr_body": "Point your camera at a Blurt account QR to fill in the recipient.",
-			"qr_start_button": "Turn on camera",
 			"qr_scanning_hint": "Hold the QR code steady inside the frame.",
 			"qr_camera_denied": "Camera access was blocked. Allow it in your browser settings, then try again.",
 			"qr_no_camera": "This device has no camera to scan with.",
-			"qr_invalid": "That QR didn't contain a Blurt account. Try another."
+			"qr_invalid": "That QR didn't contain a Blurt account. Try another.",
+			"scan_to_pay": "Scan to pay",
+			"pay_title": "Approve payment",
+			"pay_to": "Pay to",
+			"pay_tip": "Tip to",
+			"pay_memo": "Memo",
+			"pay_fee": "Plus a network fee of at most {amount} BLURT.",
+			"pay_tip_unusable": "@{tip} can't receive the tip, so the whole amount goes to @{shop}.",
+			"pay_check_failed": "Couldn't check the accounts.",
+			"pay_short": "You need {amount} BLURT more to pay this.",
+			"pay_rescan": "Scan again",
+			"pay_confirm": "Send {amount} BLURT",
+			"paid_title": "Paid",
+			"paid_body": "The payment is on the blockchain. You can show this screen to the shop.",
+			"sent_title": "Sent",
+			"sent_body": "The transfer is on the blockchain.",
+			"done": "Done",
+			"checking": "The connection is slow. Checking whether your payment went through. Please keep this open.",
+			"error_not_sent": "The payment did not go through and nothing was taken from your wallet. You can try again.",
+			"unclear": "We can't tell yet whether your payment went through. Please check again before you pay a second time.",
+			"check_again": "Check again",
+			"qr_payment_broken": "This payment code has a mistake in it. Ask the shop for a new one.",
+			"paid_to": "Paid",
+			"tipped_to": "Tipped",
+			"fuse_waiting": "Waiting for payment",
+			"fuse_held": "Price held {t}",
+			"fuse_hurry": "Hurry, time is running out",
+			"fuse_hot": "Last seconds, pay now",
+			"fuse_ended": "This price has ended. Ask for a new code and scan it.",
+			"sticker_use": "Shop's sticker",
+			"sticker_or_hold": "Or hold your phone to the shop's sticker.",
+			"sticker_hold": "Hold your phone to the shop's sticker.",
+			"sticker_wrong": "This is not a payment sticker. Try another one.",
+			"sticker_off": "Your phone can't read stickers right now. Turn on NFC in its settings and allow it here.",
+			"sticker_step_hold": "Hold your phone to the shop's sticker.",
+			"sticker_step_copy": "Open the link that appears and copy the bill there.",
+			"sticker_step_back": "Come back here and paste it.",
+			"sticker_none": "No sticker? Ask the shop for a phone order: 8 letters that you type in your browser.",
+			"shop_found": "Shop found",
+			"shop_body": "The shop's page shows your bill and brings you back here to pay.",
+			"shop_warning": "Never type your wallet password there.",
+			"shop_open": "Open the shop's page",
+			"bill_paste": "Paste the bill",
+			"bill_paste_field": "Paste the bill here",
+			"bill_paste_none": "There is no bill to paste. Copy it on the shop's page first.",
+			"already_title": "Already sent",
+			"already_body": "You sent this payment before. Nothing was sent just now.",
+			"already_again": "Send it again anyway",
+			"bill_ready": "Your bill is ready",
+			"bill_elsewhere": "Do you use {brand} from your home screen or in another browser? Open it there, tap Scan to pay, then Paste the bill.",
+			"bill_copy": "Copy the bill",
+			"bill_or_login": "Or log in here to pay."
 		},
 		"given_said": "I said:",
 		"received_rated": "Rated me:",

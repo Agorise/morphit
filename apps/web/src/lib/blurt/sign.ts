@@ -140,7 +140,21 @@ const BROADCAST_AMOUNT_RE = /^\d+\.\d{3}\s+BLURT$/;
 const BROADCAST_VESTS_RE = /^\d+\.\d{6}\s+VESTS$/;
 
 /** Fetch the chain head, return ref_block info for a transaction. */
-async function getRefBlockInfo(): Promise<{
+/** A shop's price that ends within this is not worth starting: the
+ *  transaction may not reach a block in time. */
+export const PRICE_END_MARGIN_MS = 5_000;
+
+/** The shop stopped holding the price; nothing was signed. */
+export class PriceEndedError extends Error {
+	constructor() {
+		super('the price has ended');
+		this.name = 'PriceEndedError';
+	}
+}
+
+/** `endsAt` (ms): the transaction must not land after it, by the CHAIN's clock
+ *  — its own expiration says so, and the chain refuses it from then on. */
+async function getRefBlockInfo(endsAt = Infinity): Promise<{
 	ref_block_num: number;
 	ref_block_prefix: number;
 	expiration: string;
@@ -175,9 +189,11 @@ async function getRefBlockInfo(): Promise<{
 
 	// Transactions expire 60 seconds after head block time, standard for Blurt.
 	const head = new Date(props.time + 'Z').getTime();
+	if (head > endsAt - PRICE_END_MARGIN_MS) throw new PriceEndedError();
 	const expiration = new Date(head + 60_000).toISOString().slice(0, -5); // drop ms + Z
+	const ends = endsAt < head + 60_000 ? new Date(endsAt).toISOString().slice(0, -5) : expiration;
 
-	return { ref_block_num, ref_block_prefix, expiration };
+	return { ref_block_num, ref_block_prefix, expiration: ends };
 }
 
 // ─── Phase F.5 audit fix (F-18): split sign + broadcast ──────────
@@ -216,30 +232,53 @@ export async function prepareUnsignedTransfer(
 	amount: string,
 	memo: string
 ): Promise<Transaction> {
+	return prepareUnsignedTransfers(from, [{ to, amount, memo }]);
+}
+
+/** The same for several transfers in ONE transaction (a shop's bill and the
+ *  tip): the chain takes all of them or none, with one signature. */
+export async function prepareUnsignedTransfers(
+	from: string,
+	transfers: ReadonlyArray<{ to: string; amount: string; memo: string }>,
+	/** When a shop's price ends (ms): PriceEndedError when it is too late, and
+	 *  the chain refuses the transaction after it. */
+	endsAt?: number
+): Promise<Transaction> {
 	if (!from) throw new Error('prepareUnsignedTransfer: missing from account');
-	if (!to) throw new Error('prepareUnsignedTransfer: missing to account');
 	if (!BROADCAST_ACCOUNT_RE.test(from)) {
 		throw new Error('prepareUnsignedTransfer: from is not a valid account name');
 	}
-	if (!BROADCAST_ACCOUNT_RE.test(to)) {
-		throw new Error('prepareUnsignedTransfer: to is not a valid account name');
-	}
-	if (!BROADCAST_AMOUNT_RE.test(amount)) {
-		throw new Error('prepareUnsignedTransfer: amount must be "N.NNN BLURT" (3 decimal places)');
-	}
-	if (from === to) {
-		throw new Error('prepareUnsignedTransfer: from === to (self-transfer)');
-	}
+	if (transfers.length === 0) throw new Error('prepareUnsignedTransfer: nothing to transfer');
+	const operations: Operation[] = transfers.map(({ to, amount, memo }) => {
+		if (!to) throw new Error('prepareUnsignedTransfer: missing to account');
+		if (!BROADCAST_ACCOUNT_RE.test(to)) {
+			throw new Error('prepareUnsignedTransfer: to is not a valid account name');
+		}
+		if (!BROADCAST_AMOUNT_RE.test(amount)) {
+			throw new Error('prepareUnsignedTransfer: amount must be "N.NNN BLURT" (3 decimal places)');
+		}
+		if (from === to) {
+			throw new Error('prepareUnsignedTransfer: from === to (self-transfer)');
+		}
+		return ['transfer', { from, to, amount, memo }];
+	});
 
-	const { ref_block_num, ref_block_prefix, expiration } = await getRefBlockInfo();
+	const { ref_block_num, ref_block_prefix, expiration } = await getRefBlockInfo(endsAt);
 
-	return {
+	return { ref_block_num, ref_block_prefix, expiration, operations, extensions: [] };
+}
+
+/** The id the chain gives a signed transaction (a hash of what was signed, so
+ *  it is known before anything is sent). */
+export function signedTransactionId(signed: SignedTransaction): string {
+	const { ref_block_num, ref_block_prefix, expiration, operations, extensions } = signed;
+	return cryptoUtils.generateTrxId({
 		ref_block_num,
 		ref_block_prefix,
 		expiration,
-		operations: [['transfer', { from, to, amount, memo }]],
-		extensions: []
-	};
+		operations,
+		extensions
+	});
 }
 
 /** Assemble the unsigned `transfer_to_vesting` (POWER UP) Transaction —

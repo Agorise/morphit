@@ -121,21 +121,6 @@ describe('parsePostPrefill keeps only well-formed values', () => {
 	it('returns null for anything that is not a JSON object', () => {
 		for (const raw of ['{', 'null', '[]', '"x"', '3']) expect(parsePostPrefill(raw)).toBeNull();
 	});
-
-	it('the profile top-up prefill still reads as before', () => {
-		expect(
-			parsePostPrefill(
-				JSON.stringify({
-					side: 'buy',
-					asset: 'BLURT',
-					amountMin: '4',
-					amountMax: '',
-					topupUsdMin: 4,
-					reason: 'topup'
-				})
-			)
-		).toEqual({ side: 'buy', asset: 'BLURT', amountMin: '4', amountMax: '', topupUsdMin: 4 });
-	});
 });
 
 describe('/post applies every field the reader returns', () => {

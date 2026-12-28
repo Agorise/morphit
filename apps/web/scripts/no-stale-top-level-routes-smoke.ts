@@ -63,7 +63,11 @@ const ALLOWED_TOP_LEVEL_DIRS: ReadonlySet<string> = new Set([
 	// prerender=true + ssr=false + trailingSlash='never'; it bounces
 	// client-side off window.location.search. There is no [lang]/pair
 	// counterpart, so this is not a stale top-level duplicate.
-	'pair'
+	'pair',
+	// `pay/` takes a shop's bill after the # (the shop's page and the
+	// phone's share menu know no locale): a shell like `pair/`, with no
+	// [lang]/pay counterpart.
+	'pay'
 ]);
 
 interface Scenario {

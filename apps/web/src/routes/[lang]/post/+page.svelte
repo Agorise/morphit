@@ -36,6 +36,7 @@
 	import Head from '$components/Head.svelte';
 	import BusyButton from '$components/BusyButton.svelte';
 	import StatusLine from '$components/StatusLine.svelte';
+	import PaymentCheckingNote from '$components/PaymentCheckingNote.svelte';
 	import WriteBlockedReadOnly from '$components/WriteBlockedReadOnly.svelte';
 	import RequireLiveSession from '$components/RequireLiveSession.svelte';
 	import FocusedField from '$components/FocusedField.svelte';
@@ -88,6 +89,7 @@
 	import { getUserBlurtAccount } from '$blurt/ops/profile';
 	import { broadcastNewOrder, BroadcastError } from '$blurt/ops/order';
 	import { broadcastErrorMessage } from '$blurt/broadcastErrorClass';
+	import { PaymentNotSentError, PaymentUnclearError } from '$blurt/broadcastTransport';
 	import { addPendingOrder } from '$lib/stores/pendingOrders';
 	import { orderPayloadToRecord, type OrderPayload } from '$lib/orders/payload';
 	import { computeFee, BASE_FEE_BLURT, resolveFeeRecipient, type FeeQuote } from '$lib/orders/fee';
@@ -122,7 +124,6 @@
 		fetchFxRates,
 		fiatToUsd,
 		firstOrderMinInFiat,
-		usdMinInFiat,
 		usdToFiat,
 		waiverFloorStatus
 	} from '$lib/orders/fx';
@@ -153,7 +154,7 @@
 	import { topOnChange } from '$lib/ui/pageTop';
 
 	/** Session-storage key written by other pages that want to
-	 *  prefill the compose form (e.g. profile "Top up BLURT").
+	 *  prefill the compose form (e.g. my-orders "Re-list this order").
 	 *  Format: JSON, read by parsePostPrefill ($lib/orders/postPrefill).
 	 *  Read once at mount, then cleared. */
 	const PREFILL_KEY = 'morphit.post.prefill';
@@ -630,7 +631,6 @@
 		if (p.daiNetwork !== undefined) daiNetwork = p.daiNetwork;
 		if (p.amountMin !== undefined) amountMin = p.amountMin;
 		if (p.amountMax !== undefined) amountMax = p.amountMax;
-		if (p.topupUsdMin !== undefined) topupUsdMin = p.topupUsdMin;
 		if (p.fiat !== undefined) fiatArr = p.fiat ? [p.fiat] : [];
 		if (p.priceModelKind !== undefined) priceModelKind = p.priceModelKind;
 		if (p.spreadPercent !== undefined) spreadPercent = p.spreadPercent;
@@ -886,12 +886,6 @@
 	// the seed re-syncs when the user switches currency (while the
 	// field is still untouched) but never fights a user-typed value.
 	let lastSeededFiat = $state('');
-	// when arriving via the profile "Top up BLURT" CTA, the Min
-	// field is seeded with this USD amount expressed in the user's fiat
-	// (the conversion needs fx + a chosen fiat, which aren't ready at
-	// prefill-read time, so a dedicated seed effect fills it once both
-	// are). null = not a top-up arrival.
-	let topupUsdMin = $state<number | null>(null);
 	// Model A: live BTC/XMR fee amounts + USD echoes from
 	// /v1/listing-fee, fed to ListingFeeAddressPanel so the BTC/XMR
 	// quote tracks the operator's USD-equivalent fee instead of a fixed
@@ -1410,8 +1404,8 @@
 			draftSavedAt = new Date(saved.meta.savedAt);
 		}
 
-		// One-shot prefill from another page (profile "Top up BLURT",
-		// or my-orders "Re-list this order").  Applied AFTER draft
+		// One-shot prefill from another page (e.g. my-orders
+		// "Re-list this order").  Applied AFTER draft
 		// restore so a user who already had a draft in progress isn't
 		// surprised — but the prefill wins for the specific fields it
 		// sets.  Cleared after read so navigating back to /post
@@ -1745,22 +1739,6 @@
 		if (!isFirstTrade || fxTable === null || fiat === '' || amountTouched) return;
 		if (fiat === lastSeededFiat) return;
 		const seed = firstOrderMinInFiat(fxTable, fiat);
-		if (seed === null) return;
-		amountMin = formatAmountForInput(seed, amountLocale);
-		lastSeededFiat = fiat;
-	});
-
-	/** "Top up BLURT" (profile balance card) seeds the Min field
-	 *  with a $5-equivalent in the user's fiat.  Same safe-by-construction
-	 *  posture as the first-trade seed above: never reads amountMin, stops
-	 *  once the user types (amountTouched), re-seeds only on a currency
-	 *  switch while still untouched.  Owns returning-user top-up arrivals;
-	 *  the first-trade seed (gated on isFirstTrade) owns first buys, so the
-	 *  two never both seed. */
-	$effect(() => {
-		if (topupUsdMin === null || fxTable === null || fiat === '' || amountTouched) return;
-		if (fiat === lastSeededFiat) return;
-		const seed = usdMinInFiat(fxTable, topupUsdMin, fiat);
 		if (seed === null) return;
 		amountMin = formatAmountForInput(seed, amountLocale);
 		lastSeededFiat = fiat;
@@ -2381,7 +2359,9 @@
 				operatorBaseBlurt,
 				resolveFeeRecipient(getInstanceSnapshot().fee_recipient)
 			);
-			// useActiveKey has wiped the scalar by now.
+			// useActiveKey has wiped the scalar by now. A just-typed Active key was
+			// not needed when an earlier payment turned out to have landed.
+			wipeEphemeralActive();
 			successPermlink = result.permlink;
 			// v1.15.0 — remember this post language (next-post default) + widen the
 			// local preferred set so these orders show in the filter. Chain profile is
@@ -2418,8 +2398,11 @@
 			}
 		} catch (err) {
 			password = '';
+			wipeEphemeralActive(); // not signed with, when it failed before that
 			if (err instanceof BroadcastError && err.code === 'locked') {
 				broadcastError = $_('post_order.broadcast_error.body_locked');
+			} else if (err instanceof PaymentUnclearError || err instanceof PaymentNotSentError) {
+				broadcastError = broadcastErrorMessage($_, err, getUserBlurtAccount() ?? '');
 			} else if (err instanceof KeystoreError && err.kind === 'bad_password') {
 				// Wrong password.  Without this branch, the user just
 				// sees "broadcast failed" and has no idea the password
@@ -4182,6 +4165,7 @@
 			<StatusLine kind="loading">
 				{$_('post_order.submit.pending_broadcasting')}
 			</StatusLine>
+			<PaymentCheckingNote />
 		</section>
 	{:else if phase === 'success'}
 		<section class="card animate-fade-up text-center" aria-live="polite" role="status">

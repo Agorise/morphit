@@ -23,7 +23,7 @@ vi.mock('$blurt/ops/profile', () => ({ getUserBlurtAccount: () => 'sampletrader'
 vi.mock('$blurt/sign', () => ({
 	prepareUnsignedTransfer: vi.fn(),
 	signTransferWithKey: vi.fn(),
-	broadcastSignedTransaction: vi.fn()
+	signedTransactionId: vi.fn()
 }));
 vi.mock('$crypto/runWithActiveKey', () => ({ runWithActiveKey: vi.fn() }));
 
@@ -80,5 +80,25 @@ describe('PayBlurtModal: [amount] BLURT (≈fiat) (v1.23.2)', () => {
 		const t = render({ amount: 0, amountEditable: true });
 		expect(t.textContent).toContain('BLURT');
 		expect(t.textContent).not.toContain('(≈');
+	});
+
+	it('a suggested amount is no minimum, and the word of care shows', () => {
+		const t = render({ amount: 13705, amountEditable: true, suggested: true, notice: 'CARE' });
+		expect(t.querySelector('[data-testid="pay-blurt-notice"]')!.textContent).toContain('CARE');
+		const type = (v: string) => {
+			const input = t.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+			input.value = v;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+		};
+		type('100');
+		expect(t.textContent).not.toContain('error_below_min');
+		const o = render({ amount: 13705, amountEditable: true });
+		const input = o.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+		input.value = '100';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		expect(o.textContent).toContain('error_below_min');
+		expect(o.querySelector('[data-testid="pay-blurt-notice"]')).toBeNull();
 	});
 });

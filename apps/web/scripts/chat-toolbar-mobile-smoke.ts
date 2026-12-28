@@ -69,23 +69,26 @@ const allButtons = [...toolbar.matchAll(/<button\b[\s\S]*?<\/button>/g)].map((m)
 // "Share a different address" stays (one per flow). It is deliberately quieter
 // than the buttons — a dotted-underlined text action, never a second green
 // button where the first one was — but a phone still gets a 44 px tap target.
-const isShareAgain = (b: string): boolean => /data-testid="share-address-again"/.test(b);
+// "Pay @x in BLURT" is such a link until BLURT is on the table, and so is a
+// second address on an order that also takes cash or Zelle.
+const isShareAgain = (b: string): boolean =>
+	/data-testid="(share-address-again|share-payment-again|pay-in-blurt-link)"/.test(b);
 const shareAgain = allButtons.filter(isShareAgain);
 const buttons = allButtons.filter((b) => !isShareAgain(b));
 check(
-	'"Share a different address" is in both flows',
-	shareAgain.length === 2,
+	'the quiet actions: "Share a different address" in each flow, and the BLURT link',
+	shareAgain.length === 4,
 	String(shareAgain.length)
 );
 for (const [i, b] of shareAgain.entries()) {
 	const c = new Set((/class="([^"]*)"/.exec(b)?.[1] ?? '').split(/\s+/));
 	check(
-		`share-address-again ${i}: 44 px tall on a phone, compact from sm up`,
+		`quiet action ${i}: 44 px tall on a phone, compact from sm up`,
 		c.has('min-h-11') && c.has('sm:min-h-0'),
 		[...c].join(' ')
 	);
 	check(
-		`share-address-again ${i}: a quiet text action — no outline, no solid face`,
+		`quiet action ${i}: a quiet text action — no outline, no solid face`,
 		c.has('underline') &&
 			c.has('decoration-dotted') &&
 			![...c].some((t) => /^border-morphit|^bg-/.test(t)),
@@ -94,8 +97,9 @@ for (const [i, b] of shareAgain.entries()) {
 }
 // The one-leg four (share address, send, mailing, shipment) and, since
 // v1.21.17, the five of a crypto-for-crypto trade (share where to be paid,
-// pay BLURT, share where to receive, "I see it in my wallet", send).
-check('the toolbar holds its nine buttons', buttons.length === 9, String(buttons.length));
+// pay BLURT, share where to receive, "I see it in my wallet", send); then
+// the two of a coin paid on an order that also takes cash or Zelle.
+check('the toolbar holds its eleven buttons', buttons.length === 11, String(buttons.length));
 const classOf = (b: string): Set<string> =>
 	new Set((/class="([^"]*)"/.exec(b)?.[1] ?? '').split(/\s+/));
 for (const [i, b] of buttons.entries()) {
