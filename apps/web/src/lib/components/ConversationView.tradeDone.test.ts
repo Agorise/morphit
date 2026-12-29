@@ -61,12 +61,18 @@ vi.mock('$stores/identity', () => ({
 	isUnlocked: readable(true),
 	isPairedReadOnly: readable(false)
 }));
-vi.mock('$lib/chat/chatService', () => ({
-	CHAT_CONSTANTS: { ENCRYPTED_PLACEHOLDER: '' },
+/** What the view gave the chat controller, to play messages in with. */
+let chat: {
+	onChange: (m: unknown[]) => void;
+	onHistoryChange: (h: object) => void;
+} | null = null;
+vi.mock('$lib/chat/chatService', async (orig) => ({
+	...((await orig()) as object),
 	runtimeDeps: () => ({}),
-	createConversationController: () => ({
-		start: () => {},
+	createConversationController: (deps: never) => ({
+		start: () => void (chat = deps),
 		destroy: () => {},
+		loadOlder: async () => {},
 		sendMessage: async () => {},
 		retryMessage: async () => {}
 	})
@@ -299,6 +305,71 @@ describe('finishing a trade (v1.24.10)', () => {
 			expect(v.heading()).toBe(`feedback.form.heading_rate${JSON.stringify({ peer: PEER })}`);
 		});
 		v.close();
+	});
+
+	describe('"Trade complete" in the menu, only once there can be a trade (v1.24.17)', () => {
+		const talk = (senders: string[], state = 'confirmed') =>
+			chat!.onChange(
+				senders.map((sender, i) => ({
+					id: i + 1,
+					localSeq: i + 1,
+					clientTag: null,
+					text: 'hi',
+					sender,
+					state,
+					createdAt: new Date(),
+					orderPermlink: PERMLINK,
+					trxId: null,
+					error: null
+				}))
+			);
+		async function menu(opts: Partial<Parameters<typeof open>[0]>, then?: () => void) {
+			const v = await open({ owner: PEER, ...opts });
+			then?.();
+			v.flushSync();
+			v.target
+				.querySelector<HTMLButtonElement>('button[aria-label="chat.menu.aria_open"]')
+				?.click();
+			v.flushSync();
+			expect(v.target.textContent).toContain('chat.menu.verify_peer');
+			const there = v.q('chat-menu-trade-complete') !== null;
+			v.close();
+			return there;
+		}
+		it('not in a chat without a message, for either side', async () => {
+			expect(await menu({})).toBe(false);
+			expect(await menu({ owner: ME })).toBe(false);
+		});
+		it('not after a hello or two; once both have written twice', async () => {
+			expect(await menu({}, () => talk([ME, ME, ME]))).toBe(false);
+			expect(await menu({}, () => talk([ME, PEER, PEER]))).toBe(false);
+			expect(await menu({}, () => talk([ME, PEER, ME, PEER]))).toBe(true);
+			expect(await menu({}, () => talk([ME, PEER, ME, PEER], 'failed'))).toBe(false);
+		});
+		it('without that talk: a receipt, BLURT that moved, or a finished order bring it', async () => {
+			expect(await menu({ receipt: 'incoming' })).toBe(true);
+			expect(await menu({ status: 'completed', completed: ME })).toBe(true);
+			aboutMe = [review(4)];
+			expect(await menu({})).toBe(true);
+		});
+		it('messages that could not be read: offered, a finished trade must not lack it', async () => {
+			expect(
+				await menu({}, () =>
+					chat!.onHistoryChange({ ready: true, loading: false, complete: false, failed: true })
+				)
+			).toBe(true);
+		});
+		it('a long chat, one side only on the page that is read so far: offered until the rest is read', async () => {
+			const page = (complete: boolean, senders: string[]) =>
+				menu({}, () => {
+					chat!.onHistoryChange({ ready: true, loading: false, complete, failed: false });
+					if (senders.length > 0) talk(senders);
+				});
+			expect(await page(false, Array(12).fill(ME))).toBe(true);
+			expect(await page(true, Array(12).fill(ME))).toBe(false);
+			// Nothing of this order found yet: an empty chat, still being checked.
+			expect(await page(false, [])).toBe(false);
+		});
 	});
 
 	it('the seller completed and rated the buyer: "Trade complete" line, then "Rate @peer"', async () => {

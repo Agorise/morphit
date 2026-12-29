@@ -54,7 +54,7 @@ const tEnd = cv.indexOf('<ChatComposer', tStart);
 const toolbar = tStart >= 0 && tEnd > tStart ? cv.slice(tStart, tEnd) : '';
 check('the toolbar block is found', toolbar.length > 0);
 
-const rowClass = /<div\s+class="([^"]*\bmax-w-2xl\b[^"]*)"/.exec(toolbar)?.[1] ?? '';
+const rowClass = /<div\s+class="([^"]*\bmax-w-5xl\b[^"]*)"/.exec(toolbar)?.[1] ?? '';
 const rowTokens = new Set(rowClass.split(/\s+/));
 check(
 	'the button row stacks on a phone and sits side by side from sm up',
@@ -62,6 +62,19 @@ check(
 		rowTokens.has(t)
 	),
 	rowClass
+);
+
+// A long list of coins ("Share your BTC, BCH, DAI, … address") used to push the
+// third button onto a line of its own on a computer (v1.24.17).
+const button = (open: string): string =>
+	toolbar.match(
+		new RegExp(`<button\\b(?:(?!</button>)[\\s\\S])*${open} = true[\\s\\S]*?</button>`)
+	)?.[0] ?? '';
+check(
+	'the mailing address button shows an envelope, the shipment button a truck',
+	/<EnvelopeIcon \/>\s*\{\$_\('chat\.mailing_address\.button'\)\}/.test(
+		button('showMailingAddressModal')
+	) && /<TruckIcon \/>\s*\{\$_\('chat\.shipment\.button'\)\}/.test(button('showShipmentModal'))
 );
 
 const allButtons = [...toolbar.matchAll(/<button\b[\s\S]*?<\/button>/g)].map((m) => m[0]);

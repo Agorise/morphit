@@ -45,6 +45,8 @@
 	import ChatMessage from '$components/ChatMessage.svelte';
 	import LeaveFeedbackForm from '$components/LeaveFeedbackForm.svelte';
 	import ChatComposer from '$components/ChatComposer.svelte';
+	import EnvelopeIcon from '$components/EnvelopeIcon.svelte';
+	import TruckIcon from '$components/TruckIcon.svelte';
 	import FirstTradeHelper from '$components/FirstTradeHelper.svelte';
 	import SafeTradeLine from '$components/SafeTradeLine.svelte';
 	import ChatNotificationNudge from '$components/ChatNotificationNudge.svelte';
@@ -109,6 +111,7 @@
 		LOW_BLURT_WARN_AT
 	} from '$lib/balance/lowBlurt';
 	import {
+		offersTradeComplete,
 		opensCard,
 		peerRatingOf,
 		sendsBlurt,
@@ -735,6 +738,23 @@
 			blurtOut: chainBlurt === null && !chainMoved ? null : blurtMoved.out
 		})
 	);
+	/** "Trade complete" in the menu: not before there can be a trade. */
+	const menuTradeComplete = $derived.by(() => {
+		if (orderPermlink === undefined) return false;
+		const sent = messages.filter((m) => m.state === 'broadcast' || m.state === 'confirmed');
+		const mine = sent.filter((m) => m.sender === me).length;
+		return offersTradeComplete({
+			view: tradeDone,
+			orderStatus: orderRecord?.status ?? null,
+			receipt: myTrade?.receiptFromPeer === true || myTrade?.receiptFromMe === true,
+			blurtMoved: blurtMoved.in > 0 || blurtMoved.out > 0,
+			iRated: iRatedPeer,
+			mine,
+			theirs: sent.length - mine,
+			// Older messages of this chat may hold the other side's part of the talk.
+			historyUnread: history.failed || (history.ready && !history.complete && sent.length > 0)
+		});
+	});
 	/** The line / prompt above the composer (not while the card is open). */
 	const showTradeDoneLine = $derived(
 		!manualRateOpen &&
@@ -3608,11 +3628,11 @@
 											{$_('chat.menu.verify_peer')}
 										</button>
 
-										<!-- v1.24.10: "Trade complete" — always here in a chat about an
-								     order, on both sides, whatever this device remembers. Opens the
-								     rating card: "Complete & rate" for the order's owner, "Rate"
-								     for the other side. -->
-										{#if orderPermlink}
+										<!-- v1.24.10: "Trade complete" — in a chat about an order, on both
+								     sides, whatever this device remembers, once there can be a trade
+								     (v1.24.17, offersTradeComplete). Opens the rating card: "Complete
+								     & rate" for the order's owner, "Rate" for the other side. -->
+										{#if menuTradeComplete}
 											<button
 												type="button"
 												role="menuitem"
@@ -4127,9 +4147,11 @@
 					class="flex-none border-t border-ink-200 bg-emerald-50/30 px-4 py-2 dark:border-ink-800 dark:bg-morphit-emerald/[0.05]"
 				>
 					<!-- v1.21.16: on a phone the buttons stack, full width, at a
-					     finger-sized height; from `sm` up they sit side by side. -->
+					     finger-sized height; from `sm` up they sit side by side.
+					     Wider than the messages, so that a long list of coins still
+					     leaves room for the others on the same line. -->
 					<div
-						class="mx-auto flex max-w-2xl flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center"
+						class="mx-auto flex max-w-5xl flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center"
 					>
 						<!-- "Share address" shares MY crypto receiving
 						     address, so it's only relevant when I'm the one RECEIVING
@@ -4377,20 +4399,22 @@
 						{#if showShareMailingButton}
 							<button
 								type="button"
-								class="min-h-11 w-full rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
+								class="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
 								onclick={() => (showMailingAddressModal = true)}
 								aria-label={$_('chat.mailing_address.button_aria') as string}
 							>
+								<EnvelopeIcon />
 								{$_('chat.mailing_address.button')}
 							</button>
 						{/if}
 						{#if showRecordShipmentButton}
 							<button
 								type="button"
-								class="min-h-11 w-full rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
+								class="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
 								onclick={() => (showShipmentModal = true)}
 								aria-label={$_('chat.shipment.button_aria') as string}
 							>
+								<TruckIcon />
 								{$_('chat.shipment.button')}
 							</button>
 						{/if}

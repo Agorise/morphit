@@ -668,7 +668,7 @@
 		{#snippet scanAgain()}
 			<button
 				type="button"
-				class="inline-flex items-center justify-center gap-2 rounded-xl px-1 py-3 text-base font-semibold leading-tight text-morphit-teal disabled:opacity-50 sm:hidden dark:text-morphit-emerald"
+				class="inline-flex items-center justify-center gap-2 rounded-xl px-1 py-3 text-base font-semibold leading-tight text-morphit-teal disabled:opacity-50 sm:pointer-fine:hidden dark:text-morphit-emerald"
 				onclick={openScanner}
 				disabled={phase.kind === 'sending'}
 			>
@@ -921,7 +921,7 @@
 						disabled={phase.kind === 'sending'}
 						aria-label={$_('profile.send.qr_heading')}
 						title={$_('profile.send.qr_heading')}
-						class="flex-none rounded-lg border border-ink-300 px-3 text-ink-600 transition hover:border-morphit-emerald hover:text-morphit-emerald disabled:opacity-50 sm:hidden dark:border-ink-700 dark:text-ink-300"
+						class="flex-none rounded-lg border border-ink-300 px-3 text-ink-600 transition hover:border-morphit-emerald hover:text-morphit-emerald disabled:opacity-50 sm:pointer-fine:hidden dark:border-ink-700 dark:text-ink-300"
 					>
 						<svg
 							xmlns="http://www.w3.org/2000/svg"
@@ -1060,7 +1060,7 @@
 				<!-- Nothing to sign any more: the next step is the shop's new code. -->
 				<button
 					type="button"
-					class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-morphit-btn px-4 py-3 text-base font-semibold text-morphit-btn-text hover:brightness-110 sm:hidden"
+					class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-morphit-btn px-4 py-3 text-base font-semibold text-morphit-btn-text hover:brightness-110 sm:pointer-fine:hidden"
 					onclick={openScanner}
 				>
 					<ScanIcon />

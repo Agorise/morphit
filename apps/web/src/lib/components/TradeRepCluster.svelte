@@ -48,9 +48,11 @@
 		rating?: number | null;
 		/** How many RATINGS back `rating` — never the trade count. */
 		ratingCount?: number;
+		/** A size up, for a card that is about this one trader. */
+		large?: boolean;
 	}
 
-	let { tradeCount, rating = null, ratingCount = 0 }: Props = $props();
+	let { tradeCount, rating = null, ratingCount = 0, large = false }: Props = $props();
 
 	/**  rule 1: zero trades shows NOTHING — not "0 trades". Already the
 	 *  behaviour since v1.5.5; pinned by a test so it stays. */
@@ -82,7 +84,7 @@
 		     internal order changed, so it still sits at the end of the name line or
 		     drops WHOLE onto the next. -->
 		{#if showRating}
-			<RatingChip count={ratingCount} {rating} />
+			<RatingChip count={ratingCount} {rating} {large} />
 		{/if}
 		{#if showTrades && showRating}
 			<span aria-hidden="true" class="opacity-50">·</span>
@@ -96,7 +98,9 @@
 					<button
 						type="button"
 						data-testid="rep-trade-count"
-						class="relative z-10 cursor-help rounded text-xs hover:text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:hover:text-ink-100"
+						class="relative z-10 cursor-help rounded {large
+							? 'text-[13px] sm:text-[15px]'
+							: 'text-xs'} hover:text-ink-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:hover:text-ink-100"
 						aria-label={$_('reputation.trades_tip', { values: tradeValues }) as string}
 						onclick={(e) => {
 							e.preventDefault();

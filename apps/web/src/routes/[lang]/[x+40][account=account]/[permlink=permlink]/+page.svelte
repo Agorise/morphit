@@ -736,16 +736,21 @@
 				avatarDataUri={posterLabelProps.avatarDataUri}
 				profileHref={lp(`/@${order.account}`)}
 				postingKeyOverride={posterPostingKey}
+				large
+				bio={posterLabelProps.shortBio?.trim() || null}
 			/>
 			<!-- Message button: non-owners on a live order get a
 			     direct link into the chat with the poster. Owners
 			     don't see it — they can't message themselves; the
-			     inbox is how they'd reach inbound messages. -->
-			{#if isOrderLive(order, nowMs) && !isOwner}
-				<div class="mt-4">
+			     inbox is how they'd reach inbound messages.
+			     Beside it the same suspicious-reciprocity trust pill as the
+			     profile Reputation card (v1.8.15): at the end of the row, or
+			     centered below the button on a phone. -->
+			<div class="mt-5 flex flex-wrap items-center justify-center gap-3 sm:justify-between">
+				{#if isOrderLive(order, nowMs) && !isOwner}
 					<a
 						href={lp(`/chat/${order.account}?order=${encodeURIComponent(order.permlink)}`)}
-						class="inline-flex items-center gap-1 rounded-xl border-2 border-morphit-emerald bg-morphit-emerald/10 px-3 py-1.5 text-sm font-semibold text-morphit-emerald transition hover:bg-morphit-emerald hover:text-ink-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald"
+						class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-morphit-emerald bg-morphit-emerald/10 px-4 py-2 text-center text-[15px] font-semibold text-morphit-emerald transition hover:bg-morphit-emerald hover:text-ink-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald sm:w-auto"
 						aria-label={$_('chat.message_button_aria', {
 							values: { peer: order.account }
 						}) as string}
@@ -753,13 +758,10 @@
 						<MessageIcon />
 						{$_('chat.message_button_label_named', { values: { account: order.account } })}
 					</a>
+				{/if}
+				<div class="sm:ms-auto">
+					<ReciprocityPill flagged={order.reciprocity_flagged ?? false} />
 				</div>
-			{/if}
-			<!-- v1.8.15 — the same suspicious-reciprocity trust pill as
-			     the profile Reputation card, pinned bottom-right. order carries
-			     reciprocity_flagged from /v1/orders/:account (v1.8.15). -->
-			<div class="mt-4 flex justify-end">
-				<ReciprocityPill flagged={order.reciprocity_flagged ?? false} />
 			</div>
 		</section>
 

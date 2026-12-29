@@ -497,7 +497,6 @@ apps/web/src/lib/components/LoginQrInitiator.svelte
 apps/web/src/lib/components/MyBalanceCard.svelte
 apps/web/src/lib/components/OperatorBlockBanner.svelte
 apps/web/src/lib/components/OrderCard.svelte
-apps/web/src/lib/components/OrderPosterIdentity.svelte
 apps/web/src/lib/components/PayBlurtModal.svelte
 apps/web/src/lib/components/PaymentFilterSelect.svelte
 apps/web/src/lib/components/PowerModal.svelte

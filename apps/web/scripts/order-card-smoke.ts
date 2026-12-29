@@ -61,7 +61,16 @@ const identity = read('src/lib/components/OrderPosterIdentity.svelte');
 const cluster = read('src/lib/components/TradeRepCluster.svelte');
 check(
 	'1 the identity row renders the trades·rating cluster',
-	/<TradeRepCluster \{tradeCount\} rating=\{score\} \{ratingCount\} \/>/.test(identity)
+	/<TradeRepCluster \{tradeCount\} rating=\{score\} \{ratingCount\} \{large\} \/>/.test(identity)
+);
+const orderPage = read(
+	'src/routes/[lang]/[x+40][account=account]/[permlink=permlink]/+page.svelte'
+);
+check(
+	"1b the order page draws the poster large, with the profile's short bio",
+	/<OrderPosterIdentity\b[^/]*[\s\S]*?\blarge\s+bio=\{posterLabelProps\.shortBio\?\.trim\(\) \|\| null\}\s*\/>/.test(
+		orderPage
+	)
 );
 check(
 	'2 trade count comes from order.trade_count, NOT the feedback count',
@@ -278,13 +287,15 @@ check(
 );
 
 // rating pill FIRST, trade count to its right at the pill's size.
-const ratingIdx = cluster.indexOf('<RatingChip count={ratingCount} {rating} />');
+const ratingIdx = cluster.indexOf('<RatingChip count={ratingCount} {rating} {large} />');
 // v1.24.12: the trade count is a tooltip trigger now ("41 trades" explains itself).
 const tradesIdx = cluster.indexOf('}}>{tradesText}</button');
 check('26 the stars render before the trade count', ratingIdx > 0 && tradesIdx > ratingIdx);
 check(
-	'27 the trade count matches the stars\' text-xs',
-	/class="relative z-10 cursor-help rounded text-xs/.test(cluster) && tradesIdx > 0
+	"27 the trade count has the stars' text size: text-xs, or a size up on the order page",
+	[cluster, read('src/lib/components/RatingChip.svelte')].every((src) =>
+		/\{large\s+\? 'text-\[13px\] sm:text-\[15px\]'\s+: 'text-xs'\}/.test(src)
+	) && tradesIdx > 0
 );
 check(
 	'28 the cluster is still ONE unbreakable chunk',

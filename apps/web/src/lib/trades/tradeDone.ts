@@ -18,8 +18,9 @@
  *    what they did and offers "Rate @peer" (the order's owner, if the peer
  *    only rated, is asked "Do you agree?" instead, since only the owner can
  *    mark the order complete).
- *  - "Trade complete" in the chat's menu always opens the card, on both
- *    sides, whatever this device remembers.
+ *  - "Trade complete" in the chat's menu opens the card, on both sides,
+ *    whatever this device remembers: from the moment there can be a trade
+ *    (offersTradeComplete, v1.24.17), not in a chat nobody has written in yet.
  *  - Once you have rated the peer for this order, none of it shows.
  *
  * v1.24.11 — the chain finishes a BLURT trade. On 2026-12-20 the seller sent
@@ -146,6 +147,43 @@ export function tradeDoneView(i: TradeDoneInput): TradeDoneView {
 export function opensCard(v: TradeDoneView): boolean {
 	return (
 		v.kind === 'auto_card' || v.kind === 'blurt_arrived' || (v.kind === 'blurt_sent' && v.autoCard)
+	);
+}
+
+/** Messages from each side before a review counts (chatGates.ts in the
+ *  indexer; it also wants them spread over 15 minutes). */
+export const TALKED_EACH = 2;
+
+/**
+ * (v1.24.17) Whether the chat's menu offers "Trade complete". On 2026-12-28 it
+ * stood in a chat without a single message. It comes once the two have talked
+ * as much as a review needs, or as soon as anything says a trade took place: a
+ * receipt, BLURT that moved, a completed order, the other side's review.
+ *
+ * Nothing here is this device's memory alone: the messages are read from the
+ * indexer, unreadable ones included. While part of that history could not be
+ * read, or was not yet (a long chat is read back page by page), the option is
+ * offered, so that a finished trade never lacks it.
+ */
+export function offersTradeComplete(i: {
+	readonly view: TradeDoneView;
+	readonly orderStatus: string | null;
+	readonly receipt: boolean;
+	readonly blurtMoved: boolean;
+	readonly iRated: boolean;
+	/** Messages about this order that reached the chain, or a node. */
+	readonly mine: number;
+	readonly theirs: number;
+	readonly historyUnread: boolean;
+}): boolean {
+	return (
+		i.view.kind !== 'none' ||
+		i.orderStatus === 'completed' ||
+		i.receipt ||
+		i.blurtMoved ||
+		i.iRated ||
+		i.historyUnread ||
+		(i.mine >= TALKED_EACH && i.theirs >= TALKED_EACH)
 	);
 }
 

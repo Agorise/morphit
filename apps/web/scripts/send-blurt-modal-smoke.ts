@@ -168,9 +168,23 @@ check(
 	'SendBlurtModal has a scan button that opens the scanner',
 	/onclick=\{openScanner\}/.test(modal) && /scanning = true/.test(modal)
 );
+// v1.24.17: by width alone a tablet, or a phone held sideways, had no scan
+// button. Hidden only when the screen is wide AND the pointer is a mouse.
+const scanButtons = modal
+	.split('<button')
+	.slice(1)
+	.map((b) => b.slice(0, b.indexOf('</button>')))
+	.filter((b) => b.includes('onclick={openScanner}'));
 check(
-	'the QR scan button is mobile-only (sm:hidden — hidden on desktop/PC)',
-	/onclick=\{openScanner\}[\s\S]{0,400}sm:hidden/.test(modal)
+	'every scan button shows on phones and tablets, not on a computer with a mouse',
+	scanButtons.length === 3 &&
+		scanButtons.every((b) => /[" ]sm:pointer-fine:hidden[" ]/.test(b) && !/[" ]sm:hidden/.test(b))
+);
+check(
+	'...and those classes exist (the pointer-fine variant)',
+	read('apps/web/tailwind.config.js').includes(
+		"addVariant('pointer-fine', '@media (pointer: fine)')"
+	)
 );
 check(
 	'the scanner is lazy-loaded with a LazyLoadError fallback',

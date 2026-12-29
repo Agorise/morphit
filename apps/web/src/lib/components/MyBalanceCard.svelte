@@ -1012,8 +1012,8 @@
 		{/snippet}
 
 		<!-- Phones: three round buttons in one row. Scan to pay comes first,
-		     because someone is waiting at the counter; it is for phones only,
-		     like the scan icon in the Send modal. Send is always offered, also
+		     because someone is waiting at the counter; it is for phones and
+		     tablets, like the scan icon in the Send modal. Send is always offered, also
 		     to a posting-only session: the modal explains and unlocks in place. -->
 		<div class="mt-6 grid grid-cols-3 gap-2 sm:hidden" data-testid="wallet-actions">
 			<button
@@ -1054,16 +1054,32 @@
 			</button>
 		</div>
 
-		<!-- Wider screens: Send, and the export as a quiet button beside it. -->
-		<div class="mt-6 hidden items-center justify-between gap-4 sm:flex">
-			<button
-				type="button"
-				onclick={openSend}
-				class="inline-flex min-h-11 min-w-[150px] items-center justify-center gap-2 rounded-xl bg-morphit-btn px-6 py-2 text-sm font-semibold text-morphit-btn-text transition hover:brightness-110 active:scale-[0.98]"
-			>
-				{@render sendIcon('h-[18px] w-[18px]')}
-				{$_('profile.send.send_button')}
-			</button>
+		<!-- Wider screens: Send, and the export as a quiet button beside it. A
+		     tablet, or a phone held sideways, is as wide and has a camera: there
+		     Scan to pay comes first here too. Not on a computer with a mouse. -->
+		<div
+			class="mt-6 hidden flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:flex"
+			data-testid="wallet-actions-wide"
+		>
+			<div class="flex flex-wrap items-center gap-4">
+				<button
+					type="button"
+					onclick={openScanToPay}
+					data-testid="scan-to-pay-wide"
+					class="inline-flex min-h-11 min-w-[150px] items-center justify-center gap-2 rounded-xl bg-morphit-btn px-6 py-2 text-sm font-semibold text-morphit-btn-text transition hover:brightness-110 active:scale-[0.98] pointer-fine:hidden"
+				>
+					<ScanIcon class="h-[18px] w-[18px]" />
+					{$_('profile.send.scan_to_pay')}
+				</button>
+				<button
+					type="button"
+					onclick={openSend}
+					class="inline-flex min-h-11 min-w-[150px] items-center justify-center gap-2 rounded-xl bg-morphit-btn px-6 py-2 text-sm font-semibold text-morphit-btn-text transition hover:brightness-110 active:scale-[0.98]"
+				>
+					{@render sendIcon('h-[18px] w-[18px]')}
+					{$_('profile.send.send_button')}
+				</button>
+			</div>
 			<button
 				type="button"
 				onclick={exportPnl}

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	opensCard,
 	peerRatingOf,
+	offersTradeComplete,
 	sendsBlurt,
 	starGlyphs,
 	tradeDoneView,
@@ -203,5 +204,34 @@ describe('v1.24.11: the chain finishes a BLURT trade', () => {
 		expect(sendsBlurt(true, 'buy')).toBe(false);
 		expect(sendsBlurt(false, 'buy')).toBe(true);
 		expect(sendsBlurt(false, 'sell')).toBe(false);
+	});
+});
+
+describe('"Trade complete" in the menu (v1.24.17)', () => {
+	const quiet = {
+		view: { kind: 'none' },
+		orderStatus: 'live',
+		receipt: false,
+		blurtMoved: false,
+		iRated: false,
+		mine: 0,
+		theirs: 0,
+		historyUnread: false
+	} as const;
+	it('not before both have written twice', () => {
+		expect(offersTradeComplete(quiet)).toBe(false);
+		expect(offersTradeComplete({ ...quiet, mine: 1, theirs: 9 })).toBe(false);
+		expect(offersTradeComplete({ ...quiet, mine: 9, theirs: 1 })).toBe(false);
+		expect(offersTradeComplete({ ...quiet, mine: 2, theirs: 2 })).toBe(true);
+	});
+	it.each([
+		{ view: { kind: 'auto_card' } },
+		{ orderStatus: 'completed' },
+		{ receipt: true },
+		{ blurtMoved: true },
+		{ iRated: true },
+		{ historyUnread: true }
+	] as const)('at once with %j', (sign) => {
+		expect(offersTradeComplete({ ...quiet, ...sign })).toBe(true);
 	});
 });

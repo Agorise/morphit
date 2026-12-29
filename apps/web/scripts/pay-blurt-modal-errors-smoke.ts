@@ -95,7 +95,7 @@ check('all 10 locales have password_hint + the 3 new error keys', parityOk);
 const conv = readFileSync(join(WEB, 'src', 'lib', 'components', 'ConversationView.svelte'), 'utf8');
 // v1.21.16: on a phone the row stacks its buttons full width (so they are
 // centred by filling the row); from `sm` up they sit side by side, centred.
-const actionRow = (/class="(mx-auto flex max-w-2xl [^"]*)"/.exec(conv)?.[1] ?? '').split(/\s+/);
+const actionRow = (/class="(mx-auto flex max-w-5xl [^"]*)"/.exec(conv)?.[1] ?? '').split(/\s+/);
 check(
 	'composer action buttons are centered at all widths (no sm:justify-end grid)',
 	actionRow.includes('items-stretch') &&

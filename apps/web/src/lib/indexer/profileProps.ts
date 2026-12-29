@@ -41,8 +41,8 @@ export interface IdentityLabelProfileProps {
 	/** json_metadata.website_url — a website/blog link, globe icon. */
 	readonly websiteUrl: string | null;
 	/** json_metadata.short_bio — used by the settings form to hydrate the
-	 *  bio field from the current account's on-chain profile. Not
-	 *  rendered by IdentityLabel itself; other callers simply ignore it. */
+	 *  bio field from the current account's on-chain profile, and by the
+	 *  order page's "Posted by" card. Not rendered by IdentityLabel itself. */
 	readonly shortBio: string | null;
 }
 

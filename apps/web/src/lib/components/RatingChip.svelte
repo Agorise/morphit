@@ -37,9 +37,11 @@
 		count: number;
 		/** The trust score 0–5, or null when there is none. */
 		rating: number | null;
+		/** A size up, for a card that is about this one trader. */
+		large?: boolean;
 	}
 
-	const { count, rating }: Props = $props();
+	const { count, rating, large = false }: Props = $props();
 
 	let explainerOpen = $state(false);
 
@@ -54,7 +56,11 @@
 </script>
 
 {#if count > 0 && rating !== null}
-	<span class="rating-chip inline-flex flex-none items-center gap-1 whitespace-nowrap text-xs">
+	<span
+		class="rating-chip inline-flex flex-none items-center gap-1 whitespace-nowrap {large
+			? 'text-[13px] sm:text-[15px]'
+			: 'text-xs'}"
+	>
 		<button
 			type="button"
 			class="relative z-10 inline-flex items-center gap-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald"
@@ -65,7 +71,12 @@
 				explainerOpen = true;
 			}}
 		>
-			<PartialStars value={rating} size={12} label={starsLabel} rtl={isRtlLocale($locale)} />
+			<PartialStars
+				value={rating}
+				size={large ? 14 : 12}
+				label={starsLabel}
+				rtl={isRtlLocale($locale)}
+			/>
 			<span aria-hidden="true" class="font-semibold tabular-nums text-ink-900 dark:text-ink-100"
 				>{ratingStr}</span
 			>

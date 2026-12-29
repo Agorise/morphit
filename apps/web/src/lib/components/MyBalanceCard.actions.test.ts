@@ -105,6 +105,25 @@ describe('MyBalanceCard: the buttons', () => {
 		await vi.waitFor(() => expect(sendProps).not.toBeNull());
 		expect(sendProps!.startScanning).toBe(scanning);
 	});
+	it('a wide screen: Scan to pay is there for touch only, first, and opens the camera', async () => {
+		const { target } = await open('1284.000 BLURT');
+		const wide = [
+			...target.querySelectorAll<HTMLButtonElement>('[data-testid="wallet-actions-wide"] button')
+		];
+		expect(wide.map((b) => b.textContent?.trim())).toEqual([
+			'profile.send.scan_to_pay',
+			'profile.send.send_button',
+			'profile.pnl.export_button'
+		]);
+		expect(wide.map((b) => b.classList.contains('pointer-fine:hidden'))).toEqual([
+			true,
+			false,
+			false
+		]);
+		wide[0]!.click();
+		await vi.waitFor(() => expect(sendProps).not.toBeNull());
+		expect(sendProps!.startScanning).toBe(true);
+	});
 	it('the third one makes the export', async () => {
 		const { row } = await open('1284.000 BLURT');
 		row[2]!.click();
