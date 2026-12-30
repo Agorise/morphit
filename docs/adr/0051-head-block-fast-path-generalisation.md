@@ -71,7 +71,7 @@ written nothing to undo. Invariant #2 becomes:
 |---|---|---|
 | Chat message | Provisional display | ADR-0048. Vanishes on reorg; acceptable. |
 | Feedback notification | Provisional display | v1.5.5. The *notification*, not the score. |
-| Order **cancelled / completed** | Provisional display | A status transition on an order that already exists and is already fee-verified. No free text, owner-signed, and both transitions only ever REMOVE it from live views. |
+| Order **cancelled / completed**, or (v1.24.18) **taken off the book while its owner trades on it** (`morphit_order_in_trade_v1`) | Provisional display | A transition on an order that already exists and is already fee-verified. No free text, owner-signed, and each only ever REMOVES it from live views. Putting an order back is not shown at head: it only stops the early removal from holding the order out of fresh lists. |
 | Order **posted** (`morphit_order_v1`) | **Durable only** — see below | The public orderbook gates on `fee_status IN ('verified','verified_by_attestation')`. A head-block order has no verified fee, and verification is money. |
 | Order **edited** (`morphit_order_replace_v1`) | **Durable only** | Carries the order's free text; a rejected edit would flash arbitrary content into every open orderbook. |
 | Profile / settings | Provisional display | Cosmetic, self-authored. |
@@ -105,7 +105,7 @@ this whole path safe rather than merely careful:
 > **The provisional order channel can only ever REMOVE an order from a live view,
 > never add one.**
 
-Both admitted ops (cancel, complete) take an order *out* of live views. The
+The admitted ops (cancel, complete, in-trade) take an order *out* of live views. The
 stream's provisional listener is gated on `tracked.has(orderId)` — it can only
 remove something it already sent that same subscriber. So the worst a bogus,
 malicious, or reorged provisional event can do is make an order blink out and

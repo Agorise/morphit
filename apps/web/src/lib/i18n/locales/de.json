@@ -559,6 +559,8 @@
 			"xmr_jitter_explain": "Fügt einen winzigen Zufallsbetrag (unter ~0,0002 $) hinzu, damit diese Überweisung auf der Monero-Chain einzigartig ist. Wehrt „Gleicher-Betrag\"-Korrelationsangriffe ab. Empfohlen.",
 			"xmr_jitter_will_send": "Käufer wird genau senden:",
 			"mark_sent": "Als gesendet markieren",
+			"sent": "Gesendet",
+			"fix_receipt": "Beleg korrigieren",
 			"send_failed": "Konnte die Adresse nicht senden. Versuche es erneut.",
 			"xmr_jitter_send_exact_hint": "Sag dem Wallet des Käufers, genau diesen Betrag zu senden, inklusive der langen Dezimalen.",
 			"xmr_jitter_off_warning_heading": "Privatsphäre reduziert",
@@ -922,6 +924,9 @@
 			"blurt_sent_ask": "Sobald du hast, was du bekommen solltest, bewerte @{peer}.",
 			"auto_completed": "Die Chain zeigt, dass du bezahlt wurdest; deine Order ist mit @{peer} als abgeschlossen markiert."
 		},
+		"in_trade": {
+			"taken_off": "Deine Order ist nicht im Orderbook, solange du handelst. Unter „Deine Orders“ kannst du sie wieder einstellen."
+		},
 		"low_blurt": {
 			"left": "{n, plural, one {Dein BLURT reicht noch für etwa # Nachricht.} other {Dein BLURT reicht noch für etwa # Nachrichten.}}",
 			"none_left": "Dein BLURT reicht nicht mehr für eine Nachricht.",
@@ -1020,6 +1025,7 @@
 			"rejected": "Übertragung vom Netzwerk abgelehnt: {reason}",
 			"key_mismatch": "Die entsperrte Identität ist nicht berechtigt, für @{account} zu posten. Stelle sicher, dass das richtige Konto entsperrt ist und der hinterlegte Kontoname dazu passt, und versuche es erneut.",
 			"wrong_account": "Dieser Tab ist mit den Schlüsseln eines anderen Kontos angemeldet als dem, das {brand} für deins hält. Es wurde nichts gesendet. Lade diese Seite neu oder melde dich in deinen anderen Tabs von {brand} ab, und versuche es erneut.",
+			"keys_changed": "Es wurde nichts gesendet: Der Schlüssel, mit dem du angemeldet bist, gehört nicht zu @{account}. Wenn das Konto neue Schlüssel hat, melde dich mit den neuen 12 Wörtern oder dem neuen Posting-Schlüssel an. Wenn nicht, lade diese Seite neu und versuche es noch einmal.",
 			"no_account_for_key": "Der Schlüssel dieser Sitzung kontrolliert kein Konto auf der Blockchain. Es wurde nichts gesendet. Melde dich ab und mit dem richtigen Schlüssel wieder an.",
 			"lookup_failed": "{brand} konnte seinen Indexer nicht erreichen, um zu prüfen, welches Konto dieser Schlüssel kontrolliert, und hat deshalb nichts gesendet. Prüfe deine Verbindung und versuche es erneut.",
 			"unreachable": "{brand} war nicht erreichbar — oder {brand} konnte das Blurt-Netzwerk nicht erreichen. Die Instanz ist evtl. offline, synchronisiert noch oder ihre Verbindung zur Chain ist blockiert (manche Netze/Länder filtern sie). Stelle sicher, dass deine Instanz online ist und das Netzwerk erreichen kann, und versuche es erneut. (Details: {detail})",
@@ -1275,6 +1281,8 @@
 				"morphit_order": "Order gepostet",
 				"morphit_order_replace": "Order bearbeitet",
 				"morphit_order_cancel": "Order storniert",
+				"morphit_order_complete": "Order abgeschlossen",
+				"morphit_order_in_trade": "Order im Trade",
 				"morphit_feedback": "Feedback",
 				"morphit_feedback_response": "Feedback-Antwort",
 				"morphit_chat": "Chat-Nachricht",
@@ -1378,7 +1386,7 @@
 			},
 			"order_timeouts": {
 				"q": "Wie lange bleiben Orders offen?",
-				"a": "Du wählst beim Einstellen: 1, 3, 7, 14, 30, 60 oder 90 Tage. Standard sind 90 Tage; eine kostenlose erste Order läuft 7 Tage. Wenn die Zeit um ist, läuft die Order ab und verschwindet aus dem Orderbuch.\n\nDu kannst eine offene Order jederzeit stornieren, und nach dem Einstellen hast du 15 Minuten, um Fehler zu korrigieren (siehe „Kann ich eine Order nach dem Einstellen korrigieren oder stornieren?“).\n\nWenn eine Order abgelaufen ist oder du sie storniert hast, füllt die Schaltfläche **Order erneut einstellen** unter [Meine Orders](/my/orders) eine neue Order mit denselben Angaben aus, die du dann prüfst. Eine erneut eingestellte Order ist eine neue Order, mit einer neuen Inseratsgebühr.\n\nWie lange der Handel selbst dauert, entscheidest du mit deinem Handelspartner. {brand} setzt keine Frist; ihr vereinbart sie im Chat."
+				"a": "Du wählst beim Einstellen: 1, 3, 7, 14, 30, 60 oder 90 Tage. Standard sind 90 Tage; eine kostenlose erste Order läuft 7 Tage. Wenn die Zeit um ist, läuft die Order ab und verschwindet aus dem Orderbuch.\n\nSolange du über deine eigene Order handelst, steht sie nicht im Orderbuch, damit dir niemand sonst dazu schreibt: Das passiert von selbst, sobald du deine Zahlung im Chat als gesendet markierst. Kommt der Trade nicht zustande, klicke in [Meine Orders](/my/orders) auf **Zurück ins Orderbook**.\n\nDu kannst eine offene Order jederzeit stornieren, und nach dem Einstellen hast du 15 Minuten, um Fehler zu korrigieren (siehe „Kann ich eine Order nach dem Einstellen korrigieren oder stornieren?“).\n\nWenn eine Order abgelaufen ist oder du sie storniert hast, füllt die Schaltfläche **Order erneut einstellen** unter [Meine Orders](/my/orders) eine neue Order mit denselben Angaben aus, die du dann prüfst. Eine erneut eingestellte Order ist eine neue Order, mit einer neuen Inseratsgebühr.\n\nWie lange der Handel selbst dauert, entscheidest du mit deinem Handelspartner. {brand} setzt keine Frist; ihr vereinbart sie im Chat."
 			},
 			"order_editing": {
 				"q": "Kann ich eine Order nach dem Einstellen korrigieren oder stornieren?",
@@ -2629,6 +2637,8 @@
 			"not_visible_orderbook": "Nicht im Orderbuch sichtbar",
 			"state_completed": "Abgeschlossen",
 			"action_complete": "Als abgeschlossen markieren",
+			"action_put_back": "Zurück ins Orderbook",
+			"in_trade_hint": "Nicht im Orderbook, solange du handelst. Falls der Trade nicht zustande kommt, stell sie wieder ein.",
 			"feedback_no_counterparty": "Noch keine Chats mit einer Gegenpartei",
 			"posting": "Wird veröffentlicht…",
 			"feature_arming_hint": "Verfügbar, sobald Ihr Auftrag aktiv ist",
@@ -3030,6 +3040,8 @@
 		"fee_missing": "Gebühr noch nicht eingegangen",
 		"fee_reused": "Gebühr bereits für ein anderes Inserat verwendet",
 		"status_live": "Aktiv",
+		"status_in_trade": "Im Trade",
+		"in_trade_notice": "@{account} handelt gerade über diese Order, sie ist daher für andere nicht offen. Falls der Trade nicht zustande kommt, erscheint sie vielleicht wieder im Orderbook.",
 		"status_cancelled": "Storniert",
 		"status_expired": "Abgelaufen",
 		"status_paid": "Bezahlt",
@@ -3869,7 +3881,7 @@
 		"heading": "Datenschutz & Nutzungsbedingungen",
 		"privacy_heading": "Datenschutz",
 		"privacy_body_1": "{brand} läuft in deinem Browser. Deine Schlüssel werden auf deinem Gerät erzeugt und verlassen es nie. {brand} erfasst nichts über dich. Wähle einen einprägsamen Benutzernamen, das war's.",
-		"privacy_body_2": "Jedes Angebot, das du veröffentlichst — zusammen mit dem Feedback und den Bewertungen, die du abgibst und erhältst — ist öffentlich auf der Blockchain, zum Aufbau von Reputation, für die Nachwelt und für deine eigene Recherche über andere Trader.",
+		"privacy_body_2": "Jedes Angebot, das du veröffentlichst — zusammen mit dem Feedback und den Bewertungen, die du abgibst und erhältst — ist öffentlich auf der Blockchain, zum Aufbau von Reputation, für die Nachwelt und für deine eigene Recherche über andere Trader. Auch ob gerade über ein Angebot gehandelt wird, ist öffentlich, aber nie mit wem.",
 		"privacy_body_protected": "Im Gegensatz dazu bleiben Ihre Chat-Unterhaltungen zu 100 % privat. Direktnachrichten zwischen Händlern sind Ende-zu-Ende-verschlüsselt – sie liegen auf der Blockchain nur als Geheimtext vor, den ausschließlich Sie und Ihr Handelspartner lesen können, niemals der Betreiber, die Indexer oder sonst jemand, der die Kette beobachtet. {brand} erfasst außerdem keinen Namen, keine E-Mail, keine Telefonnummer und keinen Ausweis, und die Zahlungsdaten, die Sie austauschen (etwa eine Empfangsadresse), laufen über diesen verschlüsselten Kanal statt über das öffentliche Orderbuch.",
 		"privacy_body_3": "Wir ermutigen dich, ein VPN, Tor, I2P, ENS oder Lokinet zu verwenden, wenn du auf {brand} zugreifst — alles, was deine IP vor dem Server verbirgt, mit dem du sprichst, ist eine gute Idee. Wir nehmen keine Fingerabdrücke deines Browsers, wir profilieren dich nicht, und wir gestalten unsere Missbrauchsabwehr ausdrücklich so, dass sie datenschutzbewusste Benutzer nicht bestraft. Unsere Rate-Limits sind grob (einige Registrierungen pro Benutzer pro Tag) und durch VPN-Rotation leicht zu umgehen — das ist ein bewusster Kompromiss. Wir akzeptieren lieber mehr Missbrauch, als datenschutzbewusste Benutzer unwillkommen zu machen. Wenn eine Abwehr erfordern würde, dich zu tracken, um zu funktionieren, implementieren wir sie nicht.",
 		"privacy_body_zero_clearnet_link": "Wir gehen weiter, als nur zum Schutz der Privatsphäre zu ermutigen.",
@@ -5213,6 +5225,12 @@
 		"heading": "Fast fertig",
 		"body": "Du bist angemeldet, hast aber noch keinen Kontonamen. Lege einen an, um zu handeln und zu posten – bis dahin kannst du dich umsehen.",
 		"cta": "Einrichtung abschließen"
+	},
+	"keys_changed": {
+		"heading": "@{account} hat neue Schlüssel",
+		"body": "Die, mit denen du angemeldet bist, funktionieren hier nicht mehr. Melde dich mit deinen neuen 12 Wörtern oder deinem neuen Posting-Schlüssel an. Wenn du keine neuen Schlüssel erstellt hast, war es jemand anderes.",
+		"cta": "Mit den neuen Schlüsseln anmelden",
+		"hint": "Wenn das Konto neue Schlüssel hat, nimm die neuen 12 Wörter oder den neuen Posting-Schlüssel."
 	},
 	"order_title": {
 		"buy_min": "Ich kaufe {asset} im Wert von mindestens {amount} {fiat} mit {settlement}",

@@ -20,6 +20,7 @@
 	import PairedReadOnlyBanner from '$components/PairedReadOnlyBanner.svelte';
 	import InsecureContextNotice from '$components/InsecureContextNotice.svelte';
 	import NeedsAccountNameBanner from '$components/NeedsAccountNameBanner.svelte';
+	import KeysChangedBanner from '$components/KeysChangedBanner.svelte';
 	import ToastRegion from '$components/ToastRegion.svelte';
 	import { startAmbientChannels } from '$lib/notifications/ambient';
 	import { bannerTriggered, clearBannerTrigger } from '$lib/notifications/native';
@@ -428,6 +429,8 @@
 	     couldn't determine the name).  Keeps that state from reading as a
 	     bug — see the component for the full rationale. -->
 	<NeedsAccountNameBanner />
+	<!-- The account got new keys elsewhere; this browser holds the old ones. -->
+	<KeysChangedBanner />
 
 	{#if $bannerTriggered}
 		<PermissionBanner category={$bannerTriggered.category} onClose={clearBannerTrigger} />

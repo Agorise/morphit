@@ -92,7 +92,7 @@
 	import { isUnlocked, isPairedReadOnly, hasAnySession } from '$stores/identity';
 	import { tradeStates } from '$lib/trades/tradeStatus';
 	import { inboxTradeSettled } from '$lib/feedback/inboxFeedback';
-	import { inboxOrderPaid } from '$lib/chat/inboxPaid';
+	import { inboxOrderPaid, orderReadsInTrade } from '$lib/chat/inboxPaid';
 	import { blockedAccounts, loadBlocks } from '$lib/chat/blocks';
 	import { subscribeChatActivity } from '$lib/chat/globalChatActivityStream';
 	import { showToast } from '$lib/stores/toast';
@@ -355,7 +355,7 @@
 	/** Reuses `order_detail.status_*` — already translated in all ten locales, and
 	 *  identical to what the chat thread and the order page show. */
 	function orderStatusLabelFor(
-		order: { status: string; permlink: string; account: string },
+		order: { status: string; permlink: string; account: string; in_trade?: boolean },
 		peer: string
 	): string {
 		// (v1.8.4 A2) — match the ConversationView header's fast (Paid):
@@ -374,7 +374,11 @@
 		}
 		switch (order.status) {
 			case 'live':
-				return $_('order_detail.status_live') as string;
+				return $_(
+					orderReadsInTrade($tradeStates, peer, order)
+						? 'order_detail.status_in_trade'
+						: 'order_detail.status_live'
+				) as string;
 			case 'cancelled':
 				return $_('order_detail.status_cancelled') as string;
 			case 'expired':

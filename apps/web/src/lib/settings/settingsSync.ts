@@ -14,6 +14,13 @@
  * leaves the local stores as they are, keeps broadcasts off and retries. (A
  * blob is the whole settings state, so publishing before reading it would
  * replace every device's settings with whatever this one holds.)
+ *
+ * v1.24.18 — the one blob that is never going to be read: the account got new
+ * keys (perhaps in PalmPay, which opens with the same 12 words) and the blob is
+ * locked with the old one. It counted as a failed read, so that person's
+ * settings were never saved again, silently. Once the chain confirms that this
+ * session's key IS the account's, the device's settings stand and the next
+ * change is saved, locked with the new key.
  */
 import { get } from 'svelte/store';
 import { identity } from '$stores/identity';
@@ -253,7 +260,9 @@ export function initSettingsSync(): () => void {
 				return true;
 			}
 			const state = await decryptSettingsState(id.live.posting.privateKey, account, r.data.enc);
-			if (state === null || typeof state !== 'object') return false;
+			if (state === null || typeof state !== 'object') {
+				return await lockedWithAnOldKey(id.live.posting.publicKey, account);
+			}
 			// Clear first: a partial blob must not inherit the other sections.
 			resetMirroredStores();
 			applyRestored(state as UserSettingsState);
@@ -262,6 +271,15 @@ export function initSettingsSync(): () => void {
 		} catch {
 			return false;
 		}
+	}
+
+	/** The blob does not open: true when that is for good (see the header).
+	 *  Throws when the chain could not be asked: a failed read, tried again. */
+	async function lockedWithAnOldKey(publicKey: Uint8Array, account: string): Promise<boolean> {
+		const { sessionKeyStanding } = await import('$blurt/sessionKeyStanding');
+		if ((await sessionKeyStanding(publicKey, account)) !== 'current') return false;
+		restoredFor = account;
+		return true;
 	}
 
 	function resetAfterRead(account: string): void {

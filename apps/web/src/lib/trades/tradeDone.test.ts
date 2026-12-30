@@ -229,9 +229,13 @@ describe('"Trade complete" in the menu (v1.24.17)', () => {
 		{ orderStatus: 'completed' },
 		{ receipt: true },
 		{ blurtMoved: true },
-		{ iRated: true },
 		{ historyUnread: true }
 	] as const)('at once with %j', (sign) => {
 		expect(offersTradeComplete({ ...quiet, ...sign })).toBe(true);
+		// Rated: nothing is left to do, whatever else says a trade took place.
+		expect(offersTradeComplete({ ...quiet, ...sign, iRated: true })).toBe(false);
+	});
+	it('not once I have rated, however much was said', () => {
+		expect(offersTradeComplete({ ...quiet, mine: 9, theirs: 9, iRated: true })).toBe(false);
 	});
 });

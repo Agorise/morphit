@@ -114,13 +114,14 @@ export function statsRoute(db: Database, config: Config): Hono {
 
 	app.get('/', async (c) => {
 		// "Live" = the exact visibility rule the public orderbook uses:
-		// status='live', fee verified, not past expiry. Defined once in a CTE so
+		// status='live', not in a trade, fee verified, not past expiry. Defined once in a CTE so
 		// the three live-order aggregates stay consistent with each other.
 		const ordersSql = `
 			WITH live AS (
 				SELECT asset, fiat_currency
 				FROM orders
 				WHERE status = 'live'
+				  AND NOT in_trade
 				  AND fee_status IN ('verified', 'verified_by_attestation')
 				  AND (expires_at IS NULL OR expires_at > NOW())
 			)

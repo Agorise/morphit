@@ -167,6 +167,9 @@ export const OP_IDS = {
 	orderReplace: 'morphit_order_replace_v1',
 	orderCancel: 'morphit_order_cancel_v1',
 	orderComplete: 'morphit_order_complete_v1',
+	/** The owner takes his order off the public orderbook while he trades on
+	 *  it, or puts it back (v1.24.18). */
+	orderInTrade: 'morphit_order_in_trade_v1',
 	feedback: 'morphit_feedback_v1',
 	feedbackResponse: 'morphit_feedback_response_v1',
 	chatMessage: 'morphit_chat_v1',

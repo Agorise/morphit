@@ -3905,3 +3905,15 @@ COMMENT ON COLUMN offline_notify_links.for_review IS
 ALTER TABLE indexer_state ADD COLUMN IF NOT EXISTS first_partner_through_block BIGINT;
 COMMENT ON COLUMN indexer_state.first_partner_through_block IS
     'Last block applied by a version that knows the first-partner review rule (v81).';
+
+-- ─── v82: orders.in_trade, in_trade_at (v1.24.18) ───
+-- The owner took his order off the public orderbook while he trades on it
+-- (morphit_order_in_trade_v1, handlers/orderInTrade.ts), or put it back. The
+-- order stays 'live': only the public lists leave it out. in_trade_at: block
+-- time of the last such op, NULL when there was none.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS in_trade BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS in_trade_at TIMESTAMPTZ;
+COMMENT ON COLUMN orders.in_trade IS
+    'The owner took this order off the public orderbook while he trades on it (v82, morphit_order_in_trade_v1).';
+COMMENT ON COLUMN orders.in_trade_at IS
+    'Block time of the last morphit_order_in_trade_v1 op on this order (v82); NULL when there was none.';

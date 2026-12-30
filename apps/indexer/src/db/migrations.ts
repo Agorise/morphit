@@ -1700,6 +1700,44 @@ ALTER TABLE indexer_state ADD COLUMN IF NOT EXISTS first_partner_through_block B
 COMMENT ON COLUMN indexer_state.first_partner_through_block IS
     'Last block applied by a version that knows the first-partner review rule (v81).';
 `
+	},
+	{
+		version: 82,
+		description:
+			'orders.in_trade and in_trade_at (v1.24.18): the owner takes his order off the public orderbook while he trades on it. Additive.',
+		sql: `
+-- ─── v82: orders.in_trade, in_trade_at (v1.24.18) ───
+-- The owner took his order off the public orderbook while he trades on it
+-- (morphit_order_in_trade_v1, handlers/orderInTrade.ts), or put it back. The
+-- order stays 'live': only the public lists leave it out. in_trade_at: block
+-- time of the last such op, NULL when there was none.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS in_trade BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS in_trade_at TIMESTAMPTZ;
+COMMENT ON COLUMN orders.in_trade IS
+    'The owner took this order off the public orderbook while he trades on it (v82, morphit_order_in_trade_v1).';
+COMMENT ON COLUMN orders.in_trade_at IS
+    'Block time of the last morphit_order_in_trade_v1 op on this order (v82); NULL when there was none.';
+`,
+		dataSteps: [
+			{
+				// Ops that reached this node before it knew them: the last one of
+				// each order still live, so its orderbook agrees with the others.
+				label: 'orders in a trade, from ops an older version did not know',
+				sql: `UPDATE orders o
+				         SET in_trade = l.in_trade, in_trade_at = l.block_time
+				        FROM (SELECT DISTINCT ON (signer, payload->>'permlink')
+				                     signer, payload->>'permlink' AS permlink, block_time,
+				                     payload->'in_trade' = 'true'::jsonb AS in_trade
+				                FROM ops
+				               WHERE op_id = 'morphit_order_in_trade_v1'
+				                 AND reject_reason = 'handler_not_implemented'
+				                 AND jsonb_typeof(payload->'in_trade') = 'boolean'
+				               ORDER BY signer, payload->>'permlink',
+				                        block_num DESC, trx_in_block DESC, op_in_trx DESC) l
+				       WHERE o.account = l.signer AND o.permlink = l.permlink
+				         AND o.status = 'live' AND l.block_time >= o.created_at`
+			}
+		]
 	}
 ];
 

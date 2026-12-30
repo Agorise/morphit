@@ -61,7 +61,11 @@ export function classifyChainReason(
 export function classifyBroadcastError(err: unknown, account: string): BroadcastErrorCopy {
 	// Human account↔identity mismatch — never a chain rejection.
 	if (err instanceof AccountBindingError) {
-		if (err.kind === 'key_not_in_authority' || err.kind === 'ambiguous')
+		// The key is on no account we can find, nor on the one named: that account
+		// got new keys (v1.24.18; it said "a different account's keys").
+		if (err.kind === 'key_not_in_authority')
+			return { key: 'keys_changed', values: { account: err.candidates[0] ?? account } };
+		if (err.kind === 'ambiguous')
 			return { key: 'wrong_account', values: { account: err.candidates[0] ?? '' } };
 		if (err.kind === 'no_account_for_key') return { key: 'no_account_for_key' };
 		return { key: 'lookup_failed' };

@@ -131,6 +131,7 @@ scenario('buildWhereClauses: empty filter → base clauses only', () => {
 		where,
 		[
 			`o.status = 'live'`,
+			`NOT o.in_trade`,
 			`o.fee_status IN ('verified', 'verified_by_attestation')`,
 			// BATCH19A-orderbook-1: filter past-expires_at orders
 			`(o.expires_at IS NULL OR o.expires_at > NOW())`
@@ -142,9 +143,9 @@ scenario('buildWhereClauses: empty filter → base clauses only', () => {
 
 scenario('buildWhereClauses: operator account adds the block-exclusion clause', () => {
 	const { where, params } = buildWhereClauses({}, 0, 'morphit');
-	assertTrue(where.length === 4, 'base clauses + block exclusion');
+	assertTrue(where.length === 5, 'base clauses + block exclusion');
 	assertTrue(
-		where[3]!.includes('operator_blocks') && where[3]!.includes("ob.state = 'blocked'"),
+		where[4]!.includes('operator_blocks') && where[4]!.includes("ob.state = 'blocked'"),
 		'block exclusion clause present'
 	);
 	assertEqual(params, ['morphit'], 'operator bound as a param');
@@ -152,17 +153,17 @@ scenario('buildWhereClauses: operator account adds the block-exclusion clause', 
 
 scenario('buildWhereClauses: empty operator account skips the block clause', () => {
 	const { where } = buildWhereClauses({}, 0, '');
-	assertTrue(where.length === 3, 'no block clause when no operator supplied');
+	assertTrue(where.length === 4, 'no block clause when no operator supplied');
 });
 
 scenario('buildWhereClauses: asset filter matches traded OR pays-with OR accepted (REST parity)', () => {
 	const { where, params } = buildWhereClauses({ asset: 'BTC' });
-	assertTrue(where.length === 4, 'four clauses (3 base + asset)');
+	assertTrue(where.length === 5, 'five clauses (4 base + asset)');
 	// v1.8.15 — broadened to match the REST orderbook.ts asset filter: an order
 	// INVOLVING the crypto (traded asset OR pay_<ticker> payment method OR
 	// barter-accepted via accepted_assets). Binds TWO params: asset + pay_<ticker>.
 	assertEqual(
-		where[3],
+		where[4],
 		'(o.asset = $1 OR EXISTS (SELECT 1 FROM unnest(o.payment_methods) pm WHERE lower(pm) = $2) OR $1 = ANY(o.accepted_assets))',
 		'asset clause (broadened)'
 	);
@@ -176,7 +177,7 @@ scenario('buildWhereClauses: side filter binds correctly (barter-aware)', () => 
 	// two-branch clause (shared cryptoFacingSideWhere) binding the requested side
 	// AND its opposite: "sell crypto" matches crypto SELL or barter BUY.
 	assertEqual(
-		where[3],
+		where[4],
 		"((o.asset <> 'BARTER' AND o.side = $1) OR (o.asset = 'BARTER' AND o.side = $2))",
 		'side clause (barter-aware)'
 	);
@@ -185,14 +186,14 @@ scenario('buildWhereClauses: side filter binds correctly (barter-aware)', () => 
 
 scenario('buildWhereClauses: fiat_currency filter binds correctly', () => {
 	const { where, params } = buildWhereClauses({ fiat_currency: 'USD' });
-	assertEqual(where[3], 'o.fiat_currency = ANY($1::text[])', 'fiat clause');
+	assertEqual(where[4], 'o.fiat_currency = ANY($1::text[])', 'fiat clause');
 	assertEqual(params, [['USD']], 'params');
 });
 
 scenario('buildWhereClauses: location_region uses ILIKE substring match', () => {
 	const { where, params } = buildWhereClauses({ location_region: 'Berl' });
 	assertTrue(
-		where[3]!.includes('ILIKE') && where[3]!.includes("ESCAPE '\\'"),
+		where[4]!.includes('ILIKE') && where[4]!.includes("ESCAPE '\\'"),
 		'ILIKE substring with escape'
 	);
 	// v1.8.15 — case-insensitive SUBSTRING (contains) match, was prefix region%,
@@ -213,7 +214,7 @@ scenario('buildWhereClauses: payment_methods splits + lowercases tokens', () => 
 	const { where, params } = buildWhereClauses({
 		payment_methods: 'PayPal, SEPA,cash  '
 	});
-	assertTrue(where[3]!.includes('EXISTS'), 'EXISTS subquery');
+	assertTrue(where[4]!.includes('EXISTS'), 'EXISTS subquery');
 	assertEqual(params, [['paypal', 'sepa', 'cash']], 'lowercased + trimmed');
 });
 
@@ -228,7 +229,7 @@ scenario('buildWhereClauses: payment_methods empty after filter → no EXISTS', 
 	const { where } = buildWhereClauses({
 		payment_methods: 'a'.repeat(50)
 	});
-	assertEqual(where.length, 3, 'no EXISTS clause (3 base only)');
+	assertEqual(where.length, 4, 'no EXISTS clause (4 base only)');
 });
 
 scenario('buildWhereClauses: min_trades > 0 adds clause', () => {
@@ -236,13 +237,13 @@ scenario('buildWhereClauses: min_trades > 0 adds clause', () => {
 	// was pinned to `COALESCE(f.c, 0)`, i.e. this scenario ENCODED the
 	// bug: a filter named min_TRADES that actually counted REVIEWS, disagreeing
 	// with the REST endpoint the stream's snapshot then overwrote.
-	assertEqual(where[3], 'COALESCE(tc.c, 0) >= $1', 'min_trades clause');
+	assertEqual(where[4], 'COALESCE(tc.c, 0) >= $1', 'min_trades clause');
 	assertEqual(params, [3], 'params');
 });
 
 scenario('buildWhereClauses: min_trades = 0 omitted', () => {
 	const { where } = buildWhereClauses({ min_trades: 0 });
-	assertEqual(where.length, 3, 'no min_trades clause (3 base only)');
+	assertEqual(where.length, 4, 'no min_trades clause (4 base only)');
 });
 
 scenario('buildWhereClauses: combined filter binds in order', () => {
@@ -257,17 +258,17 @@ scenario('buildWhereClauses: combined filter binds in order', () => {
 	// for the barter-inverse match), so every placeholder after side shifts up by
 	// one more: fiat $4→$5, min_trades $5→$6.
 	assertEqual(
-		where[3],
+		where[4],
 		'(o.asset = $1 OR EXISTS (SELECT 1 FROM unnest(o.payment_methods) pm WHERE lower(pm) = $2) OR $1 = ANY(o.accepted_assets))',
 		'asset clause (broadened)'
 	);
 	assertEqual(
-		where[4],
+		where[5],
 		"((o.asset <> 'BARTER' AND o.side = $3) OR (o.asset = 'BARTER' AND o.side = $4))",
 		'side clause (barter-aware, $3/$4)'
 	);
-	assertEqual(where[5], 'o.fiat_currency = ANY($5::text[])', 'fiat $5');
-	assertEqual(where[6], 'COALESCE(tc.c, 0) >= $6', 'min_trades $6');
+	assertEqual(where[6], 'o.fiat_currency = ANY($5::text[])', 'fiat $5');
+	assertEqual(where[7], 'COALESCE(tc.c, 0) >= $6', 'min_trades $6');
 	assertEqual(params, ['BTC', 'pay_btc', 'sell', 'buy', ['EUR'], 2], 'params in order');
 });
 
@@ -278,7 +279,7 @@ scenario('buildWhereClauses: startIndex offsets parameter numbering', () => {
 	// v1.8.15 — broadened asset clause binds two params starting at the offset,
 	// so $3 (asset) and $4 (pay_<ticker>).
 	assertEqual(
-		where[3],
+		where[4],
 		'(o.asset = $3 OR EXISTS (SELECT 1 FROM unnest(o.payment_methods) pm WHERE lower(pm) = $4) OR $3 = ANY(o.accepted_assets))',
 		'param numbering offset by startIndex'
 	);
@@ -306,6 +307,7 @@ scenario('buildWhereClauses: the watch filter never drops a base predicate', () 
 	// was live. They must ADD to the same chokepoint every other path shares.
 	const { where } = buildWhereClauses({ account: 'tester3', permlink: 'sell-btc-1' }, 0, 'morphit');
 	assertTrue(where.includes(`o.status = 'live'`), 'still live-only');
+	assertTrue(where.includes(`NOT o.in_trade`), 'still without an order its owner is trading on');
 	assertTrue(
 		where.includes(`o.fee_status IN ('verified', 'verified_by_attestation')`),
 		'still fee-verified-only — the gate that keeps unpaid orders unpublished'

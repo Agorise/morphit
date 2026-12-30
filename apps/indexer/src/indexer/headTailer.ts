@@ -83,7 +83,7 @@ import { chatEventBus } from '$indexer/chatEventBus';
 import { fastChatNotifyAllowed } from '$indexer/fastNotifyGate';
 import { reviewCitesFeePaidOrder } from '$indexer/reviewCitation';
 import { wasFastEmitted } from '$indexer/fastEmitLedger';
-import { orderbookEventBus } from '$indexer/orderbookEventBus';
+import { orderbookEventBus, type ProvisionalOrderEvent } from '$indexer/orderbookEventBus';
 import { hasProvenCounterparty } from '$indexer/chatGates';
 import { enqueueFeedbackPush } from '$indexer/feedbackPushEnqueue';
 import { enqueueChatPush } from '$indexer/chatPushEnqueue';
@@ -228,13 +228,18 @@ export function clientTagFromHeader(header: unknown): string | null {
  *  vanish from live views and reappear on the next durable pass. */
 const ORDER_CANCEL_OP_ID = 'morphit_order_cancel_v1';
 const ORDER_COMPLETE_OP_ID = 'morphit_order_complete_v1';
+/** v1.24.18: the owner takes his order off the book while he trades on it, or
+ *  puts it back. No free text and owner-signed too. Taking it off removes it
+ *  from open orderbooks at once; putting it back only ends that early removal
+ *  (the durable pass is what shows it again). */
+const ORDER_IN_TRADE_OP_ID = 'morphit_order_in_trade_v1';
 
 /** An order status transition seen at head. */
 interface LocatedOrderStatusOp {
 	/** `account/permlink` — the id shape the durable handlers pass to
 	 *  `recordOrderbookChange`, so both channels name the same order the same way. */
 	readonly orderId: string;
-	readonly kind: 'cancelled' | 'completed';
+	readonly kind: ProvisionalOrderEvent['kind'] | 'back';
 }
 
 /**
@@ -259,7 +264,9 @@ function locateOrderStatusOp(op: ChainOperation): LocatedOrderStatusOp | null {
 			? ('cancelled' as const)
 			: body.id === ORDER_COMPLETE_OP_ID
 				? ('completed' as const)
-				: null;
+				: body.id === ORDER_IN_TRADE_OP_ID
+					? ('in_trade' as const)
+					: null;
 	if (kind === null) return null;
 
 	const auths = body.required_posting_auths;
@@ -284,7 +291,10 @@ function locateOrderStatusOp(op: ChainOperation): LocatedOrderStatusOp | null {
 	// would just be a second copy to drift.
 	if (typeof permlink !== 'string' || permlink.length === 0 || permlink.length > 256) return null;
 
-	return { orderId: `${signer}/${permlink}`, kind };
+	const orderId = `${signer}/${permlink}`;
+	if (kind !== 'in_trade') return { orderId, kind };
+	if (typeof payload.in_trade !== 'boolean') return null;
+	return { orderId, kind: payload.in_trade ? 'in_trade' : 'back' };
 }
 
 /** v1.5.5 — a feedback op located in a head block, narrowed to what the fast
@@ -814,7 +824,8 @@ export class HeadTailer {
 					if (!(await this.verified(trx, owner))) {
 						continue;
 					}
-					orderbookEventBus.emitProvisional({ orderId: orderOp.orderId, kind: orderOp.kind });
+					if (orderOp.kind === 'back') orderbookEventBus.forgetInTrade(orderOp.orderId);
+					else orderbookEventBus.emitProvisional({ orderId: orderOp.orderId, kind: orderOp.kind });
 					this.emitted++;
 					continue;
 				}

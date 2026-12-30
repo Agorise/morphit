@@ -73,6 +73,7 @@ interface ConversationRow {
 	 *  the inbox card shows it beside "RE: <title>" so an old thread declares
 	 *  up-front whether the order still exists. */
 	order_status: string | null;
+	order_in_trade: boolean | null;
 	/** v1.21.17: what the order settles in, so the inbox subject is the same
 	 *  sentence as everywhere else ("… of BLURT with XMR or BTC"). Without
 	 *  them the title ended "… of BLURT with" — the settlement was empty. */
@@ -120,6 +121,7 @@ export const CONVERSATIONS_SQL = `
 				o.amount_min::text  AS order_amount_min,
 				o.amount_max::text  AS order_amount_max,
 				o.status            AS order_status,
+				o.in_trade          AS order_in_trade,
 				o.payment_methods   AS order_payment_methods,
 				o.accepted_assets   AS order_accepted_assets,
 				o.specific_barter_title AS order_specific_barter_title
@@ -201,6 +203,8 @@ export function conversationsRoute(db: Database): Hono {
 								amount_min: r.order_amount_min === null ? null : Number(r.order_amount_min),
 								amount_max: r.order_amount_max === null ? null : Number(r.order_amount_max),
 								status: r.order_status ?? 'live',
+								// v1.24.18: off the public orderbook while its owner trades on it.
+								in_trade: r.order_in_trade === true,
 								payment_methods: r.order_payment_methods ?? [],
 								accepted_assets: r.order_accepted_assets,
 								specific_barter_title: r.order_specific_barter_title

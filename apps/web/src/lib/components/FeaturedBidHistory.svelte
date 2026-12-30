@@ -68,12 +68,13 @@
 
 	function bidState(
 		b: FeaturedBidHistoryEntry
-	): 'visible' | 'outranked' | 'expired' | 'order_inactive' {
+	): 'visible' | 'outranked' | 'expired' | 'order_inactive' | 'in_trade' {
 		const now = Date.now();
 		const expires = new Date(b.expires_at).getTime();
 		if (b.order_status !== 'live') return 'order_inactive';
 		if (expires <= now) return 'expired';
-		return b.is_visible ? 'visible' : 'outranked';
+		if (b.is_visible) return 'visible';
+		return b.order_in_trade === true ? 'in_trade' : 'outranked';
 	}
 
 	function shortDate(iso: string): string {
@@ -181,7 +182,9 @@
 									? $_('feature_bid.history_state_outranked')
 									: state === 'expired'
 										? $_('feature_bid.history_state_expired')
-										: $_('feature_bid.history_state_order_inactive')}
+										: state === 'in_trade'
+											? $_('order_detail.status_in_trade')
+											: $_('feature_bid.history_state_order_inactive')}
 						</span>
 					</li>
 				{/each}

@@ -49,11 +49,18 @@ vi.mock('svelte-i18n', async (orig) => ({
 }));
 /** What the owner's app broadcast to complete an order (v1.24.11). */
 const completions = vi.hoisted(() => [] as { permlink: string; counterparty?: string }[]);
+/** What the owner's app broadcast to take an order off the book (v1.24.18). */
+const offBook = vi.hoisted(() => ({ sent: [] as [string, boolean][], fail: false }));
 vi.mock('$blurt/ops/order', async (orig) => ({
 	...((await orig()) as object),
 	broadcastOrderComplete: async (_live: unknown, permlink: string, counterparty?: string) => {
 		completions.push({ permlink, counterparty });
 		return { block_num: 1, trx_id: 'c'.repeat(40), permlink };
+	},
+	broadcastOrderInTrade: async (_live: unknown, permlink: string, inTrade: boolean) => {
+		offBook.sent.push([permlink, inTrade]);
+		if (offBook.fail) throw new Error('no network');
+		return { block_num: 1, trx_id: 'd'.repeat(40), permlink };
 	}
 }));
 vi.mock('$stores/identity', () => ({
@@ -182,6 +189,9 @@ afterEach(() => {
 	localStorage.clear();
 	sentReviews._resetSentReviewsForTests();
 	completions.length = 0;
+	offBook.sent.length = 0;
+	offBook.fail = false;
+	sessionStorage.clear();
 });
 
 function order(owner: string, status = 'live', completed: string | null = null) {
@@ -223,27 +233,38 @@ async function open(opts: {
 	me?: string;
 	status?: string;
 	completed?: string | null;
-	receipt?: 'outgoing' | 'incoming';
+	receipt?: 'outgoing' | 'incoming' | 'both';
 	side?: 'buy' | 'sell';
 	rate?: boolean;
 	rateStars?: 1 | 2 | 3 | 4 | 5 | null;
+	mark?: { in_trade: boolean; in_trade_at?: string };
 }) {
 	const me = opts.me ?? ME;
 	served = {
 		owner: opts.owner,
-		item: { ...order(opts.owner, opts.status, opts.completed ?? null), side: opts.side ?? 'sell' }
+		item: {
+			...order(opts.owner, opts.status, opts.completed ?? null),
+			side: opts.side ?? 'sell',
+			...opts.mark
+		}
 	};
 	const { mount, flushSync, unmount } = await import('svelte');
 	const { clearAllTradeStates, recordFundsSent } = await import('$lib/trades/tradeStatus');
 	clearAllTradeStates();
-	if (opts.receipt) {
+	const directions =
+		opts.receipt === 'both'
+			? (['incoming', 'outgoing'] as const)
+			: opts.receipt
+				? [opts.receipt]
+				: [];
+	for (const direction of directions) {
 		recordFundsSent({
 			orderOwner: opts.owner,
 			orderPermlink: PERMLINK,
 			peer: PEER,
 			method: 'blurt',
-			txid: 'a'.repeat(40),
-			direction: opts.receipt
+			txid: (direction === 'incoming' ? 'b' : 'a').repeat(40),
+			direction
 		});
 	}
 	const { default: ConversationView } = await import('./ConversationView.svelte');
@@ -370,6 +391,34 @@ describe('finishing a trade (v1.24.10)', () => {
 			// Nothing of this order found yet: an empty chat, still being checked.
 			expect(await page(false, [])).toBe(false);
 		});
+		it('both paid and I have rated: gone, for either side (v1.24.18)', async () => {
+			const paidAndTalked = (): void => talk([ME, PEER, ME, PEER]);
+			for (const owner of [PEER, ME]) {
+				expect(await menu({ owner, receipt: 'incoming' }, paidAndTalked)).toBe(true);
+				sentReviews.rememberSentReview({
+					reviewer: ME,
+					subject: PEER,
+					order_permlink: PERMLINK,
+					rating: 5,
+					comment: null,
+					trx_id: 'b'.repeat(40),
+					sent_at: new Date().toISOString()
+				});
+				expect(await menu({ owner, receipt: 'incoming' }, paidAndTalked)).toBe(false);
+				sentReviews._resetSentReviewsForTests();
+			}
+		});
+	});
+
+	it('the header stops saying Live once both receipts are in the chat (v1.24.18)', async () => {
+		for (const [receipt, label] of [
+			['outgoing', 'order_detail.status_live'],
+			['both', 'order_detail.status_in_trade']
+		] as const) {
+			const v = await open({ owner: PEER, receipt });
+			expect(v.target.textContent).toContain(`(${label})`);
+			v.close();
+		}
 	});
 
 	it('the seller completed and rated the buyer: "Trade complete" line, then "Rate @peer"', async () => {
@@ -783,6 +832,105 @@ describe('opened from a review reminder (v1.24.14)', () => {
 		const v = await open({ owner: PEER, rate: true });
 		await settledAfter('getFeedbackGiven', v.flushSync);
 		expect(v.heading()).toBeNull();
+		v.close();
+	});
+});
+
+describe('an order leaves the orderbook as its owner posts his receipt (v1.24.18)', () => {
+	const receipt = async (sender: string, minutesAgo = 0) => {
+		const { encodeFundsSentPayload } = await import('$lib/chat/payload');
+		chat!.onChange([
+			{
+				id: 1,
+				localSeq: 1,
+				clientTag: null,
+				text: encodeFundsSentPayload({
+					v: 1,
+					kind: 'morphit_funds_sent',
+					method: 'xmr',
+					txid: 'e'.repeat(64),
+					orderPermlink: PERMLINK
+				} as never),
+				sender,
+				state: 'confirmed',
+				createdAt: new Date(Date.now() - minutesAgo * 60_000),
+				trxId: null,
+				error: null,
+				orderPermlink: PERMLINK,
+				decryptFailed: false
+			}
+		]);
+		await drain();
+	};
+	const label = (v: { target: HTMLElement }) =>
+		/\((order_detail\.status_\w+)\)/.exec(v.target.textContent ?? '')?.[1];
+	const onBook = { in_trade: false };
+
+	it('once, and the header says so', async () => {
+		const v = await open({ owner: 'seller', me: 'seller', mark: onBook });
+		expect(label(v)).toBe('order_detail.status_live');
+		await receipt('seller');
+		v.flushSync();
+		await receipt('seller');
+		v.flushSync();
+		expect(offBook.sent).toEqual([[PERMLINK, true]]);
+		expect(label(v)).toBe('order_detail.status_in_trade');
+		expect(completions).toEqual([]);
+		v.close();
+	});
+
+	it('not by the other side’s receipt, nor by mine on another trader’s order', async () => {
+		const mine = await open({ owner: 'seller', me: 'seller', mark: onBook });
+		await receipt(PEER);
+		mine.close();
+		const theirs = await open({ owner: PEER, mark: onBook });
+		await receipt(ME);
+		theirs.close();
+		expect(offBook.sent).toEqual([]);
+	});
+
+	it('not again once he put it back after that receipt', async () => {
+		const v = await open({
+			owner: 'seller',
+			me: 'seller',
+			mark: { in_trade: false, in_trade_at: new Date(Date.now() - 60_000).toISOString() }
+		});
+		await receipt('seller', 5);
+		expect(offBook.sent).toEqual([]);
+		await receipt('seller');
+		expect(offBook.sent).toEqual([[PERMLINK, true]]);
+		v.close();
+	});
+
+	it('not when he put it back, or ended it, on another device while this chat was open', async () => {
+		const later = new Date(Date.now() + 1000).toISOString();
+		for (const [now, says] of [
+			[{ in_trade: false, in_trade_at: later }, 'order_detail.status_live'],
+			[{ in_trade: false, status: 'cancelled' }, 'order_detail.status_cancelled']
+		] as const) {
+			const v = await open({ owner: 'seller', me: 'seller', mark: onBook });
+			served!.item = { ...served!.item, ...now };
+			await receipt('seller');
+			v.flushSync();
+			expect(offBook.sent).toEqual([]);
+			expect(label(v)).toBe(says);
+			v.close();
+		}
+	});
+
+	it('a failed one is tried again, and nothing claims it left', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		offBook.fail = true;
+		const v = await open({ owner: 'seller', me: 'seller', mark: onBook });
+		await receipt('seller');
+		v.flushSync();
+		expect(label(v)).toBe('order_detail.status_live');
+		offBook.fail = false;
+		await receipt('seller');
+		v.flushSync();
+		expect(offBook.sent).toHaveLength(2);
+		expect(label(v)).toBe('order_detail.status_in_trade');
+		warn.mockRestore();
 		v.close();
 	});
 });

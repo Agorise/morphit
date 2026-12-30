@@ -13,14 +13,21 @@ let settingsReply: () => unknown = () => ({ ok: false, code: 'timeout', message:
 vi.mock('$stores/identity', async () => {
 	const { writable } = await import('svelte/store');
 	return {
-		identity: writable({ state: 'unlocked', live: { posting: { privateKey: new Uint8Array(32) } } })
+		identity: writable({
+			state: 'unlocked',
+			live: { posting: { privateKey: new Uint8Array(32), publicKey: new Uint8Array(33) } }
+		})
 	};
 });
 vi.mock('$blurt/ops/profile', () => ({ getUserBlurtAccount: () => 'alice' }));
 vi.mock('$lib/indexer/client', () => ({ getUserSettings: async () => settingsReply() }));
 vi.mock('$lib/settings/settingsCrypto', () => ({
-	decryptSettingsState: async (_k: unknown, _a: unknown, enc: string) => JSON.parse(enc)
+	/** 'locked with another key': what the old posting key encrypted. */
+	decryptSettingsState: async (_k: unknown, _a: unknown, enc: string) =>
+		enc === 'locked with another key' ? null : JSON.parse(enc)
 }));
+let standing: () => string = () => 'current';
+vi.mock('$blurt/sessionKeyStanding', () => ({ sessionKeyStanding: async () => standing() }));
 vi.mock('$blurt/ops/settings', () => ({
 	broadcastSettings: async (_live: unknown, state: { hidden: string[] }) => {
 		sent.push(state);
@@ -72,6 +79,78 @@ describe('settingsSync', () => {
 		setPreference('fiat', 'EUR');
 		await vi.advanceTimersByTimeAsync(5_000);
 		expect(sent.at(-1)?.hidden.sort()).toEqual(['scammer1', 'scammer2', 'spammer3']);
+		stop();
+	});
+
+	it('new keys (v1.24.18): what the old key locked cannot be read; settings are saved again', async () => {
+		standing = () => 'current';
+		settingsReply = () => ({ ok: true, data: { enc: 'locked with another key' } });
+		const stop = initSettingsSync();
+		await vi.advanceTimersByTimeAsync(100);
+		// What this device holds stays, and nothing goes out by itself.
+		expect([...get(hiddenAccounts)].sort()).toEqual(['scammer1', 'scammer2']);
+		await vi.advanceTimersByTimeAsync(200_000);
+		expect(sent).toEqual([]);
+		hideAccount('spammer3');
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(sent.at(-1)?.hidden.sort()).toEqual(['scammer1', 'scammer2', 'spammer3']);
+		stop();
+	});
+
+	it('…but not from a session whose own key is the old one, or while that is not known', async () => {
+		for (const answer of [
+			() => 'replaced',
+			() => 'unknown',
+			() => {
+				throw new Error('502');
+			}
+		]) {
+			standing = answer;
+			settingsReply = () => ({ ok: true, data: { enc: 'locked with another key' } });
+			const stop = initSettingsSync();
+			await vi.advanceTimersByTimeAsync(200_000);
+			hideAccount('spammer3');
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(sent).toEqual([]);
+			stop();
+		}
+	});
+
+	// Whatever is saved here stays on the chain for good, locked only with the
+	// posting key: if that ever leaks, all of it is read. So a new field is a
+	// decision: preferences and switches only, never a key, a password, an
+	// address or a link to one.
+	it('holds these fields and no others', async () => {
+		settingsReply = () => ({ ok: true, data: { enc: null } });
+		const stop = initSettingsSync();
+		await vi.advanceTimersByTimeAsync(100);
+		setPreference('fiat', 'EUR');
+		setPreference('region', 'Lisbon');
+		hideAccount('spammer3');
+		await vi.advanceTimersByTimeAsync(5_000);
+		const paths = (o: unknown, at = ''): string[] =>
+			typeof o === 'object' && o !== null && !Array.isArray(o)
+				? Object.entries(o).flatMap(([k, v]) => paths(v, at ? `${at}.${k}` : k))
+				: [at];
+		expect(paths(sent.at(-1)).sort()).toEqual([
+			'hidden',
+			'notifications.categories.chat',
+			'notifications.categories.feedback',
+			'notifications.categories.order',
+			'notifications.channels.audio',
+			'notifications.channels.native',
+			'notifications.channels.push',
+			'notifications.channels.vibrate',
+			'notifications.pushPrivacy',
+			'notifications.quietHours.enabled',
+			'notifications.quietHours.from',
+			'notifications.quietHours.to',
+			'preferences.fiat',
+			'preferences.region',
+			'privacy.crossPageTradeEvents',
+			'syndication.firstTradeAnnounce',
+			'syndication.orderBlogDefault'
+		]);
 		stop();
 	});
 

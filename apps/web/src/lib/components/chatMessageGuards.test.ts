@@ -373,3 +373,20 @@ describe('posting-key-only chat (v1.21.14): the "not verified" note says which c
 		expect(t.textContent).not.toContain('sender_unverified');
 	});
 });
+
+describe('"Show QR" (v1.24.18)', () => {
+	it('carries our QR icon, before and after it is pressed', async () => {
+		const t = await mount({
+			me: 'alice',
+			peer: 'bob',
+			orderOwner: 'bob',
+			message: msg({ text: addr(THREAD, 'btc') })
+		});
+		const qr = () =>
+			[...t.querySelectorAll('button')].filter((b) => b.querySelector('svg[data-icon="qr"]'));
+		expect(qr().map((b) => b.textContent?.trim())).toEqual(['chat.address.pill_show_qr']);
+		qr()[0]!.click();
+		await Promise.resolve();
+		expect(qr().map((b) => b.textContent?.trim())).toEqual(['chat.address.pill_hide_qr']);
+	});
+});

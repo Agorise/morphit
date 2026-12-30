@@ -122,7 +122,8 @@
 	import { blurtMovedBetween, type BlurtMoved } from '$lib/trades/chainBlurt';
 	import { ownerMayAutoComplete } from '$lib/trades/autoComplete';
 	import { autoCompleteCounterparty } from '$lib/orders/myOrdersActions';
-	import { broadcastOrderComplete } from '$blurt/ops/order';
+	import { broadcastOrderComplete, broadcastOrderInTrade } from '$blurt/ops/order';
+	import { recordInTrade, takesOffTheBook, withRecentInTrade } from '$lib/orders/inTrade';
 	import { recordComplete } from '$lib/orders/recentCompletes';
 	import { fetchAccountHistory } from '$lib/blurt/accountHistory';
 	import { formatBlurtAmount } from '$lib/orders/fee';
@@ -152,6 +153,8 @@
 		type SharedAddressFact,
 		type ThreadFact
 	} from '$lib/chat/cryptoLegs';
+	import { paidAddressCards } from '$lib/chat/paidCards';
+	import { inboxOrderPaid, orderReadsInTrade } from '$lib/chat/inboxPaid';
 	import {
 		isCheckedPaymentAsset,
 		verdictOf,
@@ -686,7 +689,7 @@
 				peerRatingOfMe = peerRatingOf(fb.data.items, peer, me, permlink);
 			}
 			if (order) {
-				orderRecord = order.item;
+				orderRecord = order.owner === me ? withRecentInTrade(order.item) : order.item;
 				orderOwner = order.owner;
 			}
 			// v1.24.11: and the chain, for a BLURT order.
@@ -738,7 +741,8 @@
 			blurtOut: chainBlurt === null && !chainMoved ? null : blurtMoved.out
 		})
 	);
-	/** "Trade complete" in the menu: not before there can be a trade. */
+	/** "Trade complete" in the menu: not before there can be a trade, nor once
+	 *  the peer is rated. */
 	const menuTradeComplete = $derived.by(() => {
 		if (orderPermlink === undefined) return false;
 		const sent = messages.filter((m) => m.state === 'broadcast' || m.state === 'confirmed');
@@ -748,7 +752,7 @@
 			orderStatus: orderRecord?.status ?? null,
 			receipt: myTrade?.receiptFromPeer === true || myTrade?.receiptFromMe === true,
 			blurtMoved: blurtMoved.in > 0 || blurtMoved.out > 0,
-			iRated: iRatedPeer,
+			iRated: iRatedPeer && !resendByHand,
 			mine,
 			theirs: sent.length - mine,
 			// Older messages of this chat may hold the other side's part of the talk.
@@ -1887,7 +1891,7 @@
 		const found = await readOrderOf(orderPermlink);
 		if (viewDestroyed) return;
 		if (found !== null) {
-			orderRecord = found.item;
+			orderRecord = found.owner === me ? withRecentInTrade(found.item) : found.item;
 			orderOwner = found.owner;
 			return;
 		}
@@ -2231,20 +2235,29 @@
 	 *     (the indexer lags ~1min), so the label never lies about a dead order. */
 	const orderStatusLabel = $derived.by(() => {
 		if (!orderRecord) return '';
-		// The trade with THIS peer (v1.21.14 full chat audit, W-H1).
-		const phase = tradeStateWith($tradeStates, orderOwner, orderPermlink, peer)?.phase;
-		const paid =
-			phase === 'paid_verified' ||
-			phase === 'released' ||
-			phase === 'completed' ||
-			orderRecord.status === 'completed';
-		if (paid) return $_('order_detail.status_paid') as string;
+		// The trade with THIS peer (v1.21.14 full chat audit, W-H1), by the inbox's own rule.
+		if (
+			inboxOrderPaid($tradeStates, peer, {
+				account: orderRecord.account,
+				permlink: orderRecord.permlink,
+				status: orderRecord.status ?? ''
+			})
+		)
+			return $_('order_detail.status_paid') as string;
 		if (orderRecord.status === 'live' && !isOrderLive(orderRecord, $nowMs)) {
 			return $_('order_detail.status_expired') as string;
 		}
 		switch (orderRecord.status) {
 			case 'live':
-				return $_('order_detail.status_live') as string;
+				return $_(
+					orderReadsInTrade($tradeStates, peer, {
+						account: orderRecord.account,
+						permlink: orderRecord.permlink,
+						...(orderRecord.in_trade !== undefined ? { in_trade: orderRecord.in_trade } : {})
+					})
+						? 'order_detail.status_in_trade'
+						: 'order_detail.status_live'
+				) as string;
 			case 'cancelled':
 				return $_('order_detail.status_cancelled') as string;
 			case 'expired':
@@ -2328,6 +2341,9 @@
 		block?: number;
 		/** When the message was sent (ms; NaN when unknown). */
 		at: number;
+		/** The message's localSeq, and whether it did not post (paidCards.ts). */
+		seq: number;
+		failed: boolean;
 	};
 	const threadMoney = $derived.by((): MoneyFact[] => {
 		const out: MoneyFact[] = [];
@@ -2343,8 +2359,12 @@
 			if (m.state === 'failed' && !waitingToSend(m) && !(mine && d.kind === 'funds_sent')) continue;
 			const order = d.payload.orderPermlink ?? m.orderPermlink ?? null;
 			const at = m.createdAt ? m.createdAt.getTime() : NaN;
+			const seq = m.localSeq;
+			const failed = m.state === 'failed' && !waitingToSend(m);
 			if (d.kind === 'address') {
 				out.push({
+					seq,
+					failed,
 					kind: 'address',
 					mine,
 					method: d.payload.method,
@@ -2356,6 +2376,8 @@
 				});
 			} else {
 				out.push({
+					seq,
+					failed,
 					kind: 'funds_sent',
 					mine,
 					method: d.payload.method,
@@ -2369,6 +2391,9 @@
 		}
 		return out;
 	});
+
+	/** The peer's address cards my receipt answers: "Sent", not "Mark as sent". */
+	const paidCards = $derived(paidAddressCards(threadMoney));
 
 	/** …for a two-leg trade. */
 	const moneyFacts = $derived(legPlan === null ? [] : threadMoney);
@@ -3294,6 +3319,49 @@
 				autoCompleteSent = false;
 			});
 	});
+	// ─── v1.24.18: my order leaves the orderbook as I post my receipt ──
+	//  Only its owner can sign an order off the book, and this is the one moment
+	//  he is surely here ($lib/orders/inTrade.ts). When the chain proves the
+	//  trade right now, it is completed instead (above), which removes it too.
+	const myReceiptAt = $derived.by((): number | null => {
+		if (!orderIsMine || orderPermlink === undefined) return null;
+		let newest: number | null = null;
+		for (const f of threadMoney) {
+			if (f.kind !== 'funds_sent' || !f.mine || !Number.isFinite(f.at)) continue;
+			if (f.orderPermlink !== null && f.orderPermlink !== orderPermlink) continue;
+			if (newest === null || f.at > newest) newest = f.at;
+		}
+		return newest;
+	});
+	let takingOff = false;
+	$effect(() => {
+		const o = orderRecord;
+		// Read before any return, or a newer receipt would not run this again.
+		const receiptAt = myReceiptAt;
+		if (o === null || ownerAutoComplete || takingOff || !$isUnlocked || $isPairedReadOnly) return;
+		if (!takesOffTheBook(o, receiptAt, Date.now())) return;
+		const live = $liveIdentity;
+		if (!live) return;
+		takingOff = true; // before the await: once
+		void (async () => {
+			// The order as it stands now: this chat may have been open since before
+			// he put it back, or completed it, on another device.
+			const found = await readOrderOf(o.permlink);
+			if (found === null || found.owner !== me) return;
+			const now = withRecentInTrade(found.item);
+			if (!viewDestroyed && orderRecord?.permlink === o.permlink) orderRecord = now;
+			if (!takesOffTheBook(now, receiptAt, Date.now())) return;
+			await broadcastOrderInTrade(live, o.permlink, true);
+			recordInTrade(o.permlink, true);
+			if (viewDestroyed) return;
+			if (orderRecord?.permlink === o.permlink) orderRecord = withRecentInTrade(orderRecord);
+			showToast($_('chat.in_trade.taken_off') as string, 'success');
+		})()
+			// Not sent: tried again at the next message or visit.
+			.catch((err: unknown) => console.warn('[chat] taking the order off the book failed', err))
+			.finally(() => (takingOff = false));
+	});
+
 	/** String form for FundsSentModal.initialAmount (empty = no seed). */
 	const payPrefillStr = $derived(payPrefillAmount !== null ? String(payPrefillAmount) : '');
 
@@ -3630,7 +3698,7 @@
 
 										<!-- v1.24.10: "Trade complete" — in a chat about an order, on both
 								     sides, whatever this device remembers, once there can be a trade
-								     (v1.24.17, offersTradeComplete). Opens the rating card: "Complete
+								     and until the peer is rated (offersTradeComplete). Opens the rating card: "Complete
 								     & rate" for the order's owner, "Rate" for the other side. -->
 										{#if menuTradeComplete}
 											<button
@@ -3952,6 +4020,7 @@
 						onRetry={handleRetry}
 						onPayNow={cardPaymentsAllowed ? handlePayNowClick : undefined}
 						onMarkSent={cardPaymentsAllowed ? handleMarkSentClick : undefined}
+						receiptSent={paidCards.has(m.localSeq)}
 						onVerifyPeer={openVerifyPeerFor}
 						{orderOwner}
 						{orderRate}

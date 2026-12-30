@@ -286,6 +286,11 @@ export interface OrderRecord {
 	 *  named in morphit_order_complete_v1 (and only stored when that pair
 	 *  cleared the provable-counterparty bar). Null/absent otherwise. */
 	readonly completed_counterparty?: string | null;
+	/** v1.24.18: the order's owner took it off the public orderbook while he
+	 *  trades on it (morphit_order_in_trade_v1), and when that last changed.
+	 *  Only /v1/orders/:account sends them; absent from older indexers. */
+	readonly in_trade?: boolean;
+	readonly in_trade_at?: string;
 	/** v1.5.5: COMPLETED-TRADE count for this order's owner — completions, not
 	 *  reviews, and both sides of a trade are credited. Distinct from the
 	 *  ratings count (`feedback_count`), which says how many RATINGS back the
@@ -480,6 +485,9 @@ export interface FeaturedBidHistoryEntry {
 	 *  bid won't appear in featured orderbook even if it would
 	 *  rank — important UX context. */
 	readonly order_status: string;
+	/** v1.24.18: its owner is trading on it, so it is off the orderbook and
+	 *  holds no featured place. Absent from older indexers. */
+	readonly order_in_trade?: boolean;
 	/** the promoted order's summary fields, so the "prior
 	 *  featured orders" modal can render a human line. All null when the order has
 	 *  since been pruned (the bid history LEFT JOINs orders). */
@@ -1315,6 +1323,8 @@ export interface ConversationOrderRef {
 	readonly payment_methods?: readonly string[];
 	readonly accepted_assets?: readonly string[] | null;
 	readonly specific_barter_title?: string | null;
+	/** v1.24.18: off the public orderbook while its owner trades on it. */
+	readonly in_trade?: boolean;
 }
 
 /** One peer the account has a chat history with. */

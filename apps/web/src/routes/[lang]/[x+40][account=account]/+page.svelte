@@ -99,7 +99,7 @@
 	import OrderCard from '$lib/components/OrderCard.svelte';
 	import PartnersLine from '$lib/components/PartnersLine.svelte';
 	import { formatOrderPriceModel } from '$lib/orders/priceModelDisplay';
-	import { isOrderLive } from '$lib/orders/orderExpiry';
+	import { isOnTheBook } from '$lib/orders/inTrade';
 	import { byTradeTimeDesc, tradeTimeOf } from '$lib/orders/tradeTime';
 	import { isUsdtNetwork, isUsdcNetwork, isDaiNetwork } from '$lib/assets/networks';
 	import { recordOrderView } from '$lib/orders/views';
@@ -632,7 +632,8 @@
 	/** Live orders sorted with the soonest-to-expire first.
 	 *
 	 *  Sort rules:
-	 *    - not-live orders are excluded — this uses isOrderLive() (status
+	 *    - not-live orders are excluded, and one whose owner is trading on it
+	 *      (isOnTheBook) — this uses isOrderLive() (status
 	 *      'live' AND expires_at in the future), NOT a bare status === 'live'
 	 *      check. The indexer keeps a stored status of 'live' until a cancel
 	 *      op or a periodic sweep and enforces expiry at QUERY TIME, so an
@@ -652,7 +653,7 @@
 	 */
 	const liveOrders = $derived.by(() => {
 		const nowMs = Date.now();
-		const live = allOrders.filter((o) => isOrderLive(o, nowMs));
+		const live = allOrders.filter((o) => isOnTheBook(o, nowMs));
 		return [...live].sort((a, b) => {
 			const aExp = a.expires_at;
 			const bExp = b.expires_at;

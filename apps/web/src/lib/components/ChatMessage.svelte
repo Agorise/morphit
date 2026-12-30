@@ -75,6 +75,7 @@
 	import UsdValue from '$components/UsdValue.svelte';
 	import { fiatFor, rateFor, type OrderFiat, type OrderRate } from '$lib/chat/orderRate';
 	import ConfirmModal from '$components/ConfirmModal.svelte';
+	import QrIcon from '$components/QrIcon.svelte';
 
 	interface Props {
 		/** v1.21.17 — the live check of a crypto-for-crypto trade's payment
@@ -135,6 +136,11 @@
 			orderPermlink?: string;
 			network?: string;
 		}) => void;
+		/** v1.24.18 — my receipt for this address card is in the chat
+		 *  (paidCards.ts): the card says "Sent". "Fix receipt" beside it opens
+		 *  the same window, for a mistyped transaction ID or a Monero key left
+		 *  out. */
+		receiptSent?: boolean;
 		/** whoami line. When true, a tiny "@sender (BLT…)"
 		 *  identity line renders above this bubble. The parent sets this
 		 *  only for the FIRST message of a same-sender run, so a burst of
@@ -184,6 +190,7 @@
 		onRetry,
 		onPayNow,
 		onMarkSent,
+		receiptSent = false,
 		onVerifyPeer,
 		orderOwner = null,
 		showWhoami = false,
@@ -1209,11 +1216,12 @@
 					<div class="flex flex-wrap items-center gap-2">
 						<button
 							type="button"
-							class="rounded-md border border-current px-2 py-1 text-xs font-semibold opacity-70 hover:opacity-100"
+							class="inline-flex items-center gap-1.5 rounded-md border border-current px-2 py-1 text-xs font-semibold opacity-70 hover:opacity-100"
 							onclick={() => (showQr = !showQr)}
 							aria-expanded={showQr}
 							aria-controls="qr-panel-{message.localSeq}"
 						>
+							<QrIcon class="h-3.5 w-3.5" />
 							{showQr ? $_('chat.address.pill_hide_qr') : $_('chat.address.pill_show_qr')}
 						</button>
 						{#if canPayNow}
@@ -1232,9 +1240,19 @@
 							</button>
 						{/if}
 						{#if canMarkSent}
+							{#if receiptSent}
+								<span
+									class="inline-flex items-center gap-1 text-xs font-semibold text-morphit-emerald"
+									data-testid="address-card-sent"
+								>
+									<span aria-hidden="true">✓</span>{$_('chat.address.sent')}
+								</span>
+							{/if}
 							<button
 								type="button"
-								class="rounded-md border-2 border-morphit-btn bg-morphit-btn px-3 py-1 text-xs font-semibold text-morphit-btn-text hover:brightness-110"
+								class={receiptSent
+									? 'py-1 text-xs underline opacity-70 hover:opacity-100'
+									: 'rounded-md border-2 border-morphit-btn bg-morphit-btn px-3 py-1 text-xs font-semibold text-morphit-btn-text hover:brightness-110'}
 								onclick={() =>
 									onMarkSent?.({
 										method: p.method as OffChainCoin,
@@ -1249,7 +1267,7 @@
 										network: p.network
 									})}
 							>
-								{$_('chat.address.mark_sent')}
+								{receiptSent ? $_('chat.address.fix_receipt') : $_('chat.address.mark_sent')}
 							</button>
 						{/if}
 					</div>

@@ -83,17 +83,21 @@ export async function getListing(input: GetListingInput): Promise<{
 	// dead listing with arbitrary `terms` reached the agent as an ordinary
 	// live listing with a deeplink: a free channel for scam or prompt-
 	// injection text. Only a listing that would be on the public orderbook
-	// (status 'live' AND a verified fee) is served; fee fields stay stripped.
+	// (status 'live', not in a trade, a verified fee) is served; fee fields stay
+	// stripped.
 	const match =
-		found !== undefined && found.status === 'live' && VERIFIED_FEE_STATUSES.has(found.fee_status)
+		found !== undefined &&
+		found.status === 'live' &&
+		found.in_trade !== true &&
+		VERIFIED_FEE_STATUSES.has(found.fee_status)
 			? found
 			: undefined;
 	if (!match) {
 		throw new Error(
 			`No live listing found for account "${input.account}" with permlink ` +
 				`"${input.permlink}" on the configured instance. The listing may ` +
-				`have been cancelled, completed or expired, its listing fee may be ` +
-				`unpaid or unverified, or it never existed on this instance.`
+				`have been cancelled, completed or expired, its owner may be in a ` +
+				`trade on it, its listing fee may be unpaid or unverified, or it never existed on this instance.`
 		);
 	}
 

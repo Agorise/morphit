@@ -2808,7 +2808,11 @@
 			<h2 class="font-display text-xl font-bold">{$_('post_order.locked.title')}</h2>
 			<p class="mt-2 text-ink-600 dark:text-ink-300">{$_('post_order.locked.body')}</p>
 			<div class="mt-4">
-				<BusyButton variant="primary" onclick={() => gotoLocale('/onboarding/import')}>
+				<BusyButton
+					variant="primary"
+					onclick={() =>
+						gotoLocale('/login?next=' + encodeURIComponent($page.url.pathname + $page.url.search))}
+				>
 					{$_('common.unlock')}
 				</BusyButton>
 			</div>

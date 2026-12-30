@@ -160,6 +160,10 @@ export const TALKED_EACH = 2;
  * as much as a review needs, or as soon as anything says a trade took place: a
  * receipt, BLURT that moved, a completed order, the other side's review.
  *
+ * (v1.24.18) And it goes once we have rated the peer: all it does is open the
+ * rating card. On 2026-12-29 it still stood there after both had paid and the
+ * review was in, looking like one more thing to do.
+ *
  * Nothing here is this device's memory alone: the messages are read from the
  * indexer, unreadable ones included. While part of that history could not be
  * read, or was not yet (a long chat is read back page by page), the option is
@@ -170,18 +174,19 @@ export function offersTradeComplete(i: {
 	readonly orderStatus: string | null;
 	readonly receipt: boolean;
 	readonly blurtMoved: boolean;
+	/** We rated the peer for this order, and no one asks us to write it again. */
 	readonly iRated: boolean;
 	/** Messages about this order that reached the chain, or a node. */
 	readonly mine: number;
 	readonly theirs: number;
 	readonly historyUnread: boolean;
 }): boolean {
+	if (i.iRated) return false;
 	return (
 		i.view.kind !== 'none' ||
 		i.orderStatus === 'completed' ||
 		i.receipt ||
 		i.blurtMoved ||
-		i.iRated ||
 		i.historyUnread ||
 		(i.mine >= TALKED_EACH && i.theirs >= TALKED_EACH)
 	);

@@ -51,6 +51,7 @@ import operatorPaymentMethod from '$indexer/handlers/operatorPaymentMethod';
 import operatorRegister from '$indexer/handlers/operatorRegister';
 import release from '$indexer/handlers/release';
 import orderComplete from '$indexer/handlers/orderComplete';
+import orderInTrade from '$indexer/handlers/orderInTrade';
 import chatFolders from '$indexer/handlers/chatFolders';
 import settings from '$indexer/handlers/settings';
 import block from '$indexer/handlers/block';
@@ -77,6 +78,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 	operatorRegister,
 	release,
 	orderComplete,
+	orderInTrade,
 	chatFolders,
 	settings,
 	block,

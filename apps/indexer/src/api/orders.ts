@@ -135,6 +135,10 @@ interface OrderRow {
 	/** v1.21.17: when a completed order was completed (block time). NULL on
 	 *  any other order. */
 	completed_at: Date | null;
+	/** v1.24.18: off the public orderbook while its owner trades on it, and when
+	 *  that last changed (handlers/orderInTrade.ts). */
+	in_trade: boolean;
+	in_trade_at: Date | null;
 	/** updated_at to the microsecond, for the cursor (see orderbook.ts). */
 	updated_at_cursor: string;
 	expires_at: Date | null;
@@ -187,6 +191,9 @@ function rowToWire(r: OrderRow) {
 		expires_at: r.expires_at === null ? null : r.expires_at.toISOString(),
 		// v1.21.17: only on a completed order — when its trade was completed.
 		...(r.completed_at ? { completed_at: r.completed_at.toISOString() } : {}),
+		// v1.24.18: off the public orderbook while its owner trades on it.
+		in_trade: r.in_trade,
+		...(r.in_trade_at ? { in_trade_at: r.in_trade_at.toISOString() } : {}),
 		// v1.20.0 (MK-H2) — present only for per-order-address BTC fees. The
 		// browser derives the address itself from the chain-pinned xpub and
 		// this index, and refuses to show it unless the two match.
@@ -233,7 +240,7 @@ const ORDER_SELECT = `SELECT o.account, o.permlink, o.side, o.asset, o.asset_net
 			          SELECT 1 FROM suspicious_reciprocity sr
 			           WHERE sr.account_a = o.account OR sr.account_b = o.account
 			        ) AS reciprocity_flagged,
-			        o.created_at, o.updated_at, o.completed_at, o.expires_at,
+			        o.created_at, o.updated_at, o.completed_at, o.in_trade, o.in_trade_at, o.expires_at,
 			        to_char(o.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS updated_at_cursor,
 			        o.btc_fee_index, o.btc_fee_address, o.btc_fee_xpub, o.btc_fee_sats::text,
 			        o.btc_fee_received_sats::text, o.btc_fee_unconfirmed_sats::text

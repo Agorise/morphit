@@ -228,6 +228,8 @@ It works like any other Morphit trade, plus two chat buttons. They show up when 
 
 You choose when you post: 1, 3, 7, 14, 30, 60 or 90 days. The default is 90 days; a free first order runs for 7 days. When the time is up, the order expires and leaves the orderbook.
 
+While you are in a trade on your own order, it is off the orderbook, so nobody else writes to you about it: this happens by itself when you mark your payment as sent in the chat. If the trade falls through, press **Put back in orderbook** in [My Orders](/my/orders).
+
 You can cancel an open order at any time, and you have 15 minutes after posting to fix mistakes (see 'Can I fix or cancel an order after posting?').
 
 When an order has expired or you cancelled it, the **Re-list this order** button in [My orders](/my/orders) fills in a new order with the same details for you to check. A re-listed order is a new order, with a new listing fee.

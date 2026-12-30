@@ -5,7 +5,7 @@
  * THE BOUNDARY THIS PINS, AND WHY IT IS NOT A SCOPE DECISION.
  *
  * The head tailer emits order status transitions it sees at the chain head,
- * ~45-63s before the durable poller applies them. It watches EXACTLY TWO op ids,
+ * ~45-63s before the durable poller applies them. It watches EXACTLY THREE op ids,
  * and the two it does NOT watch are excluded for safety reasons that are easy to
  * lose to a well-meaning "why not orders too?" patch:
  *
@@ -22,8 +22,9 @@
  *     edit would flash arbitrary content into every open orderbook.
  *
  * What remains carries no free text (cancel is `{permlink}`; complete is
- * `{permlink, counterparty}`), acts on an order already fee-verified and public,
- * and is owner-signed. Both transitions REMOVE the order from live views, so the
+ * `{permlink, counterparty}`; the v1.24.18 in-trade mark is `{permlink,
+ * in_trade}`), acts on an order already fee-verified and public,
+ * and is owner-signed. Each transition can only REMOVE the order from live views, so the
  * provisional path can only ever remove — never add. That is the property that
  * makes it unusable for spam, and it is structural rather than promised.
  *
@@ -62,7 +63,7 @@ const stream = read('apps/indexer/src/api/orderbookStream.ts');
 const bus = read('apps/indexer/src/indexer/orderbookEventBus.ts');
 const orderbook = read('apps/indexer/src/api/orderbook.ts');
 
-// ─── exactly two op ids, and only those ──────────────────────────
+// ─── exactly three op ids, and only those ──────────────────────────
 // Match DECLARATIONS (`const X_OP_ID = '...'`), not mentions — the files explain
 // at length WHY the others are excluded, and a guard that punishes documentation
 // is a guard someone deletes.
@@ -70,9 +71,10 @@ const declaredOpIds = [...tailer.matchAll(/const \w*OP_ID\s*=\s*'(morphit_[a-z_0
 	(m) => m[1]
 );
 check(
-	'the tailer declares order cancel + complete',
+	'the tailer declares order cancel + complete + in-trade',
 	declaredOpIds.includes('morphit_order_cancel_v1') &&
-		declaredOpIds.includes('morphit_order_complete_v1')
+		declaredOpIds.includes('morphit_order_complete_v1') &&
+		declaredOpIds.includes('morphit_order_in_trade_v1')
 );
 check(
 	'the tailer does NOT watch morphit_order_v1 (fee bypass)',
@@ -86,7 +88,7 @@ check(
 );
 check(
 	'no other order-ish op crept in',
-	declaredOpIds.filter((id) => id.startsWith('morphit_order')).length === 2,
+	declaredOpIds.filter((id) => id.startsWith('morphit_order')).length === 3,
 	`found: ${declaredOpIds.filter((id) => id.startsWith('morphit_order')).join(', ')}`
 );
 
@@ -106,8 +108,16 @@ check(
 // ─── provisional can only REMOVE ─────────────────────────────────
 check(
 	'the provisional event type admits only removing transitions',
-	/kind: 'cancelled' \| 'completed'/.test(bus),
+	/kind: 'cancelled' \| 'completed' \| 'in_trade';/.test(bus),
 	"anything that could ADD an order to a live view reopens the fee bypass"
+);
+const forget = /\n\tforgetInTrade\([\s\S]*?\n\t\}/.exec(bus)?.[0] ?? '';
+check(
+	'an order put back is only forgotten by the memory of removals, never announced',
+	/if \(orderOp\.kind === 'back'\) orderbookEventBus\.forgetInTrade\(/.test(tailer) &&
+		forget.includes('this.recentlyRemoved.delete(orderId)') &&
+		!/listener|emit/i.test(forget),
+	'the durable pass alone may show an order again'
 );
 const provListener = /onProvisional\(\(ev\) => \{[\s\S]*?\}\);/.exec(stream)?.[0] ?? '';
 check('the stream subscribes to the provisional channel', provListener.length > 0);

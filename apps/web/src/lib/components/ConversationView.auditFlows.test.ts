@@ -1758,7 +1758,7 @@ describe('v1.21.17: a crypto-for-crypto trade, one step at a time', () => {
 		expect(payNow()).toBe(true);
 	});
 
-	it('the buyer can record his payment again (a typo, the Monero key left out): "Mark sent" stays on the seller’s address card', async () => {
+	it('the buyer can record his payment again (a typo, the Monero key left out): the seller’s address card says "Sent", with "Fix receipt" beside it', async () => {
 		const { encodeAddressPayload, encodeFundsSentPayload } = await import('$lib/chat/payload');
 		const { recordFundsSent } = await import('$lib/trades/tradeStatus');
 		// ME buys BLURT with XMR (my order); PEER, the seller, asked for XMR.
@@ -1799,13 +1799,62 @@ describe('v1.21.17: a crypto-for-crypto trade, one step at a time', () => {
 			}
 		]);
 		await v.settle();
-		const markSent = v.button((b) => (b.textContent ?? '').trim() === 'chat.address.mark_sent');
-		expect(markSent).toBeDefined();
-		markSent!.click();
+		const named = (key: string) => v.button((b) => (b.textContent ?? '').trim() === key);
+		// v1.24.18: his receipt is there, so the card does not ask for it again.
+		expect(named('chat.address.mark_sent')).toBeUndefined();
+		expect(v.target.querySelector('[data-testid="address-card-sent"]')).not.toBeNull();
+		named('chat.address.fix_receipt')!.click();
 		v.flushSync();
 		expect(
 			v.target.querySelector('input[placeholder="chat.funds_sent.txid_placeholder"]')
 		).not.toBeNull();
+	});
+
+	it('"Mark sent" is back for an address shared after the receipt, and when the receipt did not post', async () => {
+		const { encodeAddressPayload, encodeFundsSentPayload } = await import('$lib/chat/payload');
+		const at = (min: number) => new Date(Date.UTC(2026, 9, 26, 18, min));
+		const card = (id: number, min: number) => ({
+			id,
+			sender: PEER,
+			createdAt: at(min),
+			text: encodeAddressPayload({
+				v: 1,
+				kind: 'morphit_addr',
+				method: 'xmr',
+				address: XMR_ADDR,
+				amount: '0.05',
+				orderPermlink: ORDER
+			})
+		});
+		const receipt = (id: number, min: number, state: string) => ({
+			id,
+			sender: ME,
+			state,
+			createdAt: at(min),
+			text: encodeFundsSentPayload({
+				v: 1,
+				kind: 'morphit_funds_sent',
+				method: 'xmr',
+				txid: txidN(12),
+				orderPermlink: ORDER
+			})
+		});
+		for (const [msgs, asks, sent] of [
+			[[card(1, 0), receipt(2, 5, 'confirmed')], 0, 1],
+			[[card(1, 0), receipt(2, 5, 'pending')], 0, 1],
+			[[card(1, 0), receipt(2, 5, 'confirmed'), card(3, 9)], 1, 1],
+			[[card(1, 0), receipt(2, 5, 'failed')], 1, 0]
+		] as const) {
+			const v = await render(ME, 'buy', 'BLURT');
+			await v.push([...msgs]);
+			await v.settle();
+			const buttons = [...v.target.querySelectorAll('button')].filter(
+				(b) => (b.textContent ?? '').trim() === 'chat.address.mark_sent'
+			);
+			expect(buttons).toHaveLength(asks);
+			expect(v.target.querySelectorAll('[data-testid="address-card-sent"]')).toHaveLength(sent);
+			v.destroy();
+		}
 	});
 
 	it('a receipt too long for one chat message (a Monero key in many parts) is refused before sending, saying why', async () => {

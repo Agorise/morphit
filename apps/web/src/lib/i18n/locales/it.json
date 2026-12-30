@@ -559,6 +559,8 @@
 			"xmr_jitter_explain": "Aggiunge un importo minuscolo casuale (meno di ~0,0002 $) per rendere unico questo trasferimento sulla blockchain Monero. Sventa gli attacchi di correlazione \"stesso importo\". Consigliato.",
 			"xmr_jitter_will_send": "L'acquirente invierà esattamente:",
 			"mark_sent": "Segna come inviato",
+			"sent": "Inviato",
+			"fix_receipt": "Correggi la ricevuta",
 			"send_failed": "Non siamo riusciti a inviare l'indirizzo. Riprova.",
 			"xmr_jitter_send_exact_hint": "Dì al wallet dell'acquirente di inviare esattamente questo importo, inclusi i decimali lunghi.",
 			"xmr_jitter_off_warning_heading": "Privacy ridotta",
@@ -922,6 +924,9 @@
 			"blurt_sent_ask": "Quando hai ricevuto ciò che ti spettava, valuta @{peer}.",
 			"auto_completed": "La chain mostra che sei stato pagato, quindi il tuo ordine è segnato come completato con @{peer}."
 		},
+		"in_trade": {
+			"taken_off": "Il tuo ordine è fuori dall'orderbook mentre fai l'operazione. Puoi rimetterlo da I tuoi ordini."
+		},
 		"low_blurt": {
 			"left": "{n, plural, one {Ti resta BLURT per circa # messaggio.} other {Ti resta BLURT per circa # messaggi.}}",
 			"none_left": "Non ti resta abbastanza BLURT per inviare un messaggio.",
@@ -1020,6 +1025,7 @@
 			"rejected": "Pubblicazione rifiutata dalla rete: {reason}",
 			"key_mismatch": "L'identità sbloccata non è autorizzata a pubblicare per @{account}. Assicurati che sia sbloccato l'account corretto e che il nome account memorizzato corrisponda, poi riprova.",
 			"wrong_account": "Questa scheda ha effettuato l'accesso con le chiavi di un account diverso da quello che {brand} crede tu stia usando. Nulla è stato trasmesso. Ricarica questa pagina, oppure esci da {brand} nelle altre schede, e riprova.",
+			"keys_changed": "Non è stato inviato nulla: la chiave con cui hai effettuato l'accesso non è di @{account}. Se l'account ha nuove chiavi, accedi con le nuove 12 parole o con la nuova chiave di posting. Altrimenti ricarica questa pagina e riprova.",
 			"no_account_for_key": "La chiave di questa sessione non controlla alcun account sulla blockchain. Nulla è stato trasmesso. Esci e rientra con la chiave corretta.",
 			"lookup_failed": "{brand} non è riuscito a contattare il suo indexer per verificare quale account controlla questa chiave, quindi non ha trasmesso nulla. Controlla la connessione e riprova.",
 			"unreachable": "Impossibile raggiungere {brand} — o {brand} non ha potuto raggiungere la rete Blurt. Potrebbe essere offline, ancora in sincronizzazione, o la sua connessione alla catena potrebbe essere bloccata (alcune reti o paesi la filtrano). Assicurati che la tua istanza sia online e possa raggiungere la rete, poi riprova. (Dettagli: {detail})",
@@ -1275,6 +1281,8 @@
 				"morphit_order": "Annuncio pubblicato",
 				"morphit_order_replace": "Annuncio modificato",
 				"morphit_order_cancel": "Annuncio annullato",
+				"morphit_order_complete": "Ordine completato",
+				"morphit_order_in_trade": "Ordine in trattativa",
 				"morphit_feedback": "Recensione",
 				"morphit_feedback_response": "Risposta alla recensione",
 				"morphit_chat": "Messaggio chat",
@@ -1378,7 +1386,7 @@
 			},
 			"order_timeouts": {
 				"q": "Per quanto tempo restano aperti gli ordini?",
-				"a": "Scegli tu quando pubblichi: 1, 3, 7, 14, 30, 60 o 90 giorni. L'impostazione predefinita è 90 giorni; un primo ordine gratuito dura 7 giorni. Allo scadere del tempo l'ordine scade ed esce dal book degli ordini.\n\nPuoi cancellare un ordine aperto in qualsiasi momento, e hai 15 minuti dopo la pubblicazione per correggere errori (vedi 'Posso correggere o cancellare un ordine dopo averlo pubblicato?').\n\nQuando un ordine è scaduto o lo hai cancellato, il pulsante **Ripubblica ordine** in [I miei ordini](/my/orders) compila per te un nuovo ordine con gli stessi dettagli da controllare. Un ordine ripubblicato è un nuovo ordine, con una nuova commissione di pubblicazione.\n\nQuanto dura lo scambio vero e proprio dipende da te e dal tuo partner di scambio. {brand} non fissa scadenze; ve le accordate nella chat."
+				"a": "Scegli tu quando pubblichi: 1, 3, 7, 14, 30, 60 o 90 giorni. L'impostazione predefinita è 90 giorni; un primo ordine gratuito dura 7 giorni. Allo scadere del tempo l'ordine scade ed esce dal book degli ordini.\n\nMentre fai un'operazione sul tuo ordine, questo esce dal book degli ordini, così nessun altro ti scrive per quell'ordine: succede da solo quando segni il tuo pagamento come inviato nella chat. Se l'operazione non va a buon fine, premi **Rimetti nell'orderbook** in [I miei ordini](/my/orders).\n\nPuoi cancellare un ordine aperto in qualsiasi momento, e hai 15 minuti dopo la pubblicazione per correggere errori (vedi 'Posso correggere o cancellare un ordine dopo averlo pubblicato?').\n\nQuando un ordine è scaduto o lo hai cancellato, il pulsante **Ripubblica ordine** in [I miei ordini](/my/orders) compila per te un nuovo ordine con gli stessi dettagli da controllare. Un ordine ripubblicato è un nuovo ordine, con una nuova commissione di pubblicazione.\n\nQuanto dura lo scambio vero e proprio dipende da te e dal tuo partner di scambio. {brand} non fissa scadenze; ve le accordate nella chat."
 			},
 			"order_editing": {
 				"q": "Posso correggere o cancellare un ordine dopo averlo pubblicato?",
@@ -2629,6 +2637,8 @@
 			"not_visible_orderbook": "Non visibile nel book ordini",
 			"state_completed": "Completato",
 			"action_complete": "Segna come completato",
+			"action_put_back": "Rimetti nell'orderbook",
+			"in_trade_hint": "Fuori dall'orderbook mentre fai l'operazione. Se non va a buon fine, rimettilo.",
 			"feedback_no_counterparty": "Ancora nessuna chat con una controparte",
 			"posting": "Pubblicazione…",
 			"feature_arming_hint": "Disponibile appena il tuo ordine è attivo",
@@ -3030,6 +3040,8 @@
 		"fee_missing": "Commissione non ancora ricevuta",
 		"fee_reused": "Commissione già utilizzata per un'altra inserzione",
 		"status_live": "Attivo",
+		"status_in_trade": "In trattativa",
+		"in_trade_notice": "@{account} sta concludendo un'operazione su questo ordine, quindi ora non è aperto ad altri. Potrebbe tornare nell'orderbook se l'operazione non va a buon fine.",
 		"status_cancelled": "Annullato",
 		"status_expired": "Scaduto",
 		"status_paid": "Pagato",
@@ -3869,7 +3881,7 @@
 		"heading": "Privacy e Termini",
 		"privacy_heading": "Privacy",
 		"privacy_body_1": "{brand} funziona nel tuo browser. Le tue chiavi vengono generate sul tuo dispositivo e non lo lasciano mai. {brand} non raccoglie nulla su di te. Scegli un nome utente facile da ricordare, tutto qui.",
-		"privacy_body_2": "Ogni offerta che pubblichi — insieme ai feedback e alle recensioni che lasci e ricevi — è pubblica sulla blockchain, per costruire reputazione, per memoria e per le tue ricerche sugli altri trader.",
+		"privacy_body_2": "Ogni offerta che pubblichi — insieme ai feedback e alle recensioni che lasci e ricevi — è pubblica sulla blockchain, per costruire reputazione, per memoria e per le tue ricerche sugli altri trader. È pubblico anche se un ordine è in trattativa, ma mai con chi.",
 		"privacy_body_protected": "Al contrario, le tue conversazioni in chat restano private al 100%. I messaggi diretti tra trader sono cifrati end-to-end: risiedono sulla blockchain solo come testo cifrato che possono leggere soltanto tu e la tua controparte, mai l'operatore, gli indicizzatori o chiunque altro osservi la catena. {brand} inoltre non raccoglie alcun nome, e-mail, telefono o documento d'identità, e i dati di pagamento che scambi (come un indirizzo di ricezione) viaggiano attraverso quel canale cifrato anziché nel registro ordini pubblico.",
 		"privacy_body_3": "Ti incoraggiamo a usare una VPN, Tor, I2P, ENS o Lokinet quando accedi a {brand} — qualsiasi cosa che nasconda il tuo IP al server con cui parli è una buona idea. Non rileviamo l'impronta del tuo browser, non ti profiliamo, e progettiamo esplicitamente le nostre difese contro gli abusi in modo che non puniscano gli utenti attenti alla privacy. I nostri limiti di frequenza sono grossolani (pochi registrazioni per utente al giorno) e facilmente aggirabili ruotando VPN — è un compromesso cosciente. Preferiamo accettare più abusi che far sentire a disagio gli utenti che rispettano la propria privacy. Se una difesa richiedesse di tracciarti per funzionare, non la implementiamo.",
 		"privacy_body_zero_clearnet_link": "Andiamo oltre l'incoraggiare la privacy.",
@@ -5213,6 +5225,12 @@
 		"heading": "Quasi pronto",
 		"body": "Hai effettuato l'accesso, ma non hai ancora un nome account. Aggiungine uno per iniziare a fare trading e pubblicare; fino ad allora puoi dare un'occhiata.",
 		"cta": "Completa la configurazione"
+	},
+	"keys_changed": {
+		"heading": "@{account} ha nuove chiavi",
+		"body": "Quelle con cui hai effettuato l'accesso qui non funzionano più. Accedi con le tue nuove 12 parole o con la tua nuova chiave di posting. Se non hai creato tu nuove chiavi, l'ha fatto qualcun altro.",
+		"cta": "Accedi con le nuove chiavi",
+		"hint": "Se l'account ha nuove chiavi, usa le nuove 12 parole o la nuova chiave di posting."
 	},
 	"order_title": {
 		"buy_min": "Compro almeno {amount} {fiat} di {asset} con {settlement}",

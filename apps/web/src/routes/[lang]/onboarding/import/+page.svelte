@@ -1028,9 +1028,9 @@
 				return;
 			}
 			if (verdict.kind === 'not-on-account') {
-				errorMsg = $_('onboarding.import.posting_only.error.key_not_on_account', {
+				errorMsg = `${$_('onboarding.import.posting_only.error.key_not_on_account', {
 					values: { account: verdict.account }
-				});
+				})} ${$_('keys_changed.hint')}`;
 				wifKeyInvalid = true;
 				// Same rationale as wrong-role: clear the WIF, keep
 				// account name + passwords.  The user pasted a key
@@ -1537,7 +1537,7 @@
 								: 'text-ink-500 dark:text-ink-400'}"
 						>
 							{manualAccountStatus === 'invalid'
-								? $_('onboarding.import.posting_only.manual_account_invalid')
+								? `${$_('onboarding.import.posting_only.manual_account_invalid')} ${$_('keys_changed.hint')}`
 								: accountFieldSlow
 									? $_('onboarding.import.posting_only.manual_account_hint_slow')
 									: $_('onboarding.import.posting_only.manual_account_hint')}

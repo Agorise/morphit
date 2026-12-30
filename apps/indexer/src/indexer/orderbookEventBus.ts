@@ -61,8 +61,9 @@ export type OrderbookListener = (orderId: string) => void;
 export interface ProvisionalOrderEvent {
 	/** `account/permlink` — the same order id shape the durable channel uses. */
 	readonly orderId: string;
-	/** The transition seen at head. Both remove the order from live views. */
-	readonly kind: 'cancelled' | 'completed';
+	/** The transition seen at head. Each removes the order from live views
+	 *  ('in_trade', v1.24.18: its owner is trading on it, orderInTrade.ts). */
+	readonly kind: 'cancelled' | 'completed' | 'in_trade';
 }
 
 export type ProvisionalOrderListener = (event: ProvisionalOrderEvent) => void;
@@ -92,9 +93,12 @@ const RECENTLY_REMOVED_TTL_MS = 90_000;
 class OrderbookEventBus {
 	private readonly listeners: Set<OrderbookListener> = new Set();
 	private readonly provisionalListeners: Set<ProvisionalOrderListener> = new Set();
-	/** orderId → epoch-ms expiry. Populated by emitProvisional; read by
+	/** orderId → epoch-ms expiry and why. Populated by emitProvisional; read by
 	 *  isRecentlyRemoved. See RECENTLY_REMOVED_TTL_MS. */
-	private readonly recentlyRemoved: Map<string, number> = new Map();
+	private readonly recentlyRemoved: Map<
+		string,
+		{ readonly expiry: number; readonly kind: ProvisionalOrderEvent['kind'] }
+	> = new Map();
 
 	/** Subscribe a listener.  Returns an unsubscribe function;
 	 *  the SSE handler calls it on connection close. */
@@ -143,7 +147,13 @@ class OrderbookEventBus {
 	emitProvisional(event: ProvisionalOrderEvent): void {
 		// Remember it so a fresh snapshot skips this order until the durable
 		// poller catches up (see RECENTLY_REMOVED_TTL_MS).
-		this.recentlyRemoved.set(event.orderId, Date.now() + RECENTLY_REMOVED_TTL_MS);
+		// An order that ended stays ended: a later 'in_trade' does not change why.
+		const before = this.recentlyRemoved.get(event.orderId)?.kind;
+		const kind = event.kind === 'in_trade' && before !== undefined ? before : event.kind;
+		this.recentlyRemoved.set(event.orderId, {
+			expiry: Date.now() + RECENTLY_REMOVED_TTL_MS,
+			kind
+		});
 		const snapshot = Array.from(this.provisionalListeners);
 		for (const listener of snapshot) {
 			try {
@@ -155,6 +165,14 @@ class OrderbookEventBus {
 		}
 	}
 
+	/** The owner put his order back (v1.24.18): stop holding it out of fresh
+	 *  snapshots. Only for one taken off for a trade: a cancelled or completed
+	 *  order does not come back. */
+	forgetInTrade(orderId: string): void {
+		if (this.recentlyRemoved.get(orderId)?.kind === 'in_trade')
+			this.recentlyRemoved.delete(orderId);
+	}
+
 	/** True if `orderId` was provisionally removed within the last
 	 *  RECENTLY_REMOVED_TTL_MS. Prunes expired entries on every call, which
 	 *  also bounds the map (each entry lives at most the TTL). The orderbook
@@ -162,10 +180,10 @@ class OrderbookEventBus {
 	 *  order the durable table hasn't caught up on yet. */
 	isRecentlyRemoved(orderId: string): boolean {
 		const now = Date.now();
-		for (const [id, expiry] of this.recentlyRemoved) {
+		for (const [id, { expiry }] of this.recentlyRemoved) {
 			if (expiry <= now) this.recentlyRemoved.delete(id);
 		}
-		const expiry = this.recentlyRemoved.get(orderId);
+		const expiry = this.recentlyRemoved.get(orderId)?.expiry;
 		return expiry !== undefined && expiry > now;
 	}
 

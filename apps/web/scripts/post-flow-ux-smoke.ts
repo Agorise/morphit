@@ -88,7 +88,7 @@ check(
 	/const featuringTarget = \$derived\.by\(\(\) => \{[\s\S]{0,200}items\.find\(\(x\) => x\.permlink === featuringPermlink\)/.test(
 		orders
 	) &&
-		/if \(o === null \|\| !featureFormOpenable\(o, isLive\(o\), paidPermlinks\.has\(o\.permlink\)\)\) return;\s*untrack\(\(\) => \{\s*featuringHandled = true;\s*if \(pendingFeaturePermlink !== null\) return;\s*pendingFeaturePermlink = o\.permlink;\s*void ensureFeatureRateFetched\(\);\s*scrollToFeatureForm\(o\.permlink\);/.test(
+		/if \(o === null \|\| !featureFormOpenable\(o, isOnTheBook\(o, nowMs\), paidPermlinks\.has\(o\.permlink\)\)\) return;\s*untrack\(\(\) => \{\s*featuringHandled = true;\s*if \(pendingFeaturePermlink !== null\) return;\s*pendingFeaturePermlink = o\.permlink;\s*void ensureFeatureRateFetched\(\);\s*scrollToFeatureForm\(o\.permlink\);/.test(
 			orders
 		)
 );
@@ -103,7 +103,7 @@ check(
 );
 check(
 	'my orders: the #feature= hand-off uses the same check',
-	/if \(action\.kind === 'feature'\) \{\s*if \(featureFormOpenable\(o, isLive\(o\), paidPermlinks\.has\(o\.permlink\)\)\) \{/.test(
+	/if \(action\.kind === 'feature'\) \{\s*if \(featureFormOpenable\(o, isOnTheBook\(o, nowMs\), paidPermlinks\.has\(o\.permlink\)\)\) \{/.test(
 		orders
 	)
 );

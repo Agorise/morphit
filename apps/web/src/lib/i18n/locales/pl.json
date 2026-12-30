@@ -559,6 +559,8 @@
 			"xmr_jitter_explain": "Dodaje maleńką losową kwotę (mniej niż ~0,0002 $), aby ten transfer był unikalny w łańcuchu Monero. Udaremnia ataki korelacji \"ta sama kwota\". Zalecane.",
 			"xmr_jitter_will_send": "Kupujący wyśle dokładnie:",
 			"mark_sent": "Oznacz jako wysłane",
+			"sent": "Wysłano",
+			"fix_receipt": "Popraw potwierdzenie",
 			"send_failed": "Nie udało się wysłać adresu. Spróbuj ponownie.",
 			"xmr_jitter_send_exact_hint": "Powiedz portfelowi kupującego, aby wysłał dokładnie tę kwotę, łącznie z długimi miejscami po przecinku.",
 			"xmr_jitter_off_warning_heading": "Prywatność zmniejszona",
@@ -922,6 +924,9 @@
 			"blurt_sent_ask": "Gdy dostaniesz to, co ci się należy, oceń @{peer}.",
 			"auto_completed": "Łańcuch pokazuje, że otrzymałeś zapłatę, więc twoje zlecenie jest oznaczone jako zakończone z @{peer}."
 		},
+		"in_trade": {
+			"taken_off": "Twoje zlecenie jest poza orderbookiem na czas transakcji. Możesz je przywrócić w sekcji Twoje zlecenia."
+		},
 		"low_blurt": {
 			"left": "{n, plural, one {BLURT wystarczy jeszcze na około # wiadomość.} few {BLURT wystarczy jeszcze na około # wiadomości.} many {BLURT wystarczy jeszcze na około # wiadomości.} other {BLURT wystarczy jeszcze na około # wiadomości.}}",
 			"none_left": "Nie masz już dość BLURT, żeby wysłać wiadomość.",
@@ -1020,6 +1025,7 @@
 			"rejected": "Sieć odrzuciła publikację: {reason}",
 			"key_mismatch": "Odblokowana tożsamość nie jest uprawniona do publikowania dla @{account}. Upewnij się, że odblokowane jest właściwe konto, a zapisana nazwa konta do niego pasuje, a potem spróbuj ponownie.",
 			"wrong_account": "Ta karta jest zalogowana kluczami innego konta niż to, którego według {brand} używasz. Nic nie zostało rozgłoszone. Odśwież tę stronę albo wyloguj się z {brand} w pozostałych kartach i spróbuj ponownie.",
+			"keys_changed": "Nic nie zostało wysłane: klucz, którym się zalogowano, nie należy do @{account}. Jeśli konto ma nowe klucze, zaloguj się nowymi 12 słowami albo nowym kluczem posting. Jeśli nie, odśwież tę stronę i spróbuj ponownie.",
 			"no_account_for_key": "Klucz w tej sesji nie kontroluje żadnego konta na blockchainie. Nic nie zostało rozgłoszone. Wyloguj się i zaloguj właściwym kluczem.",
 			"lookup_failed": "{brand} nie mógł połączyć się ze swoim indekserem, aby sprawdzić, jakim kontem zarządza ten klucz, więc nic nie rozgłosił. Sprawdź połączenie i spróbuj ponownie.",
 			"unreachable": "Nie udało się połączyć z {brand|Morphitem} — lub serwis {brand} nie mógł połączyć się z siecią Blurt. Serwis może być offline, wciąż się synchronizować, albo jego połączenie z łańcuchem jest blokowane (niektóre sieci lub kraje je filtrują). Upewnij się, że instancja jest online i ma dostęp do sieci, i spróbuj ponownie. (Szczegóły: {detail})",
@@ -1275,6 +1281,8 @@
 				"morphit_order": "Opublikowane zlecenie",
 				"morphit_order_replace": "Edytowane zlecenie",
 				"morphit_order_cancel": "Anulowane zlecenie",
+				"morphit_order_complete": "Zlecenie zakończone",
+				"morphit_order_in_trade": "Zlecenie w trakcie transakcji",
 				"morphit_feedback": "Opinia",
 				"morphit_feedback_response": "Odpowiedź na opinię",
 				"morphit_chat": "Wiadomość czatu",
@@ -1378,7 +1386,7 @@
 			},
 			"order_timeouts": {
 				"q": "Jak długo zlecenia pozostają otwarte?",
-				"a": "Wybierasz przy publikacji: 1, 3, 7, 14, 30, 60 lub 90 dni. Domyślnie 90 dni; darmowe pierwsze zlecenie trwa 7 dni. Gdy czas minie, zlecenie wygasa i znika z księgi zleceń.\n\nOtwarte zlecenie możesz anulować w każdej chwili, a na poprawienie błędów masz 15 minut od publikacji (zobacz „Czy mogę poprawić lub anulować zlecenie po publikacji?”).\n\nGdy zlecenie wygasło albo je anulowałeś, przycisk **Opublikuj ponownie** w [Moje zlecenia](/my/orders) wypełni nowe zlecenie tymi samymi danymi do sprawdzenia. Ponownie opublikowane zlecenie to nowe zlecenie, z nową opłatą za ogłoszenie.\n\nIle trwa sama transakcja, zależy od ciebie i twojego partnera transakcji. {brand} nie wyznacza terminu; ustalacie go na czacie."
+				"a": "Wybierasz przy publikacji: 1, 3, 7, 14, 30, 60 lub 90 dni. Domyślnie 90 dni; darmowe pierwsze zlecenie trwa 7 dni. Gdy czas minie, zlecenie wygasa i znika z księgi zleceń.\n\nGdy prowadzisz transakcję na własnym zleceniu, znika ono z księgi zleceń, żeby nikt inny do ciebie w tej sprawie nie pisał: dzieje się to samo, gdy oznaczysz na czacie swoją płatność jako wysłaną. Jeśli transakcja nie dojdzie do skutku, kliknij **Przywróć do orderbooka** w [Moich zleceniach](/my/orders).\n\nOtwarte zlecenie możesz anulować w każdej chwili, a na poprawienie błędów masz 15 minut od publikacji (zobacz „Czy mogę poprawić lub anulować zlecenie po publikacji?”).\n\nGdy zlecenie wygasło albo je anulowałeś, przycisk **Opublikuj ponownie** w [Moje zlecenia](/my/orders) wypełni nowe zlecenie tymi samymi danymi do sprawdzenia. Ponownie opublikowane zlecenie to nowe zlecenie, z nową opłatą za ogłoszenie.\n\nIle trwa sama transakcja, zależy od ciebie i twojego partnera transakcji. {brand} nie wyznacza terminu; ustalacie go na czacie."
 			},
 			"order_editing": {
 				"q": "Czy mogę poprawić lub anulować zlecenie po publikacji?",
@@ -2629,6 +2637,8 @@
 			"not_visible_orderbook": "Niewidoczne w księdze zleceń",
 			"state_completed": "Zakończone",
 			"action_complete": "Oznacz jako zakończone",
+			"action_put_back": "Przywróć do orderbooka",
+			"in_trade_hint": "Poza orderbookiem na czas transakcji. Jeśli nie dojdzie do skutku, przywróć je.",
 			"feedback_no_counterparty": "Nie było jeszcze żadnych czatów z kontrahentem",
 			"posting": "Publikowanie…",
 			"feature_arming_hint": "Dostępne, gdy tylko Twoje zlecenie będzie aktywne",
@@ -3030,6 +3040,8 @@
 		"fee_missing": "Opłata jeszcze nieotrzymana",
 		"fee_reused": "Opłata już wykorzystana w innej ofercie",
 		"status_live": "Aktywne",
+		"status_in_trade": "W trakcie transakcji",
+		"in_trade_notice": "@{account} prowadzi teraz transakcję na tym zleceniu, więc nie jest ono otwarte dla innych. Może wrócić do orderbooka, jeśli transakcja nie dojdzie do skutku.",
 		"status_cancelled": "Anulowane",
 		"status_expired": "Wygasłe",
 		"status_paid": "Opłacone",
@@ -3869,7 +3881,7 @@
 		"heading": "Prywatność i warunki",
 		"privacy_heading": "Prywatność",
 		"privacy_body_1": "{brand} działa w Twojej przeglądarce. Twoje klucze są generowane na Twoim urządzeniu i nigdy go nie opuszczają. {brand} nie zbiera o Tobie niczego. Wybierz łatwą do zapamiętania nazwę użytkownika i tyle.",
-		"privacy_body_2": "Każda oferta, którą publikujesz — wraz z opiniami i recenzjami, które wystawiasz i otrzymujesz — jest publiczna w blockchainie, dla budowania reputacji, dla potomności i dla twojego własnego sprawdzania innych traderów.",
+		"privacy_body_2": "Każda oferta, którą publikujesz — wraz z opiniami i recenzjami, które wystawiasz i otrzymujesz — jest publiczna w blockchainie, dla budowania reputacji, dla potomności i dla twojego własnego sprawdzania innych traderów. Publiczne jest też to, że zlecenie jest w trakcie transakcji, ale nigdy z kim.",
 		"privacy_body_protected": "Z kolei Twoje rozmowy na czacie pozostają w 100% prywatne. Wiadomości bezpośrednie między handlującymi są szyfrowane end-to-end — na blockchainie istnieją wyłącznie jako szyfrogram, który mogą odczytać tylko Ty i Twój partner transakcji, nigdy operator, indeksery ani nikt inny obserwujący łańcuch. {brand} nie zbiera też żadnego imienia, adresu e-mail, telefonu ani dokumentu tożsamości, a dane płatnicze, które wymieniasz (takie jak adres odbioru), przechodzą przez ten szyfrowany kanał, a nie przez publiczną księgę zleceń.",
 		"privacy_body_3": "Zachęcamy do korzystania z VPN, Tor, I2P, ENS lub Lokinet podczas dostępu do {brand} — wszystko, co ukrywa twój adres IP przed serwerem, z którym rozmawiasz, jest dobrym pomysłem. Nie pobieramy odcisku palca twojej przeglądarki, nie profilujemy cię, i wprost projektujemy nasze mechanizmy obrony przed nadużyciami tak, aby nie karały użytkowników dbających o prywatność. Nasze limity są prymitywne (kilka rejestracji na użytkownika dziennie) i łatwo je obejść rotacją VPN — to świadomy kompromis. Wolimy akceptować więcej nadużyć niż sprawiać, by użytkownicy szanujący prywatność czuli się niemile widziani. Jeśli obrona wymagałaby śledzenia cię, żeby działać, nie wdrażamy jej.",
 		"privacy_body_zero_clearnet_link": "Idziemy dalej niż samo zachęcanie do prywatności.",
@@ -5213,6 +5225,12 @@
 		"heading": "Prawie gotowe",
 		"body": "Jesteś zalogowany, ale nie masz jeszcze nazwy konta. Dodaj ją, aby zacząć handlować i publikować — do tego czasu możesz przeglądać.",
 		"cta": "Dokończ konfigurację"
+	},
+	"keys_changed": {
+		"heading": "@{account} ma nowe klucze",
+		"body": "Te, którymi się zalogowano, już tu nie działają. Zaloguj się nowymi 12 słowami albo nowym kluczem posting. Jeśli to nie Ty utworzyłeś nowe klucze, zrobił to ktoś inny.",
+		"cta": "Zaloguj się nowymi kluczami",
+		"hint": "Jeśli konto ma nowe klucze, użyj nowych 12 słów albo nowego klucza posting."
 	},
 	"order_title": {
 		"buy_min": "Kupuję co najmniej {amount} {fiat} {asset}, płacąc {settlement}",

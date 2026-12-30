@@ -196,6 +196,8 @@ export function buildWhereClauses(
 ): { where: string[]; params: unknown[] } {
 	const where: string[] = [
 		`o.status = 'live'`,
+		// v1.24.18: its owner is trading on it (handlers/orderInTrade.ts).
+		`NOT o.in_trade`,
 		`o.fee_status IN ('verified', 'verified_by_attestation')`,
 		// BATCH19A-orderbook-1 (2026-05-02 audit): exclude
 		// past-expires_at orders.  See orderbook.ts and audit

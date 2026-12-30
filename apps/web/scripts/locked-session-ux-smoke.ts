@@ -129,8 +129,8 @@ check(
 	(login.match(/\u{1F510}/gu) || []).length >= 2
 );
 check(
-	'the QR icon svg renders on BOTH the welcome-back and import-needed phone buttons',
-	(login.match(/viewBox="-1 -1 2002 2002"/g) || []).length >= 2
+	'the QR icon renders on BOTH the welcome-back and import-needed phone buttons',
+	(login.match(/<QrIcon /g) || []).length >= 2
 );
 
 // ── 4. common.unlock locale key exists ───────────────────────────────────────
@@ -147,6 +147,19 @@ check(
 );
 
 console.log('');
+// ── Every page's own "Unlock" asks for the password, then comes back (v1.24.18) ──
+// Posting, editing and My orders sent a locked person to the 12-words import
+// page instead, under a text that says "Enter your password".
+for (const page of [['post'], ['post', 'edit', '[permlink]'], ['my', 'orders']]) {
+	const src = read('src', 'routes', '[lang]', ...page, '+page.svelte');
+	check(
+		`/${page.join('/')}: its Unlock button leads to the password page and back`,
+		/gotoLocale\('\/login\?next=' \+ encodeURIComponent\(\$page\.url\.pathname \+ \$page\.url\.search\)\)\s*\}\s*>\s*\{\$_\('common\.unlock'\)\}/.test(
+			src
+		)
+	);
+}
+
 if (failures === 0) {
 	console.log(`✓ all ${checks} locked-session-ux scenarios passed`);
 	process.exit(0);

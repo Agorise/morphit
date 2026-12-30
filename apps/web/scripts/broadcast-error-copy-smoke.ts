@@ -60,7 +60,11 @@ check('key_mismatch → key_mismatch (+account)', (() => {
 	const c = classifyBroadcastError(new BroadcastError('key_mismatch', 'x'), A);
 	return c.key === 'key_mismatch' && c.values?.account === A;
 })());
-check('binding wrong-account → wrong_account', classifyBroadcastError(new AccountBindingError('key_not_in_authority', 'x', ['bob']), A).key === 'wrong_account');
+check('binding: several accounts share the key → wrong_account', classifyBroadcastError(new AccountBindingError('ambiguous', 'x', ['bob', 'eve']), A).key === 'wrong_account');
+check('binding: the key is not on the account → keys_changed (+account)', (() => {
+	const c = classifyBroadcastError(new AccountBindingError('key_not_in_authority', 'x', ['bob']), A);
+	return c.key === 'keys_changed' && c.values?.account === 'bob';
+})());
 check('raw Error → generic_detail (+detail, never opaque)', (() => {
 	const c = classifyBroadcastError(new Error('boom from rpc'), A);
 	return c.key === 'generic_detail' && c.values?.detail === 'boom from rpc';
@@ -70,7 +74,7 @@ check('empty error → generic (only when no detail at all)', classifyBroadcastE
 // ── every returned key exists in en.json ──
 const en = JSON.parse(readFileSync(join(REPO, 'apps/web/src/lib/i18n/locales/en.json'), 'utf8'));
 const be = en.common.broadcast_err as Record<string, string>;
-for (const k of ['unreachable', 'offline', 'low_blurt', 'too_large', 'auth', 'tx_expired', 'duplicate', 'rejected', 'key_mismatch', 'locked', 'no_account', 'wrong_account', 'no_account_for_key', 'lookup_failed', 'generic', 'generic_detail'])
+for (const k of ['unreachable', 'offline', 'low_blurt', 'too_large', 'auth', 'tx_expired', 'duplicate', 'rejected', 'key_mismatch', 'locked', 'no_account', 'wrong_account', 'keys_changed', 'no_account_for_key', 'lookup_failed', 'generic', 'generic_detail'])
 	check(`i18n key exists: ${k}`, typeof be[k] === 'string' && be[k].length > 0);
 // the actionable messages must include a {placeholder} so the real cause shows
 for (const [k, ph] of [['unreachable', '{detail}'], ['too_large', '{reason}'], ['generic_detail', '{detail}']] as const)

@@ -559,6 +559,8 @@
 			"xmr_jitter_explain": "Agrega un monto diminuto aleatorio (menos de ~$0,0002) para hacer esta transferencia única en la cadena de Monero. Frustra ataques de correlación por \"mismo monto\". Recomendado.",
 			"xmr_jitter_will_send": "El comprador enviará exactamente:",
 			"mark_sent": "Marcar como enviado",
+			"sent": "Enviado",
+			"fix_receipt": "Corregir el recibo",
 			"send_failed": "No se pudo enviar la dirección. Inténtalo de nuevo.",
 			"xmr_jitter_send_exact_hint": "Dile a la billetera del comprador que envíe este monto exacto, incluyendo los decimales largos.",
 			"xmr_jitter_off_warning_heading": "Privacidad reducida",
@@ -922,6 +924,9 @@
 			"blurt_sent_ask": "Cuando tengas lo que debías recibir, califica a @{peer}.",
 			"auto_completed": "La cadena muestra que te pagaron, así que tu orden quedó marcada como completada con @{peer}."
 		},
+		"in_trade": {
+			"taken_off": "Tu orden está fuera del orderbook mientras operas. Puedes volver a ponerla en Tus órdenes."
+		},
 		"low_blurt": {
 			"left": "{n, plural, one {Te queda BLURT para unos # mensaje.} other {Te queda BLURT para unos # mensajes.}}",
 			"none_left": "No te queda BLURT suficiente para enviar un mensaje.",
@@ -1020,6 +1025,7 @@
 			"rejected": "La red rechazó la publicación: {reason}",
 			"key_mismatch": "La identidad desbloqueada no está autorizada a publicar para @{account}. Asegúrate de tener desbloqueada la cuenta correcta y de que el nombre de cuenta coincida, luego inténtalo de nuevo.",
 			"wrong_account": "Esta pestaña ha iniciado sesión con las claves de una cuenta distinta de la que {brand} cree que usas. No se emitió nada. Recarga esta página, o cierra sesión en {brand} en tus otras pestañas, y vuelve a intentarlo.",
+			"keys_changed": "No se envió nada: la clave con la que entraste no es de @{account}. Si la cuenta tiene claves nuevas, entra con las 12 palabras nuevas o con la nueva clave de publicación. Si no, recarga esta página e inténtalo de nuevo.",
 			"no_account_for_key": "La clave de esta sesión no controla ninguna cuenta en la cadena de bloques. No se emitió nada. Cierra sesión y vuelve a entrar con la clave correcta.",
 			"lookup_failed": "{brand} no pudo contactar con su indexador para comprobar qué cuenta controla esta clave, así que no emitió nada. Revisa tu conexión e inténtalo de nuevo.",
 			"unreachable": "No se pudo contactar con {brand} — o {brand} no pudo alcanzar la red Blurt. Puede estar sin conexión, aún sincronizando, o su conexión a la cadena puede estar bloqueada (algunas redes o países la filtran). Asegúrate de que tu instancia esté en línea y pueda alcanzar la red, y vuelve a intentarlo. (Detalles: {detail})",
@@ -1275,6 +1281,8 @@
 				"morphit_order": "Orden publicada",
 				"morphit_order_replace": "Orden editada",
 				"morphit_order_cancel": "Orden cancelada",
+				"morphit_order_complete": "Orden completada",
+				"morphit_order_in_trade": "Orden en una operación",
 				"morphit_feedback": "Reseña",
 				"morphit_feedback_response": "Respuesta a reseña",
 				"morphit_chat": "Mensaje de chat",
@@ -1378,7 +1386,7 @@
 			},
 			"order_timeouts": {
 				"q": "¿Cuánto tiempo están abiertas las órdenes?",
-				"a": "Tú eliges al publicar: 1, 3, 7, 14, 30, 60 o 90 días. Por defecto son 90 días; una primera orden gratuita dura 7 días. Cuando se acaba el tiempo, la orden caduca y sale del libro de órdenes.\n\nPuedes cancelar una orden abierta en cualquier momento, y tienes 15 minutos tras publicarla para corregir errores (consulta \"¿Puedo corregir o cancelar una orden tras publicarla?\").\n\nCuando una orden ha caducado o la has cancelado, el botón **Volver a publicar** en [Mis órdenes](/my/orders) rellena una orden nueva con los mismos datos para que la revises. Una orden vuelta a publicar es una orden nueva, con una nueva tarifa de publicación.\n\nCuánto tarda la operación en sí depende de ti y de tu contraparte. {brand} no fija ningún plazo; se acuerda en el chat."
+				"a": "Tú eliges al publicar: 1, 3, 7, 14, 30, 60 o 90 días. Por defecto son 90 días; una primera orden gratuita dura 7 días. Cuando se acaba el tiempo, la orden caduca y sale del libro de órdenes.\n\nMientras operas con tu propia orden, no aparece en el libro de órdenes, para que nadie más te escriba por ella: ocurre solo, cuando marcas tu pago como enviado en el chat. Si la operación no se concreta, pulsa **Volver al orderbook** en [Mis órdenes](/my/orders).\n\nPuedes cancelar una orden abierta en cualquier momento, y tienes 15 minutos tras publicarla para corregir errores (consulta \"¿Puedo corregir o cancelar una orden tras publicarla?\").\n\nCuando una orden ha caducado o la has cancelado, el botón **Volver a publicar** en [Mis órdenes](/my/orders) rellena una orden nueva con los mismos datos para que la revises. Una orden vuelta a publicar es una orden nueva, con una nueva tarifa de publicación.\n\nCuánto tarda la operación en sí depende de ti y de tu contraparte. {brand} no fija ningún plazo; se acuerda en el chat."
 			},
 			"order_editing": {
 				"q": "¿Puedo corregir o cancelar una orden tras publicarla?",
@@ -2629,6 +2637,8 @@
 			"not_visible_orderbook": "No visible en el libro de órdenes",
 			"state_completed": "Completado",
 			"action_complete": "Marcar como completado",
+			"action_put_back": "Volver al orderbook",
+			"in_trade_hint": "Fuera del orderbook mientras operas. Si la operación no se concreta, vuelve a ponerla.",
 			"feedback_no_counterparty": "Aún no ha habido chats con ninguna contraparte",
 			"posting": "Publicando…",
 			"feature_arming_hint": "Disponible en cuanto tu orden esté activa",
@@ -3030,6 +3040,8 @@
 		"fee_missing": "Comisión aún no recibida",
 		"fee_reused": "Tarifa ya usada por otra publicación",
 		"status_live": "Activa",
+		"status_in_trade": "En una operación",
+		"in_trade_notice": "@{account} está en una operación con esta orden ahora mismo, así que no está abierta a otros. Puede volver al orderbook si la operación no se concreta.",
 		"status_cancelled": "Cancelada",
 		"status_expired": "Caducada",
 		"status_paid": "Pagado",
@@ -3869,7 +3881,7 @@
 		"heading": "Privacidad y Términos",
 		"privacy_heading": "Privacidad",
 		"privacy_body_1": "{brand} funciona en tu navegador. Tus claves se generan en tu dispositivo y nunca lo abandonan. {brand} no recopila nada sobre ti. Elige un nombre de usuario memorable, y ya está.",
-		"privacy_body_2": "Cada oferta que publicas — junto con las reseñas y valoraciones que dejas y recibes — es pública en la blockchain, para construir reputación, dejar constancia y para tu propia investigación sobre otros traders.",
+		"privacy_body_2": "Cada oferta que publicas — junto con las reseñas y valoraciones que dejas y recibes — es pública en la blockchain, para construir reputación, dejar constancia y para tu propia investigación sobre otros traders. También es público si una orden está en una operación, pero nunca con quién.",
 		"privacy_body_protected": "En cambio, tus conversaciones de chat siguen siendo 100 % privadas. Los mensajes directos entre comerciantes están cifrados de extremo a extremo: viven en la cadena de bloques solo como texto cifrado que únicamente tú y tu contraparte podéis leer, nunca el operador, los indexadores ni nadie más que observe la cadena. {brand} tampoco recopila ningún nombre, correo electrónico, teléfono ni documento de identidad, y los datos de pago que intercambias (como una dirección de recepción) viajan por ese canal cifrado en lugar de aparecer en el libro de órdenes público.",
 		"privacy_body_3": "Te animamos a usar una VPN, Tor, I2P, ENS o Lokinet cuando accedas a {brand} — cualquier cosa que oculte tu IP del servidor con el que hablas es buena idea. No huellamos tu navegador, no te perfilamos, y diseñamos explícitamente nuestras defensas contra el abuso para que no castiguen a usuarios conscientes de la privacidad. Nuestros límites de tasa son simples (unos pocos registros por usuario al día) y fácilmente eludibles mediante rotación de VPN — es un compromiso consciente. Preferimos aceptar más abuso que hacer sentir incómodos a los usuarios que respetan su privacidad. Si una defensa requiriera rastrearte para funcionar, no la implementamos.",
 		"privacy_body_zero_clearnet_link": "Vamos más allá de animarte a proteger tu privacidad.",
@@ -5213,6 +5225,12 @@
 		"heading": "Casi listo",
 		"body": "Has iniciado sesión, pero todavía no tienes un nombre de cuenta. Añade uno para empezar a operar y publicar; hasta entonces puedes navegar.",
 		"cta": "Completar configuración"
+	},
+	"keys_changed": {
+		"heading": "@{account} tiene claves nuevas",
+		"body": "Las claves con las que entraste ya no funcionan aquí. Entra con tus 12 palabras nuevas o con tu nueva clave de publicación. Si no creaste claves nuevas, lo hizo otra persona.",
+		"cta": "Entrar con las claves nuevas",
+		"hint": "Si la cuenta tiene claves nuevas, usa las 12 palabras nuevas o la nueva clave de publicación."
 	},
 	"order_title": {
 		"buy_min": "Compro al menos {amount} {fiat} de {asset} con {settlement}",

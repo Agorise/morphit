@@ -133,7 +133,7 @@ check(
 );
 check(
 	'the hedge chip hides itself once the real status lands',
-	/\{#if noLongerLive && effectiveStatus\(order\) === 'live'\}/.test(orderDetail)
+	/\{#if noLongerLive && !inTrade && effectiveStatus\(order\) === 'live'\}/.test(orderDetail)
 );
 check(
 	'all 10 locales carry the settling copy',

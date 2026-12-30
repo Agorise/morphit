@@ -6,7 +6,7 @@
  * The real trade-store rules (tradeStatusPure); nothing faked.
  */
 import { describe, expect, it } from 'vitest';
-import { inboxOrderPaid } from './inboxPaid';
+import { inboxOrderPaid, orderReadsInTrade } from './inboxPaid';
 import {
 	recordAddressSharedPure,
 	recordFundsSentPure,
@@ -70,6 +70,28 @@ describe('inbox "(Paid)"', () => {
 			direction: 'incoming'
 		});
 		expect(inboxOrderPaid(s, 'bob', ORDER)).toBe(false);
+	});
+
+	it('both sides posted their receipt: in a trade, never Paid on their word (v1.24.18)', () => {
+		const receipt = (s: ReadonlyMap<string, TradeState>, direction: 'incoming' | 'outgoing') =>
+			recordFundsSentPure(s, {
+				orderOwner: ME,
+				orderPermlink: ORDER.permlink,
+				peer: 'bob',
+				method: direction === 'incoming' ? 'btc' : 'xmr',
+				txid: (direction === 'incoming' ? 'b' : 'c').repeat(64),
+				direction
+			});
+		const mine = receipt(new Map(), 'outgoing');
+		const theirs = receipt(new Map(), 'incoming');
+		expect(orderReadsInTrade(mine, 'bob', ORDER)).toBe(false);
+		expect(orderReadsInTrade(theirs, 'bob', ORDER)).toBe(false);
+		for (const both of [receipt(mine, 'incoming'), receipt(theirs, 'outgoing')]) {
+			expect(orderReadsInTrade(both, 'bob', ORDER)).toBe(true);
+			expect(orderReadsInTrade(both, 'carol', ORDER)).toBe(false);
+			expect(inboxOrderPaid(both, 'bob', ORDER)).toBe(false);
+		}
+		expect(orderReadsInTrade(new Map(), 'carol', { ...ORDER, in_trade: true })).toBe(true);
 	});
 
 	it('a completed order reads Paid on every card', () => {

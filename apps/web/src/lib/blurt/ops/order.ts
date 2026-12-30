@@ -323,4 +323,28 @@ export async function broadcastOrderComplete(
 	return { ...result, permlink };
 }
 
+/**
+ * Take the user's own order off the public orderbook while he trades on it
+ * (`inTrade` true), or put it back (`morphit_order_in_trade_v1`, v1.24.18).
+ * The order stays live otherwise. Names nobody; posting key only.
+ */
+export async function broadcastOrderInTrade(
+	live: LiveIdentity,
+	permlink: string,
+	inTrade: boolean
+): Promise<{ block_num: number; trx_id: string; permlink: string }> {
+	const account = getUserBlurtAccount();
+	if (!account) {
+		throw new BroadcastError('no_account', 'No Blurt account registered.');
+	}
+	const { broadcastCustomJson } = await import('$blurt/sign');
+	const result = await broadcastCustomJson(
+		live,
+		OP_IDS.orderInTrade,
+		{ permlink, in_trade: inTrade },
+		account
+	);
+	return { ...result, permlink };
+}
+
 export { BroadcastError };

@@ -39,7 +39,7 @@ export type BidOutlook =
  *  /v1/orderbook/featured shows now. `featured` null (the read failed) is
  *  treated as free slots: the order checks still apply. */
 export function bidOutlook(
-	order: Pick<OrderRecord, 'status' | 'fee_status' | 'expires_at'> | null,
+	order: Pick<OrderRecord, 'status' | 'fee_status' | 'expires_at' | 'in_trade'> | null,
 	featured: Pick<FeaturedOrderbookResponse, 'featured' | 'max_slots'> | null,
 	ratePerHour: number,
 	nowMs: number
@@ -50,7 +50,9 @@ export function bidOutlook(
 		order.expires_at !== undefined &&
 		Number.isFinite(Date.parse(order.expires_at)) &&
 		Date.parse(order.expires_at) <= nowMs;
-	if (order.status !== 'live' || expired) return { kind: 'blocked', reason: 'not_live' };
+	// In a trade (v1.24.18): off the book, so it holds no featured place.
+	if (order.status !== 'live' || expired || order.in_trade === true)
+		return { kind: 'blocked', reason: 'not_live' };
 	if (order.fee_status !== 'verified' && order.fee_status !== 'verified_by_attestation') {
 		return { kind: 'blocked', reason: 'fee_not_verified' };
 	}

@@ -6,7 +6,8 @@
  * new path into every open orderbook, so its safety boundary needs to be pinned
  * by something sharper than a comment:
  *
- *   - It watches EXACTLY TWO op ids. `morphit_order_v1` is excluded because the
+ *   - It watches EXACTLY THREE op ids (cancel, complete, and since v1.24.18 the
+ *     owner's in-trade mark, which only takes the order off or lets it back). `morphit_order_v1` is excluded because the
  *     public orderbook gates on `fee_status IN ('verified',
  *     'verified_by_attestation')` and a head-block order has NOT had its fee
  *     verified — publishing one would let anyone put unpaid orders in front of
@@ -24,6 +25,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { HeadTailer } from '../../src/indexer/headTailer';
 import { orderbookEventBus, type ProvisionalOrderEvent } from '../../src/indexer/orderbookEventBus';
 
 describe('orderbookEventBus — provisional channel', () => {
@@ -95,5 +97,72 @@ describe('orderbookEventBus — provisional channel', () => {
 
 		expect(seen).toEqual(['first', 'second']);
 		offSecond();
+	});
+});
+
+describe('head blocks: the owner marks his order in a trade (v1.24.18)', () => {
+	const send = async (id: string, signer: string, payload: unknown, signed = true) => {
+		const seen: ProvisionalOrderEvent[] = [];
+		const off = orderbookEventBus.onProvisional((e) => seen.push(e));
+		const tailer = new HeadTailer({} as never, {} as never, {} as never, {
+			signedBySigner: async () => signed
+		});
+		const trx = {
+			ref_block_num: 1,
+			ref_block_prefix: 2,
+			expiration: new Date(Date.now() + 60_000).toISOString().slice(0, 19),
+			operations: [
+				[
+					'custom_json',
+					{
+						required_auths: [],
+						required_posting_auths: [signer],
+						id,
+						json: JSON.stringify(payload)
+					}
+				]
+			],
+			extensions: [],
+			signatures: ['x']
+		};
+		await (tailer as unknown as { scanBlock(b: unknown, n: number): Promise<void> }).scanBlock(
+			{
+				timestamp: new Date().toISOString().slice(0, 19),
+				transactions: [trx],
+				transaction_ids: ['a'.repeat(40)]
+			},
+			1000
+		);
+		tailer.stop();
+		off();
+		return seen;
+	};
+	const MARK = 'morphit_order_in_trade_v1';
+
+	it('takes it out of open orderbooks at once, and lets it back when he says so', async () => {
+		const id = 'seller/in-trade-1';
+		expect(await send(MARK, 'seller', { permlink: 'in-trade-1', in_trade: true })).toEqual([
+			{ orderId: id, kind: 'in_trade' }
+		]);
+		expect(orderbookEventBus.isRecentlyRemoved(id)).toBe(true);
+		expect(await send(MARK, 'seller', { permlink: 'in-trade-1', in_trade: false })).toEqual([]);
+		expect(orderbookEventBus.isRecentlyRemoved(id)).toBe(false);
+	});
+
+	it('an order that ended does not come back by it, whichever came first', async () => {
+		const id = 'seller/in-trade-2';
+		await send('morphit_order_complete_v1', 'seller', { permlink: 'in-trade-2' });
+		await send(MARK, 'seller', { permlink: 'in-trade-2', in_trade: true });
+		await send(MARK, 'seller', { permlink: 'in-trade-2', in_trade: false });
+		expect(orderbookEventBus.isRecentlyRemoved(id)).toBe(true);
+	});
+
+	it('an unsigned or malformed one does nothing', async () => {
+		expect(await send(MARK, 'seller', { permlink: 'in-trade-3', in_trade: true }, false)).toEqual(
+			[]
+		);
+		expect(await send(MARK, 'seller', { permlink: 'in-trade-3', in_trade: 'yes' })).toEqual([]);
+		expect(await send(MARK, 'seller', { permlink: 'in-trade-3' })).toEqual([]);
+		expect(orderbookEventBus.isRecentlyRemoved('seller/in-trade-3')).toBe(false);
 	});
 });

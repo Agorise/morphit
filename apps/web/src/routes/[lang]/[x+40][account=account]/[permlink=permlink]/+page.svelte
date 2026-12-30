@@ -59,6 +59,7 @@
 	import { broadcastOrderCancel, BroadcastError } from '$blurt/ops/order';
 	import { recordCancel, applyRecentCancels } from '$lib/orders/recentCancels';
 	import { applyRecentCompletes } from '$lib/orders/recentCompletes';
+	import PutBackButton from '$components/PutBackButton.svelte';
 	import { KeystoreError } from '$crypto/keystore';
 	import { getOrder } from '$lib/indexer/client';
 	import { createOrderbookStream, type OrderbookStreamHandle } from '$lib/orderbook/stream';
@@ -71,6 +72,7 @@
 	import { displayNamesForMethods } from '$lib/payments/display';
 	import { formatOrderPriceModel } from '$lib/orders/priceModelDisplay';
 	import { isOrderExpired, isOrderLive } from '$lib/orders/orderExpiry';
+	import { isOnTheBook, withRecentInTrade } from '$lib/orders/inTrade';
 	import { buildRelistPrefill, RELIST_PREFILL_KEY } from '$lib/orders/relist';
 	import { safeSession } from '$lib/utils/safeStorage';
 	import { instanceAdditions, instanceNameLookup } from '$lib/stores/instanceAdditions';
@@ -213,7 +215,8 @@
 				(o) => o.account === a && o.permlink === p
 			) ?? null;
 		if (found) {
-			order = found;
+			// …and an own order taken off the book for a trade, or put back.
+			order = found.account === getUserBlurtAccount() ? withRecentInTrade(found) : found;
 			phase = 'ready';
 			return;
 		}
@@ -313,7 +316,11 @@
 			},
 			applyUpsert: () => {
 				// The order is still live and matched the filter; loadOrder()'s copy is
-				// authoritative for everything this page renders.
+				// authoritative for everything this page renders. Unless it had left:
+				// its owner put it back (v1.24.18), so read it again.
+				if (!noLongerLive && order?.in_trade !== true) return;
+				noLongerLive = false;
+				void loadOrder(0);
 			},
 			applyRemove: (id) => {
 				if (id.account !== account || id.permlink !== permlink) return;
@@ -415,6 +422,11 @@
 	function effectiveStatus(o: OrderRecord): OrderRecord['status'] {
 		return isOrderExpired(o, nowMs) ? 'expired' : o.status;
 	}
+
+	/** Its owner is trading on it (v1.24.18): off the orderbook for now. */
+	const inTrade = $derived(
+		order !== null && isOrderLive(order, nowMs) && !isOnTheBook(order, nowMs)
+	);
 
 	/** Re-list an expired order: hand /post a prefill of this order and
 	 *  navigate. Uses the SAME shared builder as /my/orders so both
@@ -671,9 +683,17 @@
 				</div>
 			{/if}
 			<div class="mt-3 flex flex-wrap items-center gap-2">
-				<span class={statusChipClasses(effectiveStatus(order))}>
-					{statusLabel(effectiveStatus(order))}
-				</span>
+				{#if inTrade}
+					<!-- v1.24.18: its owner is trading on it, so it is off the
+					     orderbook. Neutral like the other "not now" states. -->
+					<span class={statusChipClasses('expired')} data-testid="order-in-trade">
+						{$_('order_detail.status_in_trade')}
+					</span>
+				{:else}
+					<span class={statusChipClasses(effectiveStatus(order))}>
+						{statusLabel(effectiveStatus(order))}
+					</span>
+				{/if}
 				{#if isProvisional}
 					<!-- v1.7.0 (ADR-0051 §3) — this order came from THIS browser's own
 					     broadcast, not from the indexer. It's on chain and it's real, but
@@ -691,7 +711,7 @@
 						{$_('order_detail.status_confirming')}
 					</span>
 				{/if}
-				{#if noLongerLive && effectiveStatus(order) === 'live'}
+				{#if noLongerLive && !inTrade && effectiveStatus(order) === 'live'}
 					<!-- v1.7.0 (ADR-0051) — the live stream told us this order just left
 					     live listings, ~45-63s before the indexer will say why. We say
 					     exactly that and no more: the head-block op isn't irreversible
@@ -747,7 +767,11 @@
 			     profile Reputation card (v1.8.15): at the end of the row, or
 			     centered below the button on a phone. -->
 			<div class="mt-5 flex flex-wrap items-center justify-center gap-3 sm:justify-between">
-				{#if isOrderLive(order, nowMs) && !isOwner}
+				{#if inTrade && !isOwner}
+					<p class="text-sm text-ink-600 dark:text-ink-300">
+						{$_('order_detail.in_trade_notice', { values: { account: order.account } })}
+					</p>
+				{:else if isOrderLive(order, nowMs) && !noLongerLive && !isOwner}
 					<a
 						href={lp(`/chat/${order.account}?order=${encodeURIComponent(order.permlink)}`)}
 						class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-morphit-emerald bg-morphit-emerald/10 px-4 py-2 text-center text-[15px] font-semibold text-morphit-emerald transition hover:bg-morphit-emerald hover:text-ink-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald sm:w-auto"
@@ -919,6 +943,19 @@
 					{$_('order_detail.owner_actions_heading')}
 				</h2>
 
+				{#if inTrade && $isUnlocked && !$isPairedReadOnly}
+					<div class="mb-3 flex flex-col items-start gap-2">
+						<p class="text-xs text-ink-600 dark:text-ink-300">
+							{$_('my_orders.order.in_trade_hint')}
+						</p>
+						<PutBackButton
+							{permlink}
+							onback={() => {
+								if (order) order = withRecentInTrade(order);
+							}}
+						/>
+					</div>
+				{/if}
 				{#if $isPairedReadOnly}
 					<!-- paired-readonly users see explicit
 					     affordances for edit + cancel pointing at their
@@ -1010,7 +1047,7 @@
 		{/if}
 
 		<!-- ─── CTA hint (non-owners only) ───────────────────── -->
-		{#if isOrderLive(order, nowMs) && !isOwner}
+		{#if isOnTheBook(order, nowMs) && !noLongerLive && !isOwner}
 			<section class="card border-morphit-teal/30 bg-morphit-teal/5">
 				<p class="text-sm text-ink-700 dark:text-ink-200">
 					{$_('order_detail.cta_hint')}

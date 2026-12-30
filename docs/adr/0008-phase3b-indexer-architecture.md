@@ -84,6 +84,10 @@ chain. The indexer compresses this to the user-facing view:
   replacement; the `orders` table shows only the latest state.
 - `morphit_order_cancel_v1` flips `status = 'cancelled'`, keeps
   the row for audit (no hard delete)
+- `morphit_order_in_trade_v1` (v1.24.18, `{permlink, in_trade}`) sets
+  `in_trade`: the owner took his order off the public orderbook while
+  he trades on it, or put it back. `status` stays `'live'` and
+  `updated_at` is not bumped
 - `morphit_feedback_response_v1` attaches to the original
   feedback row as a nested response (separate table joined on
   `feedback_id`), not replacing the original feedback

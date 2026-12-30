@@ -559,6 +559,8 @@
 			"xmr_jitter_explain": "Adds a tiny random amount (less than ~$0.0002) to make this transfer unique on Monero's chain. Defeats 'same-amount' correlation attacks. Recommended.",
 			"xmr_jitter_will_send": "Buyer will send exactly:",
 			"mark_sent": "Mark as sent",
+			"sent": "Sent",
+			"fix_receipt": "Fix receipt",
 			"send_failed": "Couldn't send the address. Try again.",
 			"xmr_jitter_send_exact_hint": "Tell your buyer's wallet to send this exact amount, including the long decimals.",
 			"xmr_jitter_off_warning_heading": "Privacy reduced",
@@ -922,6 +924,9 @@
 			"blurt_sent_ask": "Once you have what you were to get, rate @{peer}.",
 			"auto_completed": "The chain shows you were paid, so your order is marked complete with @{peer}."
 		},
+		"in_trade": {
+			"taken_off": "Your order is off the orderbook while you trade. You can put it back in Your orders."
+		},
 		"low_blurt": {
 			"left": "{n, plural, one {About # message's worth of BLURT left.} other {About # messages' worth of BLURT left.}}",
 			"none_left": "Not enough BLURT left to send a message.",
@@ -1020,6 +1025,7 @@
 			"rejected": "Broadcast rejected by the network: {reason}",
 			"key_mismatch": "The unlocked identity isn't authorized to post for @{account}. Make sure the correct account is unlocked and that the account name on file matches it, then try again.",
 			"wrong_account": "This tab is signed in with a different account's keys than the one {brand} thinks you're using. Nothing was broadcast. Reload this page, or sign out of {brand} in your other browser tabs, then try again.",
+			"keys_changed": "Nothing was sent: the key you're signed in with isn't one of @{account}'s. If the account has new keys, sign in with the new 12 words or the new posting key. If not, reload this page and try again.",
 			"no_account_for_key": "The key in this session doesn't control any account on the blockchain. Nothing was broadcast. Sign out and sign back in with the right key.",
 			"lookup_failed": "{brand} couldn't reach its indexer to check which account this key controls, so it didn't broadcast anything. Check your connection and try again.",
 			"unreachable": "Couldn't reach {brand} — or {brand} couldn't reach the Blurt network. It may be offline, still syncing, or its connection to the chain may be blocked (some networks or countries filter it). Make sure your instance is online and can reach the network, then try again. (Details: {detail})",
@@ -1275,6 +1281,8 @@
 				"morphit_order": "Order posted",
 				"morphit_order_replace": "Order edited",
 				"morphit_order_cancel": "Order canceled",
+				"morphit_order_complete": "Order completed",
+				"morphit_order_in_trade": "Order in a trade",
 				"morphit_feedback": "Feedback",
 				"morphit_feedback_response": "Feedback response",
 				"morphit_chat": "Chat message",
@@ -1378,7 +1386,7 @@
 			},
 			"order_timeouts": {
 				"q": "How long do orders stay open?",
-				"a": "You choose when you post: 1, 3, 7, 14, 30, 60 or 90 days. The default is 90 days; a free first order runs for 7 days. When the time is up, the order expires and leaves the orderbook.\n\nYou can cancel an open order at any time, and you have 15 minutes after posting to fix mistakes (see 'Can I fix or cancel an order after posting?').\n\nWhen an order has expired or you cancelled it, the **Re-list this order** button in [My orders](/my/orders) fills in a new order with the same details for you to check. A re-listed order is a new order, with a new listing fee.\n\nHow long the trade itself takes is up to you and your trade partner. {brand} sets no deadline; you agree on it in the chat."
+				"a": "You choose when you post: 1, 3, 7, 14, 30, 60 or 90 days. The default is 90 days; a free first order runs for 7 days. When the time is up, the order expires and leaves the orderbook.\n\nWhile you are in a trade on your own order, it is off the orderbook, so nobody else writes to you about it: this happens by itself when you mark your payment as sent in the chat. If the trade falls through, press **Put back in orderbook** in [My Orders](/my/orders).\n\nYou can cancel an open order at any time, and you have 15 minutes after posting to fix mistakes (see 'Can I fix or cancel an order after posting?').\n\nWhen an order has expired or you cancelled it, the **Re-list this order** button in [My orders](/my/orders) fills in a new order with the same details for you to check. A re-listed order is a new order, with a new listing fee.\n\nHow long the trade itself takes is up to you and your trade partner. {brand} sets no deadline; you agree on it in the chat."
 			},
 			"order_editing": {
 				"q": "Can I fix or cancel an order after posting?",
@@ -2629,6 +2637,8 @@
 			"not_visible_orderbook": "Not visible in orderbook",
 			"state_completed": "Completed",
 			"action_complete": "Mark as complete",
+			"action_put_back": "Put back in orderbook",
+			"in_trade_hint": "Off the orderbook while you trade. If the trade falls through, put it back.",
 			"feedback_no_counterparty": "No chats with a counterparty have happened yet",
 			"posting": "Posting…",
 			"feature_arming_hint": "Available the moment your order is live",
@@ -3030,6 +3040,8 @@
 		"fee_missing": "Fee not yet received",
 		"fee_reused": "Fee already used by another listing",
 		"status_live": "Live",
+		"status_in_trade": "In a trade",
+		"in_trade_notice": "@{account} is in a trade on this order right now, so it isn't open to others. It may come back to the orderbook if the trade falls through.",
 		"status_cancelled": "Canceled",
 		"status_expired": "Expired",
 		"status_paid": "Paid",
@@ -3869,7 +3881,7 @@
 		"heading": "Privacy & Terms",
 		"privacy_heading": "Privacy",
 		"privacy_body_1": "{brand} runs in your browser. Your keys are generated on your device and never leave it. {brand} does not collect anything about you. Pick a memorable username, that's it.",
-		"privacy_body_2": "Every offer you post — along with the feedback and reviews you leave and receive — is public on the blockchain, for reputation-building, posterity, and your own research on other traders.",
+		"privacy_body_2": "Every offer you post — along with the feedback and reviews you leave and receive — is public on the blockchain, for reputation-building, posterity, and your own research on other traders. Whether an order is in a trade is public too, but never with whom.",
 		"privacy_body_protected": "By contrast, your chat conversations stay 100% private. Direct messages between traders are end-to-end encrypted — they live on the blockchain only as ciphertext that you and your trade partner can read, never the operator, the indexers, or anyone else watching the chain. {brand} also collects no name, email, phone, or ID, and the payment details you exchange (such as a receiving address) move through that encrypted channel instead of the public orderbook.",
 		"privacy_body_3": "We encourage you to use a VPN, Tor, I2P, ENS or Lokinet when accessing {brand} — anything that hides your IP from the server you're talking to is a good idea. We don't fingerprint your browser, we don't profile you, and we explicitly design our defenses against abuse so they don't punish privacy-conscious users. Our rate limits are crude (a handful of signups per user per day) and easily defeated by VPN rotation — that's a conscious tradeoff. We'd rather accept more abuse than make privacy-respecting users feel unwelcome. If a defense would require tracking you to work, we don't ship it.",
 		"privacy_body_zero_clearnet_link": "We go further than encouraging privacy.",
@@ -5213,6 +5225,12 @@
 		"heading": "Almost set up",
 		"body": "You're signed in, but you don't have an account name yet. Add one to start trading and posting — until then you can browse.",
 		"cta": "Finish setup"
+	},
+	"keys_changed": {
+		"heading": "@{account} has new keys",
+		"body": "The ones you signed in with no longer work here. Sign in with your new 12 words or your new posting key. If you didn't make new keys, someone else did.",
+		"cta": "Sign in with the new keys",
+		"hint": "If the account has new keys, use the new 12 words or the new posting key."
 	},
 	"order_title": {
 		"buy_min": "I'm buying at least {amount} {fiat} of {asset} with {settlement}",

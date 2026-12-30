@@ -39,7 +39,7 @@
  *    the same pattern as reconcileOperatorRegistrations. An op that now applies
  *    is flipped to 'applied'; one that is still refused gets the current
  *    reason. For every order that was healed, the owner's later
- *    replace/cancel/complete ops for that permlink and attestations for it that
+ *    replace/cancel/complete/in-trade ops for that permlink and attestations for it that
  *    were rejected (they found no order) are replayed after it, in chain
  *    order, so a listing cancelled while this node could not see it is
  *    cancelled here too.
@@ -118,6 +118,7 @@ import { OP_IDS } from '$indexer/dispatcher';
 import orderHandler from '$indexer/handlers/order';
 import orderReplaceHandler from '$indexer/handlers/orderReplace';
 import orderCancelHandler from '$indexer/handlers/orderCancel';
+import orderInTradeHandler from '$indexer/handlers/orderInTrade';
 import orderCompleteHandler from '$indexer/handlers/orderComplete';
 import feeAttestHandler from '$indexer/handlers/feeAttest';
 import { validateReleaseOp } from '$indexer/handlers/release';
@@ -309,6 +310,7 @@ const DEPENDENT_HANDLERS: Readonly<Record<string, Handler>> = {
 	[OP_IDS.orderReplace]: orderReplaceHandler,
 	[OP_IDS.orderCancel]: orderCancelHandler,
 	[OP_IDS.orderComplete]: orderCompleteHandler,
+	[OP_IDS.orderInTrade]: orderInTradeHandler,
 	[OP_IDS.feeAttest]: feeAttestHandler
 };
 
@@ -486,7 +488,7 @@ async function healWithDependents(
 					row.block_num,
 					row.trx_in_block,
 					row.op_in_trx,
-					[OP_IDS.orderReplace, OP_IDS.orderCancel, OP_IDS.orderComplete],
+					[OP_IDS.orderReplace, OP_IDS.orderCancel, OP_IDS.orderComplete, OP_IDS.orderInTrade],
 					row.signer,
 					p.permlink,
 					OP_IDS.feeAttest,

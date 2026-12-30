@@ -58,6 +58,7 @@ interface BidRow {
 	expires_at: Date;
 	is_visible_now: boolean;
 	order_status: string;
+	order_in_trade: boolean;
 	order_side: string | null;
 	order_asset: string | null;
 	order_fiat_currency: string | null;
@@ -116,6 +117,7 @@ export function featuredBidsRoute(db: Database, operatorAccount: string): Hono {
 				-- order the orderbook does not show) is not visible.
 				(ar.rank IS NOT NULL AND ar.rank <= $2) AS is_visible_now,
 				COALESCE(o.status, 'unknown') AS order_status,
+				COALESCE(o.in_trade, FALSE) AS order_in_trade,
 				-- cp453 — the order's summary fields so the
 				-- "prior featured orders" modal can render a human line
 				-- ("I'm buying 40–70 AUD worth of XMR"). NULL when the
@@ -152,6 +154,8 @@ export function featuredBidsRoute(db: Database, operatorAccount: string): Hono {
 			expires_at: r.expires_at.toISOString(),
 			is_visible: r.is_visible_now,
 			order_status: r.order_status,
+			// v1.24.18: off the book while its owner trades on it, so not visible.
+			order_in_trade: r.order_in_trade,
 			order_side: r.order_side,
 			order_asset: r.order_asset,
 			order_fiat_currency: r.order_fiat_currency,

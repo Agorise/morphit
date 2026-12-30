@@ -149,17 +149,17 @@ function sleep(ms: number): Promise<void> {
 			)
 		);
 		firedAt.sort((a, b) => a - b);
-		// Consecutive dispatches must be at least ~one interval apart.
-		let minGap = Infinity;
-		for (let i = 1; i < firedAt.length; i++) {
-			minGap = Math.min(minGap, firedAt[i]! - firedAt[i - 1]!);
-		}
-		if (minGap >= SPACING * 0.8) {
+		// None fires before its turn: the k-th no earlier than k intervals after the
+		// start. A busy machine only fires them later. (The gap between two was
+		// measured before: one that fires late makes the next gap shorter, and a
+		// loaded runner read 39 ms where 40 was asked.) A timer may be 1 ms early.
+		const early = firedAt.some((at, k) => at < k * (SPACING - 1));
+		if (firedAt.length === 4 && !early) {
 			pass('rps pacing: CONCURRENT callers queue rather than burst together');
 		} else {
 			fail(
 				'rps pacing: CONCURRENT callers queue rather than burst together',
-				`smallest gap ${minGap} ms between dispatches at [${firedAt.join(', ')}] — expected >= ${SPACING * 0.8}`
+				`dispatched at [${firedAt.join(', ')}] ms — the k-th expected no earlier than k × ${SPACING}`
 			);
 		}
 	}
@@ -198,7 +198,8 @@ function sleep(ms: number): Promise<void> {
 		const t0 = Date.now();
 		for (let i = 0; i < 5; i++) await pool.call(async () => 'ok');
 		const elapsed = Date.now() - t0;
-		if (elapsed < 40) pass('rps pacing: maxRequestsPerSecond=0 disables pacing');
+		// Paced at the default rate, five calls take 400 ms.
+		if (elapsed < 200) pass('rps pacing: maxRequestsPerSecond=0 disables pacing');
 		else fail('rps pacing: maxRequestsPerSecond=0 disables pacing', `took ${elapsed} ms`);
 	}
 

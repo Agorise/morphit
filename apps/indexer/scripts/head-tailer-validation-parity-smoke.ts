@@ -205,7 +205,9 @@ function firstQuoted(src: string, anchor: string): string | null {
 		'morphit_chat_v1',
 		'morphit_feedback_v1',
 		'morphit_order_cancel_v1',
-		'morphit_order_complete_v1'
+		'morphit_order_complete_v1',
+		// v1.24.18: owner-signed, no text, only takes his order off (ADR-0051).
+		'morphit_order_in_trade_v1'
 	]);
 	// Match op ids in CODE, not in prose. The tailer documents at length WHY
 	// morphit_order_v1 and morphit_order_replace_v1 are excluded, and a guard that

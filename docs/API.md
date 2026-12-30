@@ -528,6 +528,11 @@ All orders for a specific account (live + expired + cancelled +
 completed), newest first, paged. Useful for "show me alice's
 complete order history."
 
+Each item also has `in_trade` (v1.24.18): true while its owner has taken
+the order off the public orderbook to trade on it (it stays `live`), and
+`in_trade_at`, when that last changed. `/v1/orderbook` leaves such an
+order out.
+
 #### `GET /v1/orders/:account/:permlink`
 
 Tier: `list`

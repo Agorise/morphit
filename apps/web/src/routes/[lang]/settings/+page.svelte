@@ -722,9 +722,9 @@
 			if (verdict.kind === 'wrong-role' || verdict.kind === 'not-found') {
 				// User's posting key isn't the one authorized for this
 				// account.  Either typo, wrong account, or rotated keys.
-				accountVerifyError = $_('settings.account_name.error_key_mismatch', {
+				accountVerifyError = `${$_('settings.account_name.error_key_mismatch', {
 					values: { account: candidate }
-				});
+				})} ${$_('keys_changed.hint')}`;
 				return;
 			}
 			// Verified: posting key matches account's posting authority.

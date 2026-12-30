@@ -316,6 +316,7 @@ export const STORAGE_KEYS: readonly StorageKeySpec[] = [
 	{ key: 'morphit.recent_cancels_v1', tier: 'account', protection: 'sweep-only' },
 	// Order permlinks THIS user recently completed. Was global.
 	{ key: 'morphit.recent_completes_v1', tier: 'account', protection: 'sweep-only' },
+	{ key: 'morphit.recent_in_trade_v1', tier: 'account', protection: 'sweep-only' },
 	// Whether THIS user has un-backed-up key material. A boolean, not the material itself — but
 	// leaving it global told the NEXT account it had keys to back up.
 	{ key: 'morphit.backup_material_pending', tier: 'account', protection: 'sweep-only' },

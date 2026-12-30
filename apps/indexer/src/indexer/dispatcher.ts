@@ -61,6 +61,7 @@ import orderHandler from '$indexer/handlers/order';
 import orderReplaceHandler from '$indexer/handlers/orderReplace';
 import orderCancelHandler from '$indexer/handlers/orderCancel';
 import orderCompleteHandler from '$indexer/handlers/orderComplete';
+import orderInTradeHandler from '$indexer/handlers/orderInTrade';
 import feedbackHandler from '$indexer/handlers/feedback';
 import feedbackResponseHandler from '$indexer/handlers/feedbackResponse';
 import chatHandler from '$indexer/handlers/chat';
@@ -88,6 +89,7 @@ export const OP_IDS = {
 	orderReplace: 'morphit_order_replace_v1',
 	orderCancel: 'morphit_order_cancel_v1',
 	orderComplete: 'morphit_order_complete_v1',
+	orderInTrade: 'morphit_order_in_trade_v1',
 	feedback: 'morphit_feedback_v1',
 	feedbackResponse: 'morphit_feedback_response_v1',
 	chatMessage: 'morphit_chat_v1',
@@ -126,6 +128,7 @@ export const HANDLERS: Readonly<Record<string, Handler>> = {
 	[OP_IDS.orderReplace]: orderReplaceHandler,
 	[OP_IDS.orderCancel]: orderCancelHandler,
 	[OP_IDS.orderComplete]: orderCompleteHandler,
+	[OP_IDS.orderInTrade]: orderInTradeHandler,
 	[OP_IDS.feedback]: feedbackHandler,
 	[OP_IDS.feedbackResponse]: feedbackResponseHandler,
 	[OP_IDS.chatMessage]: chatHandler,

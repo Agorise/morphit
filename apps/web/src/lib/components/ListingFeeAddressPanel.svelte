@@ -44,6 +44,7 @@
 	import { chainPinnedTreasury, release, retryReleaseCheck } from '$stores/release';
 	import { MORPHIT_ACCOUNT } from '$net/config';
 	import { formatFiat } from '$lib/i18n/formatters';
+	import QrIcon from '$lib/components/QrIcon.svelte';
 	import QrPanel from '$lib/components/QrPanel.svelte';
 	import CopyButton from '$lib/components/CopyButton.svelte';
 	import type { AddressPayload } from '$lib/chat/payload';
@@ -284,9 +285,10 @@
 			<button
 				type="button"
 				onclick={toggleQr}
-				class="rounded-md border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-700 hover:bg-ink-50 dark:border-ink-600 dark:bg-ink-800 dark:text-ink-100 dark:hover:bg-ink-700"
+				class="inline-flex items-center gap-1.5 rounded-md border border-ink-300 bg-white px-3 py-1.5 text-sm font-medium text-ink-700 hover:bg-ink-50 dark:border-ink-600 dark:bg-ink-800 dark:text-ink-100 dark:hover:bg-ink-700"
 				aria-expanded={qrShown}
 			>
+				<QrIcon class="h-4 w-4" />
 				{qrShown
 					? $_('post_order.fee_method.fee_address_hide_qr')
 					: $_('post_order.fee_method.fee_address_show_qr')}

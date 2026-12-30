@@ -72,6 +72,8 @@
 	import { buildRelistPrefill, RELIST_PREFILL_KEY } from '$lib/orders/relist';
 	import { recordCancel, applyRecentCancels } from '$lib/orders/recentCancels';
 	import { recordComplete, applyRecentCompletes } from '$lib/orders/recentCompletes';
+	import { applyRecentInTrade, isOnTheBook } from '$lib/orders/inTrade';
+	import PutBackButton from '$components/PutBackButton.svelte';
 	import { MORPHIT_INDEXER_ORIGIN, resolveOrigin } from '$net/config';
 	import { safeSession, safeLocal } from '$lib/utils/safeStorage';
 	import { orderTitleParts } from '$lib/utils/orderTitle';
@@ -371,7 +373,7 @@
 		// reflect a just-cancelled order even if the indexer hasn't
 		// caught up yet (e.g. arriving here right after cancelling from the
 		// order page). Chain is truth; this only bridges the ~1min lag.
-		items = applyRecentCompletes(applyRecentCancels(all));
+		items = applyRecentInTrade(applyRecentCompletes(applyRecentCancels(all)));
 		phase = 'ready';
 		void loadTradesOnOthers();
 		// Task #14 — view counts and review candidates, in batch reads (one
@@ -397,7 +399,7 @@
 		const o = items.find((x) => x.permlink === action.permlink);
 		if (o === undefined) return;
 		if (action.kind === 'feature') {
-			if (featureFormOpenable(o, isLive(o), paidPermlinks.has(o.permlink))) {
+			if (featureFormOpenable(o, isOnTheBook(o, nowMs), paidPermlinks.has(o.permlink))) {
 				pendingFeaturePermlink = o.permlink;
 				void ensureFeatureRateFetched();
 				scrollToFeatureForm(o.permlink);
@@ -430,7 +432,9 @@
 		const result = await getOrdersByAccount(blurtAccount, { limit: 100 });
 		if (!result.ok) return;
 		const known = new Set(items.map((o) => o.permlink));
-		items = applyRecentCompletes(applyRecentCancels(mergeNewestPage(items, result.data.items)));
+		items = applyRecentInTrade(
+			applyRecentCompletes(applyRecentCancels(mergeNewestPage(items, result.data.items)))
+		);
 		const fresh = items.map((o) => o.permlink).filter((p) => !known.has(p));
 		if (fresh.length > 0) {
 			void loadViewCounts(fresh);
@@ -617,7 +621,7 @@
 	});
 	$effect(() => {
 		const o = featuringTarget;
-		if (o === null || !featureFormOpenable(o, isLive(o), paidPermlinks.has(o.permlink))) return;
+		if (o === null || !featureFormOpenable(o, isOnTheBook(o, nowMs), paidPermlinks.has(o.permlink))) return;
 		untrack(() => {
 			featuringHandled = true;
 			if (pendingFeaturePermlink !== null) return;
@@ -723,7 +727,10 @@
 		if (isExpired(o)) return $_('my_orders.order.state_expired');
 		switch (o.status) {
 			case 'live':
-				return $_('my_orders.order.state_live');
+				// v1.24.18: off the orderbook while he trades on it.
+				return o.in_trade === true
+					? $_('order_detail.status_in_trade')
+					: $_('my_orders.order.state_live');
 			case 'cancelled':
 				return $_('my_orders.order.state_cancelled');
 			case 'expired':
@@ -986,7 +993,7 @@
 			<h2 class="font-display text-xl font-bold">{$_('my_orders.locked.title')}</h2>
 			<p class="mt-2 text-ink-600 dark:text-ink-300">{$_('my_orders.locked.body')}</p>
 			<div class="mt-4">
-				<BusyButton variant="primary" onclick={() => gotoLocale('/onboarding/import')}>
+				<BusyButton variant="primary" onclick={() => gotoLocale('/login?next=' + encodeURIComponent($page.url.pathname + $page.url.search))}>
 					{$_('common.unlock')}
 				</BusyButton>
 			</div>
@@ -1165,7 +1172,7 @@
 									     the "Visible in orderbook" state pill (the "Paid by @peer"
 									     badge below conveys the state). -->
 									<span
-										class="rounded-full border px-2 py-0.5 font-semibold {isLive(o)
+										class="rounded-full border px-2 py-0.5 font-semibold {isOnTheBook(o, nowMs)
 											? 'border-morphit-emerald bg-emerald-50 text-emerald-900 dark:bg-ink-800 dark:text-emerald-100'
 											: 'border-ink-300 text-ink-600 dark:border-ink-600 dark:text-ink-300'}"
 									>
@@ -1177,8 +1184,9 @@
 									orderPermlink={o.permlink}
 									completedCounterparty={o.completed_counterparty ?? null}
 								/>
-								{#if !isLive(o)}
-									<!-- an order that is no longer live (EXPIRED or
+								{#if !isOnTheBook(o, nowMs)}
+									<!-- off the book: its owner is trading on it, or
+									     an order that is no longer live (EXPIRED or
 									     CANCELLED) is not on the orderbook anymore. This is NOT a
 									     fee problem, so it gets a neutral "Not visible" pill and NO
 									     "Learn more → order_fee_rejected" link. Previously a
@@ -1309,6 +1317,16 @@
 									{$_('my_orders.order.feature_arming_hint')}
 								</span>
 							{:else if isLive(o)}
+								{#if o.in_trade === true && !paidPermlinks.has(o.permlink) && !$isPairedReadOnly}
+									<PutBackButton
+										permlink={o.permlink}
+										fullWidth
+										onback={() => (items = applyRecentInTrade(items))}
+									/>
+									<span class="text-center text-[11px] text-ink-500 dark:text-ink-400">
+										{$_('my_orders.order.in_trade_hint')}
+									</span>
+								{/if}
 								{#if withinEditWindow(o)}
 									{@const remaining = editWindowRemainingSeconds(o)}
 									<!-- edit-window countdown MERGED INTO the Edit
@@ -1379,7 +1397,7 @@
 											orderPermlink={o.permlink}
 											density="inline"
 										/>
-									{:else if !paidPermlinks.has(o.permlink)}
+									{:else if !paidPermlinks.has(o.permlink) && o.in_trade !== true}
 										<BusyButton
 											size="sm"
 											variant="secondary"
