@@ -198,11 +198,9 @@ jobs:
   integration:
     name: Integration tests (real Postgres 16)
     runs-on: ubuntu-24.04
-    # explicit wall-clock ceiling. The indexer integration
-    # suite is ~10 files / ~92 tests and runs in well under a minute
-    # against a warm DB; 15 minutes is generous headroom for the
-    # postgres service to become healthy + npm ci on a cold cache.
-    timeout-minutes: 15
+    # Wall-clock ceiling. 141 files, 905 tests: about 6 minutes on a quiet
+    # machine; the shared runner needed just over 15 on 2026-12-30.
+    timeout-minutes: 45
     # Postgres runs INSIDE the job's container (scripts/ci-local-postgres.sh),
     # reached at host `postgres:5432` through the container's /etc/hosts. (Until
     # v1.24.12 a service sidecar: on the runner's one shared network the jobs'
