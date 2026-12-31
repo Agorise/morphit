@@ -24,8 +24,18 @@
 		peerScore: number | null;
 		/** What the trade can be worth in USD, or null. */
 		orderUsd: number | null;
+		/** The chat's step card says who goes first (v1.24.19). */
+		guided?: boolean;
 	}
-	let { me, peer, orderPermlink, peerTrades, peerScore, orderUsd }: Props = $props();
+	let {
+		me,
+		peer,
+		orderPermlink,
+		peerTrades,
+		peerScore,
+		orderUsd,
+		guided = false
+	}: Props = $props();
 
 	const KEY = 'morphit.safeTradePlan.dismissed';
 	const dismissKey = $derived(`${me}|${peer}|${orderPermlink}`);
@@ -89,15 +99,17 @@
 	>
 		<p class="font-semibold">{$_('safe_trade.title', { values: { peer } })}</p>
 		<ul class="mt-1 list-disc space-y-0.5 ps-5 text-ink-700 dark:text-ink-200">
-			<li data-testid="safe-trade-first">
-				{#if plan.firstSender === 'me'}
-					{$_('safe_trade.you_first', { values: { peer } })}
-				{:else if plan.firstSender === 'peer'}
-					{$_('safe_trade.peer_first', { values: { peer } })}
-				{:else}
-					{$_('safe_trade.either', { values: { peer } })}
-				{/if}
-			</li>
+			{#if !guided}
+				<li data-testid="safe-trade-first">
+					{#if plan.firstSender === 'me'}
+						{$_('safe_trade.you_first', { values: { peer } })}
+					{:else if plan.firstSender === 'peer'}
+						{$_('safe_trade.peer_first', { values: { peer } })}
+					{:else}
+						{$_('safe_trade.either', { values: { peer } })}
+					{/if}
+				</li>
+			{/if}
 			{#if plan.peerNew}
 				<li data-testid="safe-trade-new">{$_('safe_trade.peer_new', { values: { peer } })}</li>
 			{/if}

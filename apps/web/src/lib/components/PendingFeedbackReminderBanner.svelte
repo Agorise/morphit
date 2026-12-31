@@ -100,6 +100,7 @@
 			.filter(
 				(d) =>
 					!d.reviewed &&
+					d.awaiting_blurt !== true &&
 					!seen.has(`${d.peer}/${d.order_permlink}`) &&
 					notSent(d.peer, d.order_permlink)
 			)

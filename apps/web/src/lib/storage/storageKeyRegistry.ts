@@ -158,6 +158,9 @@ export const STORAGE_KEYS: readonly StorageKeySpec[] = [
 	// v1.24.14 — trades whose rating was put off with "Later" (partner, order,
 	// until when). The person's: swept at sign-out.
 	{ key: 'morphit.rateLater.v1', tier: 'account', protection: 'sweep-only' },
+	// v1.24.19 — trades where the coin was sent before the money (partner, order, until when). The
+	// person's: swept at sign-out.
+	{ key: 'morphit.moneyOpen.v1', tier: 'account', protection: 'sweep-only' },
 	// v1.24.16 — the last 50 shop bills paid from this browser, so that a bill opened again says
 	// it was sent instead of asking to pay it twice. The person's: swept at sign-out.
 	{ key: 'morphit.paidBills.v1', tier: 'account', protection: 'sweep-only' },

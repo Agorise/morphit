@@ -47,6 +47,10 @@ const check = (name: string, ok: boolean, detail?: string): void => {
 	}
 };
 
+function classOfFirst(b: string): Set<string> {
+	return new Set((/class="([^"]*)"/.exec(b)?.[1] ?? '').split(/\s+/));
+}
+
 console.log('\n── chat toolbar on a phone ────────────────────────────\n');
 
 const tStart = cv.indexOf('{#if !locked && showChatActionToolbar}');
@@ -77,7 +81,57 @@ check(
 	) && /<TruckIcon \/>\s*\{\$_\('chat\.shipment\.button'\)\}/.test(button('showShipmentModal'))
 );
 
-const allButtons = [...toolbar.matchAll(/<button\b[\s\S]*?<\/button>/g)].map((m) => m[0]);
+// v1.24.19: a coin-for-coin trade shows one step at a time, in a card: one big
+// button per step (SparkleButton), quiet links, and stars at the end.
+const cStart = toolbar.indexOf('<TradeStepCard');
+const card = cStart >= 0 ? toolbar.slice(cStart, toolbar.indexOf('</TradeStepCard>', cStart)) : '';
+const buttonsIn = (part: string): string[] =>
+	[...part.matchAll(/<button\b[\s\S]*?<\/button\s*>/g)].map((m) => m[0]);
+const cardButtons = buttonsIn(card);
+const isStar = (b: string): boolean => /data-testid="step-star"/.test(b);
+check('the step card is there', card.length > 0);
+const steps = card.split(/\{(?:#if|:else if) what === '/).slice(1);
+const big = steps.filter((b) => b.includes('<SparkleButton'));
+check(
+	'the six steps with something to press have the one big button each (the two states of "pay" one each)',
+	big.length === 6 &&
+		big.every(
+			(b) =>
+				(b.match(/<SparkleButton\b/g) ?? []).length === (b.startsWith("pay'") ? 2 : 1) &&
+				(!b.startsWith("pay'") || /\{#if wentToPay\}[\s\S]*\{:else\}/.test(b))
+		),
+	String(big.length)
+);
+const component = (name: string): string =>
+	strip(readFileSync(join(WEB, 'src', 'lib', 'components', `${name}.svelte`), 'utf8'));
+const star = classOfFirst(buttonsIn(component('StepStars')).find(isStar) ?? '');
+check(
+	'the stars are at least 44 px and gold',
+	star.has('min-h-12') && star.has('min-w-12') && star.has('text-amber-400')
+);
+// The same for a coin traded for money (bank, PayPal, cash): MoneyGuide.svelte.
+const gStart = toolbar.indexOf('<MoneyGuide');
+const guide = gStart >= 0 ? toolbar.slice(gStart, toolbar.indexOf('</MoneyGuide>', gStart)) : '';
+const guideLinks = buttonsIn(guide);
+const moneyCard = component('MoneyGuide');
+const moneySteps = moneyCard.split(/\{(?:#if|:else if) what === '/).slice(1);
+const moneyBig = moneySteps.filter((b) => b.includes('<SparkleButton'));
+check(
+	'the money guide: nine steps with something to press, one big button each (two states of "pay")',
+	guide.length > 0 &&
+		moneyBig.length === 9 &&
+		moneyBig.every(
+			(b) =>
+				(b.match(/<SparkleButton\b/g) ?? []).length === (b.startsWith("pay_money'") ? 2 : 1) &&
+				(!b.startsWith("pay_money'") || /\{#if wentToPay[^}]*\}[\s\S]*\{:else\}/.test(b))
+		),
+	String(moneyBig.length)
+);
+cardButtons.push(...guideLinks, ...buttonsIn(moneyCard));
+const allButtons = [
+	...buttonsIn(toolbar.replace(card, '').replace(guide, '')),
+	...cardButtons.filter((b) => !isStar(b))
+];
 // v1.23.4: once his address is shared, "Share your … address" goes and a small
 // "Share a different address" stays (one per flow). It is deliberately quieter
 // than the buttons — a dotted-underlined text action, never a second green
@@ -85,12 +139,13 @@ const allButtons = [...toolbar.matchAll(/<button\b[\s\S]*?<\/button>/g)].map((m)
 // "Pay @x in BLURT" is such a link until BLURT is on the table, and so is a
 // second address on an order that also takes cash or Zelle.
 const isShareAgain = (b: string): boolean =>
+	cardButtons.includes(b) ||
 	/data-testid="(share-address-again|share-payment-again|pay-in-blurt-link)"/.test(b);
 const shareAgain = allButtons.filter(isShareAgain);
 const buttons = allButtons.filter((b) => !isShareAgain(b));
 check(
-	'the quiet actions: "Share a different address" in each flow, and the BLURT link',
-	shareAgain.length === 4,
+	'the quiet actions: "Share a different address" and the BLURT link, the five links of the step card and the three of the money guide',
+	shareAgain.length === 11,
 	String(shareAgain.length)
 );
 for (const [i, b] of shareAgain.entries()) {
@@ -108,13 +163,10 @@ for (const [i, b] of shareAgain.entries()) {
 		[...c].join(' ')
 	);
 }
-// The one-leg four (share address, send, mailing, shipment) and, since
-// v1.21.17, the five of a crypto-for-crypto trade (share where to be paid,
-// pay BLURT, share where to receive, "I see it in my wallet", send); then
-// the two of a coin paid on an order that also takes cash or Zelle.
-check('the toolbar holds its eleven buttons', buttons.length === 11, String(buttons.length));
-const classOf = (b: string): Set<string> =>
-	new Set((/class="([^"]*)"/.exec(b)?.[1] ?? '').split(/\s+/));
+// The one-leg four (share address, send, mailing, shipment) and the two of a
+// coin paid on an order that also takes cash or Zelle.
+check('the toolbar holds its six buttons', buttons.length === 6, String(buttons.length));
+const classOf = classOfFirst;
 for (const [i, b] of buttons.entries()) {
 	const c = classOf(b);
 	const aria =

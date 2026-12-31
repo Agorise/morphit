@@ -65,7 +65,7 @@ check(
 // ── 3. ConversationView wiring ──────────────────────────────────
 const cv = readFileSync(join(webRoot, 'src', 'lib', 'components', 'ConversationView.svelte'), 'utf8');
 check('ConversationView imports ChatNotificationNudge', /import ChatNotificationNudge from/.test(cv));
-check('ConversationView renders <ChatNotificationNudge {peer} />', /<ChatNotificationNudge\s+\{peer\}\s*\/>/.test(cv));
+check('ConversationView renders <ChatNotificationNudge {peer} …/>', /<ChatNotificationNudge\s+\{peer\}\s[^>]*\/>/.test(cv));
 
 // ── 4. Locale parity (fast local check) ─────────────────────────
 const locDir = join(webRoot, 'src', 'lib', 'i18n', 'locales');

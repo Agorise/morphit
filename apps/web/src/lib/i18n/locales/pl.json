@@ -873,7 +873,6 @@
 			"load_failed": "Nie udało się wczytać starszych wiadomości."
 		},
 		"legs": {
-			"waiting_address": "Czekamy, aż @{peer} poda, dokąd masz zapłacić.",
 			"checking_payment": "Sprawdzanie płatności od @{peer}…",
 			"payment_short": "Płatność od @{peer} nie zgadza się z żądaną — zobacz potwierdzenie powyżej. Nic nie wysyłaj, chyba że twój własny portfel pokazuje właściwą płatność.",
 			"send_unchecked": "Nie udało się tu sprawdzić płatności od @{peer}. Upewnij się, że jest w twoim portfelu, zanim cokolwiek wyślesz.",
@@ -888,7 +887,110 @@
 			"ask_blurt_aria": "Powiedz @{peer}, na które konto Blurt zapłacić i ile BLURT",
 			"payment_old": "Płatność od @{peer} została wykonana, zanim udostępniłeś ten adres: to czyjaś wcześniejsza płatność, a nie za tę transakcję. Nic nie wysyłaj.",
 			"waiting_asset_address": "Płatność od @{peer} dotarła. Czekamy, aż @{peer} udostępni adres {asset}, na który wysłać.",
-			"pay_in_blurt": "Zapłać @{peer} w BLURT"
+			"pay_in_blurt": "Zapłać @{peer} w BLURT",
+			"ask_arrived": "Zajrzyj do swojego portfela {asset} i sprawdź kwotę, zanim potwierdzisz.",
+			"arrived_yes": "Tak, dotarły"
+		},
+		"step": {
+			"label": "Krok {n} z 4",
+			"wait_title": "Na razie nic do zrobienia",
+			"hold_title": "Na razie nic nie wysyłaj",
+			"share_payment_title": "Powiedz @{peer}, gdzie zapłacić",
+			"share_payment_text": "Udostępnij swój adres {coin} i kwotę.",
+			"wait_address_text": "@{peer} poda ci adres {coin}.",
+			"pay_title": "Zapłać @{peer} {amount}",
+			"pay_text": "Skopiuj adres i zapłać ze swojego portfela {coin}. Potem wróć tutaj.",
+			"pay_card_text": "Zapłać dokładnie tyle, ile podaje karta powyżej, ze swojego portfela {coin}. Potem wróć tutaj.",
+			"pay_blurt_text": "Płacisz od razu tutaj, ze swojego portfela Blurt.",
+			"copy": "Kopiuj adres",
+			"show_card": "Pokaż, gdzie zapłacić",
+			"i_sent": "Wysłane",
+			"sent_word": "Wysłano:",
+			"add_txid": "Dodaj ID transakcji",
+			"wait_payment_text": "@{peer} ci zapłaci. Damy ci znać, gdy {coin} zostanie wysłane.",
+			"arrived_title": "Czy {coin} od @{peer} dotarło?",
+			"send_title": "Twoja kolej: wyślij {coin}",
+			"send_text": "@{peer} już ci zapłacił(a). Teraz wyślij {coin}.",
+			"share_asset_title": "Dokąd ma trafić twój {coin}?",
+			"wait_asset_title": "Zapłacone. Teraz nic do zrobienia",
+			"wait_asset_text": "@{peer} wyśle ci {coin}. Damy ci znać, gdy to nastąpi.",
+			"rate_title": "Jak poszło z @{peer}?",
+			"rate_text": "Dotknij gwiazdki. To ostatni krok.",
+			"done_title": "Gotowe. Dziękujemy!",
+			"done_text": "Twoje gwiazdki dla @{peer} zostały wysłane.",
+			"ask_sent_title": "Czy {coin} zostało wysłane?",
+			"ask_sent_text": "{amount} dla @{peer}",
+			"ask_sent_yes": "Tak, wysłane",
+			"ask_sent_no": "Jeszcze nie",
+			"leave_title": "Chwileczkę! Została jedna rzecz",
+			"leave_text": "@{peer} już ci zapłacił(a), ale nie ma jeszcze {coin}.",
+			"leave_later": "Później"
+		},
+		"money_guide": {
+			"note_me_newer": "Zaczynasz ty: masz mniej transakcji.",
+			"note_peer_newer": "Zaczyna @{peer}: mniej transakcji.",
+			"note_pay_newer": "@{peer} ma mniej transakcji, a zwykle zaczyna właśnie ta strona. Zapłać tylko, jeśli ufasz @{peer}.",
+			"note_me": "Zaczynasz ty.",
+			"note_peer": "Zaczyna @{peer}.",
+			"ask_first_link": "Poproś @{peer}, aby zaczął(a)",
+			"ask_first_words": "Czy @{peer} może zacząć?",
+			"wait_first_text": "@{peer} odpowie, kto zaczyna.",
+			"answer_title": "@{peer} prosi, aby zacząć od ciebie",
+			"answer_text_seller": "Wyślesz {coin}, zanim dostaniesz zapłatę. Nic cię nie chroni, jeśli @{peer} nie zapłaci.",
+			"answer_text_buyer": "Zapłacisz, zanim dostaniesz {coin}. Nic cię nie chroni, jeśli @{peer} nie wyśle.",
+			"answer_no_money": "Nie, najpierw pieniądze",
+			"answer_no_coin": "Nie, najpierw {coin}",
+			"answer_yes": "Tak, zaczynam",
+			"answer_button": "Odpowiedz @{peer}",
+			"details_text": "Udostępnij dane do płatności. Tylko @{peer} może je przeczytać.",
+			"details_button": "Udostępnij moje dane do płatności",
+			"details_words": "Dane do płatności:",
+			"wait_details_text": "@{peer} wyśle ci dane do płatności.",
+			"pay_text": "Skopiuj dane do płatności i zapłać ze swojego banku lub aplikacji. Potem wróć tutaj.",
+			"pay_title_after": "{coin} już jest. Zapłać @{peer} {amount}",
+			"copy": "Kopiuj dane do płatności",
+			"wait_money_text": "@{peer} ci zapłaci. Damy ci znać, gdy pieniądze zostaną wysłane.",
+			"wait_money_title_after": "{coin} zostało wysłane",
+			"money_here": "Pieniądze już są",
+			"paid_text": "@{peer} da ci znać, gdy pieniądze dotrą. Przelewy mogą trochę potrwać.",
+			"arrived_title": "Czy {amount} dotarło?",
+			"arrived_text": "Zajrzyj na swoje konto. „Oczekujące” to nie zapłacone: poczekaj, aż pieniądze naprawdę będą.",
+			"arrived_button": "Tak, pieniądze już są",
+			"arrived_words": "Dotarło:",
+			"suggest_title": "Gdzie i kiedy się spotykacie?",
+			"suggest_text": "Wybierz ruchliwe miejsce publiczne, za dnia.",
+			"suggest_button": "Zaproponuj miejsce i czas",
+			"suggest_other": "Zaproponuj inne miejsce lub czas",
+			"wait_suggest_text": "@{peer} zaproponuje miejsce i czas.",
+			"meet_instead": "Wolę spotkać się osobiście",
+			"pay_instead": "Wolę przez bank lub aplikację",
+			"answer_meet_title": "{where}?",
+			"answer_meet_text": "@{peer} chce się tam z tobą spotkać.",
+			"answer_meet_yes": "Tak, do zobaczenia",
+			"wait_meet_text": "@{peer} powie, czy to miejsce i czas pasują.",
+			"cash_text": "Przeliczcie razem {amount}. Potem naciśnij przycisk.",
+			"cash_button": "Mam gotówkę",
+			"cash_words": "Mam gotówkę:",
+			"bring_text": "Przynieś {amount} w gotówce. Przekaż ją, gdy oboje będziecie gotowi.",
+			"stay_title": "Zostań jeszcze chwilę",
+			"stay_text": "Nie odchodź, zanim {coin} nie dotrze. Zobaczysz to na tej stronie.",
+			"send_cash_text": "Masz gotówkę. Wyślij {coin} teraz, póki jesteście razem.",
+			"send_first_title": "Zaczynasz ty: wyślij {coin}",
+			"send_first_text": "@{peer} zapłaci ci potem.",
+			"money_there_title": "Twoje pieniądze dotarły",
+			"owed_text": "@{peer} wysłał(a) ci {coin}, ale nie ma jeszcze twoich pieniędzy.",
+			"owed_pay": "Zapłać teraz",
+			"already_paid": "Już zapłacone",
+			"form_details_label": "Dokąd mają trafić pieniądze?",
+			"form_details_help": "Na przykład imię, nazwisko i IBAN, e-mail PayPal lub telefon Zelle.",
+			"form_meet_label": "Miejsce i czas",
+			"form_meet_help": "Na przykład: Café Central, sobota 11:00",
+			"form_amount_label": "Kwota w {currency}",
+			"form_amount_range": "To zlecenie jest na {min} do {max}.",
+			"form_key": "To wygląda na klucz prywatny. Nigdy nikomu go nie udostępniaj.",
+			"form_check": "Przeczytaj jeszcze raz: po wysłaniu nie można tego zmienić.",
+			"form_send": "Wyślij",
+			"form_failed": "Nie wysłano. Sprawdź połączenie i spróbuj ponownie."
 		},
 		"payment_check": {
 			"checking": "Sprawdzanie tej płatności…",
@@ -922,7 +1024,9 @@
 			"blurt_arrived_ask": "Jeśli to była ta transakcja, oceń @{peer}.",
 			"blurt_sent": "Wysłałeś @{peer} {amount}. Środki są na jego koncie.",
 			"blurt_sent_ask": "Gdy dostaniesz to, co ci się należy, oceń @{peer}.",
-			"auto_completed": "Łańcuch pokazuje, że otrzymałeś zapłatę, więc twoje zlecenie jest oznaczone jako zakończone z @{peer}."
+			"auto_completed": "Łańcuch pokazuje, że otrzymałeś zapłatę, więc twoje zlecenie jest oznaczone jako zakończone z @{peer}.",
+			"blurt_owed": "Nie wysłano jeszcze BLURT do @{peer}",
+			"blurt_owed_ask": "Czy płatność od @{peer} jest w twoim portfelu? Wyślij więc BLURT, a potem oceń transakcję."
 		},
 		"in_trade": {
 			"taken_off": "Twoje zlecenie jest poza orderbookiem na czas transakcji. Możesz je przywrócić w sekcji Twoje zlecenia."
@@ -1554,7 +1658,7 @@
 			},
 			"how_to_trade_walkthrough": {
 				"q": "Jak handluję na {brand} — krok po kroku?",
-				"a": "Jesteś tu nowy? Oto przewodnik dla nowego użytkownika, od początku do końca.\n\n1. **Utwórz darmowe konto.** Wybierz nazwę i hasło. Bez e-maila, bez dokumentu.\n2. **Zapisz swoją frazę odzyskiwania z 12 słów** na papierze i trzymaj ją w bezpiecznym miejscu. To jedyna droga powrotu do twojego konta.\n3. **Znajdź ofertę** w księdze zleceń: właściwa moneta, uczciwa cena, metoda płatności, której możesz użyć, i dobre opinie. Albo opublikuj własne zlecenie.\n4. **Napisz do drugiej strony** przyciskiem czatu przy jej zleceniu. Czat jest szyfrowany.\n5. **Ustalcie szczegóły:** dokładną kwotę, gdzie się spotkać przy gotówce albo na jakie konto zapłacić, i kto zaczyna.\n6. **Handlujcie.** Jedno z was wysyła pierwsze; drugie sprawdza, czy dotarło, i wysyła swoją część.\n7. **Wystaw opinię** drugiej stronie (a ona tobie), żeby przyszli traderzy wiedzieli, komu ufać.\n\n{brand} to tablica ogłoszeń, która was łączy. Sama transakcja odbywa się bezpośrednio między wami dwojgiem."
+				"a": "Jesteś tu nowy? Oto przewodnik dla nowego użytkownika, od początku do końca.\n\n1. **Utwórz darmowe konto.** Wybierz nazwę i hasło. Bez e-maila, bez dokumentu.\n2. **Zapisz swoją frazę odzyskiwania z 12 słów** na papierze i trzymaj ją w bezpiecznym miejscu. To jedyna droga powrotu do twojego konta.\n3. **Znajdź ofertę** w księdze zleceń: właściwa moneta, uczciwa cena, metoda płatności, której możesz użyć, i dobre opinie. Albo opublikuj własne zlecenie.\n4. **Napisz do drugiej strony** przyciskiem czatu przy jej zleceniu. Czat jest szyfrowany.\n5. **Ustalcie szczegóły:** dokładną kwotę, gdzie się spotkać przy gotówce albo na jakie konto zapłacić, i kto zaczyna.\n6. **Handlujcie.** Czat pokazuje jeden krok naraz: co zrobić teraz albo na co czekasz. Zwykle najpierw idą pieniądze. Sprawdź, czy naprawdę dotarły, zanim wyślesz swoją część.\n7. **Wystaw opinię** drugiej stronie (a ona tobie), żeby przyszli traderzy wiedzieli, komu ufać.\n\n{brand} to tablica ogłoszeń, która was łączy. Sama transakcja odbywa się bezpośrednio między wami dwojgiem."
 			},
 			"supported_countries": {
 				"q": "Czy {brand} działa w moim kraju?",
@@ -1682,7 +1786,7 @@
 			},
 			"how_to_leave_feedback": {
 				"q": "Jak wystawić opinię po transakcji?",
-				"a": "Gdy transakcja jest zakończona, możesz ocenić drugą osobę w dwóch miejscach:\n\n• **W czacie** dotyczącym tego zlecenia. Gdy płatność zostanie oznaczona jako wysłana, pod wiadomościami pojawia się karta **Oznacz tę transakcję jako zakończoną**.\n• **Na stronie [Moje zlecenia](/my/orders)**, w przypadku zleceń, które opublikowałeś. Kliknij **Zakończ / oceń** i wybierz, z kim handlowałeś.\n• **Samo**, przy zleceniu, które wystawiłeś: gdy łańcuch dowodzi, że dostałeś całą zapłatę (BLURT, który dotarł na twoje konto, albo moneta, którą sprawdzenie płatności widziało na udostępnionym przez ciebie adresie), a ty wysłałeś swoją część, twoja aplikacja oznacza zlecenie jako zakończone, wskazując drugą stronę, przy następnym otwarciu {brand}. Zlecenie opłacane gotówką lub przez bank nigdy nie kończy się samo: tylko ty widzisz swoje konto w banku.\n\nWybierz od 1 do 5 gwiazdek, jeśli chcesz, dodaj komentarz (do 256 znaków) i wyślij. Jeśli to twoje własne zlecenie, zostaje ono przy tym oznaczone jako zakończone i zdjęte z księgi zleceń.\n\nMożesz ocenić tylko kogoś, z kim naprawdę rozmawiałeś: co najmniej 2 wiadomości w każdą stronę, rozłożone na co najmniej 15 minut. Opinia jest podpisywana twoim kluczem posting, więc nie pojawia się prośba o hasło. {brand} nic za nią nie pobiera; Blurt bierze swoją zwykłą, drobną opłatę sieciową z twojego płynnego BLURT. Opinia pojawia się na profilu tej osoby po około minucie.\n\n**Od 5 stycznia 2027 przelew BLURT też jest dowodem.** Gdy czat o zleceniu jest krótszy, BLURT wysłany między stronami po wystawieniu zlecenia (co najmniej 50 BLURT jednym przelewem) dowodzi transakcji, o ile rozmawiały one na czacie o tym zleceniu. Wtedy także szybką transakcję można ocenić i wskazać jej partnera.\n\n**Od 12 stycznia 2027 nowa osoba, która nie wraca, nie wstrzyma już twojej opinii.** Opinia o czyimś darmowym pierwszym zleceniu normalnie liczy się, gdy ta osoba oznaczy zlecenie jako zakończone. Od tego dnia liczy się także bez tego, jeśli jako pierwszy wysłałeś jej za nie BLURT (co najmniej 50 w jednym przelewie), a ona napisała do ciebie w sprawie tego zlecenia. Tylko ten pierwszy partner: jedno darmowe zlecenie nigdy nie przyniesie opinii od więcej niż jednej osoby."
+				"a": "Gdy transakcja jest zakończona, możesz ocenić drugą osobę w dwóch miejscach:\n\n• **W czacie** dotyczącym tego zlecenia. Gdy oboje zrobicie swoją część, czat poprosi cię o gwiazdki: dotknij ich tam.\n• **Na stronie [Moje zlecenia](/my/orders)**, w przypadku zleceń, które opublikowałeś. Kliknij **Zakończ / oceń** i wybierz, z kim handlowałeś.\n• **Samo**, przy zleceniu, które wystawiłeś: gdy łańcuch dowodzi, że dostałeś całą zapłatę (BLURT, który dotarł na twoje konto, albo moneta, którą sprawdzenie płatności widziało na udostępnionym przez ciebie adresie), a ty wysłałeś swoją część, twoja aplikacja oznacza zlecenie jako zakończone, wskazując drugą stronę, przy następnym otwarciu {brand}. Zlecenie opłacane gotówką lub przez bank nigdy nie kończy się samo: tylko ty widzisz swoje konto w banku.\n\nWybierz od 1 do 5 gwiazdek, jeśli chcesz, dodaj komentarz (do 256 znaków) i wyślij. Jeśli to twoje własne zlecenie, zostaje ono przy tym oznaczone jako zakończone i zdjęte z księgi zleceń.\n\nMożesz ocenić tylko kogoś, z kim naprawdę rozmawiałeś: co najmniej 2 wiadomości w każdą stronę, rozłożone na co najmniej 15 minut. Opinia jest podpisywana twoim kluczem posting, więc nie pojawia się prośba o hasło. {brand} nic za nią nie pobiera; Blurt bierze swoją zwykłą, drobną opłatę sieciową z twojego płynnego BLURT. Opinia pojawia się na profilu tej osoby po około minucie.\n\n**Od 5 stycznia 2027 przelew BLURT też jest dowodem.** Gdy czat o zleceniu jest krótszy, BLURT wysłany między stronami po wystawieniu zlecenia (co najmniej 50 BLURT jednym przelewem) dowodzi transakcji, o ile rozmawiały one na czacie o tym zleceniu. Wtedy także szybką transakcję można ocenić i wskazać jej partnera.\n\n**Od 12 stycznia 2027 nowa osoba, która nie wraca, nie wstrzyma już twojej opinii.** Opinia o czyimś darmowym pierwszym zleceniu normalnie liczy się, gdy ta osoba oznaczy zlecenie jako zakończone. Od tego dnia liczy się także bez tego, jeśli jako pierwszy wysłałeś jej za nie BLURT (co najmniej 50 w jednym przelewie), a ona napisała do ciebie w sprawie tego zlecenia. Tylko ten pierwszy partner: jedno darmowe zlecenie nigdy nie przyniesie opinii od więcej niż jednej osoby."
 			},
 			"feedback_reply": {
 				"q": "Czy mogę odpowiedzieć na opinię, którą ktoś zostawił o mnie?",
@@ -5484,5 +5588,9 @@
 		"split": "Ta transakcja może być warta {usd} lub więcej: rozważ małą pierwszą część, a potem resztę.",
 		"no_escrow": "Morphit nie przechowuje pieniędzy żadnego z was: każda płatność trafia prosto do drugiej strony.",
 		"got_it": "Rozumiem"
+	},
+	"page_missing": {
+		"title": "Ta strona nie istnieje",
+		"body": "Link może być stary lub błędnie wpisany."
 	}
 }

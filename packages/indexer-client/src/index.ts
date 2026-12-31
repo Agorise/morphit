@@ -664,6 +664,9 @@ export interface ReviewDue {
 	readonly peer_reviewed: boolean;
 	/** BLURT `peer` sent `:account` for it (one transfer), or null. */
 	readonly blurt_in: number | null;
+	/** v1.24.19: an order for BLURT whose BLURT the chain does not show: not done
+	 *  for the one who waits for it. Absent from older indexers. */
+	readonly awaiting_blurt?: boolean;
 	/** `:account` owns the order and may name `peer` on it now. */
 	readonly nameable: boolean;
 }

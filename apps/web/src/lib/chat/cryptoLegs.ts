@@ -172,9 +172,13 @@ export interface TwoLegButtons {
 	 *  not confirmed here, the seller vouched for it himself. */
 	readonly sendAssetUnchecked: boolean;
 	/** Asset sender: "I see it in my wallet" (could not be confirmed here) or
-	 *  "The amount is right" (arrived, no amount asked) — his own word, which
+	 *  "The amount is right" (arrived, no amount asked), or "Yes, it arrived"
+	 *  (the other side wrote, but recorded no payment) — his own word, which
 	 *  then brings up "Send <asset>". The hint tells which. */
 	readonly confirmInWallet: boolean;
+	/** Asset sender: he said it arrived in his wallet, and that is what counts
+	 *  now (v1.24.19). */
+	readonly vouched: boolean;
 	/** Asset receiver: pay the BLURT the asset sender asked for, from the app. */
 	readonly payBlurt: boolean;
 	/** Asset receiver: share an address to receive the asset (not for BLURT). */
@@ -197,6 +201,9 @@ export interface TwoLegButtons {
 		| 'waiting_asset_address'
 		| 'check_wallet'
 		| 'check_amount'
+		/** No payment recorded, but the asset receiver wrote after the address
+		 *  was shared: he may have paid and only said so. */
+		| 'ask_arrived'
 		| null;
 }
 
@@ -205,14 +212,20 @@ export interface TwoLegButtons {
  * structured messages about this order and the check of the payment leg.
  * `paymentCheck` is the verdict for the payment leg's txid (null when there
  * is no payment recorded or no check yet). `walletConfirmed`: the asset
- * sender said he sees this payment in his own wallet.
+ * sender said he sees this payment in his own wallet. `peerWroteSince`: the
+ * asset receiver wrote after the payment address was shared.
+ *
+ * (v1.24.19) On 2026-12-30 a newcomer paid in Monero and wrote "Done", without
+ * "Mark as sent". No payment was recorded, so the seller, who had the coins,
+ * was never offered "Send BLURT". Now he is asked whether they arrived.
  */
 export function twoLegButtons(
 	plan: TwoLegPlan,
 	facts: readonly ThreadFact[],
 	orderPermlink: string,
 	paymentCheck: PaymentCheckVerdict | null,
-	walletConfirmed = false
+	walletConfirmed = false,
+	peerWroteSince = false
 ): TwoLegButtons {
 	const about = (f: ThreadFact): boolean =>
 		f.orderPermlink === null || f.orderPermlink === orderPermlink;
@@ -243,8 +256,23 @@ export function twoLegButtons(
 		// What only his own wallet can settle: not confirmed here, no amount
 		// asked, or not matching the ask (paid in parts, to an earlier address).
 		// Never for a payment that predates his address or was already cited.
+		// A BLURT payment is left to the chain.
+		const onlySaidSo =
+			paymentState === 'unpaid' &&
+			peerWroteSince &&
+			facts.some(
+				(f) =>
+					f.kind === 'address' &&
+					about(f) &&
+					f.mine === plan.iSendAsset &&
+					f.method !== 'blurt' &&
+					isPaymentCoin(f.method)
+			);
 		const ownCall =
-			paymentState === 'unverifiable' || paymentState === 'unasked' || paymentState === 'mismatch';
+			onlySaidSo ||
+			paymentState === 'unverifiable' ||
+			paymentState === 'unasked' ||
+			paymentState === 'mismatch';
 		const vouched = ownCall && walletConfirmed;
 		const paid = paymentState === 'seen' || vouched;
 		// Where to send it: BLURT goes to the account he chats with; any other
@@ -263,12 +291,16 @@ export function twoLegButtons(
 				((paymentState === 'unpaid' && !paymentAddressShared) || paymentState === 'no_address') &&
 				plan.paymentAddressCoins.length > 0,
 			shareAgain:
-				paymentState === 'unpaid' && paymentAddressShared && plan.paymentAddressCoins.length > 0
+				paymentState === 'unpaid' &&
+				paymentAddressShared &&
+				!vouched &&
+				plan.paymentAddressCoins.length > 0
 					? 'payment'
 					: null,
 			sendAsset: paid && destinationKnown && !assetReceipt,
 			sendAssetUnchecked: vouched && destinationKnown && !assetReceipt,
 			confirmInWallet: ownCall && !walletConfirmed && !assetReceipt,
+			vouched,
 			payBlurt: false,
 			shareAssetAddress: false,
 			hint: assetReceipt
@@ -278,7 +310,9 @@ export function twoLegButtons(
 					: paymentState === 'unpaid'
 						? // v1.23.2: no "Waiting for @x to pay you in …" line here (owner's
 							// call): the share-address button above says what to do.
-							null
+							onlySaidSo && !walletConfirmed
+							? 'ask_arrived'
+							: null
 						: paymentState === 'checking'
 							? 'checking_payment'
 							: paymentState === 'no_address'
@@ -308,6 +342,7 @@ export function twoLegButtons(
 		sendAsset: false,
 		sendAssetUnchecked: false,
 		confirmInWallet: false,
+		vouched: false,
 		payBlurt: plan.paymentCoins.includes('blurt') && blurtAsked && paymentReceipt === undefined,
 		// v1.23.4: gone once he has shared his address for it, as above.
 		shareAssetAddress: plan.asset !== 'blurt' && !assetReceipt && !assetAddressShared,

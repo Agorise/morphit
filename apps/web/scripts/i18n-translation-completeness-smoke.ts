@@ -89,6 +89,8 @@ const nonEn = locales.filter((l) => l !== 'en');
 
 interface AllowEntry { key: string; locale: string; reason: string }
 const ALLOW_LIST: AllowEntry[] = [
+	// v1.24.19: only the place and time a trader typed, and a question mark.
+	{ key: 'chat.money_guide.answer_meet_title', locale: 'de', reason: '(c) invariant — a placeholder and a question mark' },
 	// v1.21.3: the /run-a-node subtitle links only the word "instance", which
 	// French spells the same.
 	{ key: 'run_a_node.subtitle_link', locale: 'fr', reason: '(b) same spelling — French "instance" is spelled as in English' },

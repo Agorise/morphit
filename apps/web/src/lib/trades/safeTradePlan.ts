@@ -49,13 +49,23 @@ function record(trades: number, score: number | null): number {
 	return standsUp(score) && Number.isFinite(trades) && trades > 0 ? trades : 0;
 }
 
+/** Who usually goes first by the two records, or null: about the same. */
+export function shorterRecord(
+	mine: { readonly trades: number; readonly score: number | null },
+	theirs: { readonly trades: number; readonly score: number | null }
+): 'me' | 'peer' | null {
+	const a = record(mine.trades, mine.score);
+	const b = record(theirs.trades, theirs.score);
+	return a - b >= RECORD_LEAD ? 'peer' : b - a >= RECORD_LEAD ? 'me' : null;
+}
+
 /** The plan, or null when it is not a first trade (or not known yet). */
 export function planSafeTrade(i: SafeTradeInput): SafeTradePlan | null {
 	if (i.firstTrade !== true) return null;
-	const mine = record(i.myTrades, i.myScore);
-	const theirs = record(i.peerTrades, i.peerScore);
-	const firstSender =
-		mine - theirs >= RECORD_LEAD ? 'peer' : theirs - mine >= RECORD_LEAD ? 'me' : null;
+	const firstSender = shorterRecord(
+		{ trades: i.myTrades, score: i.myScore },
+		{ trades: i.peerTrades, score: i.peerScore }
+	);
 	return {
 		firstSender,
 		split: i.orderUsd !== null && Number.isFinite(i.orderUsd) && i.orderUsd >= SPLIT_FROM_USD,

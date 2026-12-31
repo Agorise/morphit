@@ -873,7 +873,6 @@
 			"load_failed": "Couldn't load older messages."
 		},
 		"legs": {
-			"waiting_address": "Waiting for @{peer} to share where you should pay.",
 			"checking_payment": "Checking @{peer}'s payment…",
 			"payment_short": "@{peer}'s payment doesn't match what was asked — see the receipt above. Send nothing unless your own wallet shows the right payment.",
 			"send_unchecked": "@{peer}'s payment couldn't be checked here. Make sure it is in your wallet before you send anything.",
@@ -888,7 +887,110 @@
 			"ask_blurt_aria": "Tell @{peer} which Blurt account to pay, and how much BLURT",
 			"payment_old": "@{peer}'s payment was made before you shared this address: it is someone's earlier payment, not this trade's. Send nothing.",
 			"waiting_asset_address": "The payment from @{peer} is in. Waiting for @{peer} to share an {asset} address to send to.",
-			"pay_in_blurt": "Pay @{peer} in BLURT"
+			"pay_in_blurt": "Pay @{peer} in BLURT",
+			"ask_arrived": "Look in your {asset} wallet, and check the amount, before you say yes.",
+			"arrived_yes": "Yes, it arrived"
+		},
+		"step": {
+			"label": "Step {n} of 4",
+			"wait_title": "Nothing to do yet",
+			"hold_title": "Send nothing yet",
+			"share_payment_title": "Tell @{peer} where to pay",
+			"share_payment_text": "Share your {coin} address and the amount.",
+			"wait_address_text": "@{peer} will get the {coin} address for you.",
+			"pay_title": "Pay @{peer} {amount}",
+			"pay_text": "Copy the address and pay from your {coin} wallet. Then come back here.",
+			"pay_card_text": "Pay exactly what the card above says, from your {coin} wallet. Then come back here.",
+			"pay_blurt_text": "You pay right here, from your Blurt wallet.",
+			"copy": "Copy the address",
+			"show_card": "Show me where to pay",
+			"i_sent": "I sent it",
+			"sent_word": "Sent:",
+			"add_txid": "Add the transaction ID",
+			"wait_payment_text": "@{peer} will pay you. We will tell you when the {coin} is sent.",
+			"arrived_title": "Did @{peer}'s {coin} arrive?",
+			"send_title": "Your turn: send the {coin}",
+			"send_text": "@{peer} has paid you. Now send the {coin}.",
+			"share_asset_title": "Where should your {coin} go?",
+			"wait_asset_title": "You paid. Nothing to do now",
+			"wait_asset_text": "@{peer} will send your {coin}. We will tell you when it is sent.",
+			"rate_title": "How was @{peer}?",
+			"rate_text": "Tap a star. That is the last step.",
+			"done_title": "All done. Thank you!",
+			"done_text": "Your stars for @{peer} are sent.",
+			"ask_sent_title": "Did you send the {coin}?",
+			"ask_sent_text": "{amount} to @{peer}",
+			"ask_sent_yes": "Yes, I sent it",
+			"ask_sent_no": "Not yet",
+			"leave_title": "Wait! One thing left",
+			"leave_text": "@{peer} has paid you, but does not have the {coin} yet.",
+			"leave_later": "Later"
+		},
+		"money_guide": {
+			"note_me_newer": "You go first: your record is shorter.",
+			"note_peer_newer": "@{peer} goes first: a shorter record.",
+			"note_pay_newer": "@{peer} has the shorter record, and usually that side goes first. Pay only if you trust @{peer}.",
+			"note_me": "You go first.",
+			"note_peer": "@{peer} goes first.",
+			"ask_first_link": "Ask @{peer} to go first",
+			"ask_first_words": "May @{peer} go first?",
+			"wait_first_text": "@{peer} will answer who goes first.",
+			"answer_title": "@{peer} asks you to go first",
+			"answer_text_seller": "You would send the {coin} before you are paid. Nothing protects you if @{peer} does not pay.",
+			"answer_text_buyer": "You would pay before you have the {coin}. Nothing protects you if @{peer} does not send it.",
+			"answer_no_money": "No, the money first",
+			"answer_no_coin": "No, the {coin} first",
+			"answer_yes": "Yes, I go first",
+			"answer_button": "Answer @{peer}",
+			"details_text": "Share your payment details. Only @{peer} can read them.",
+			"details_button": "Share my payment details",
+			"details_words": "Payment details:",
+			"wait_details_text": "@{peer} will send you the payment details.",
+			"pay_text": "Copy the payment details and pay from your bank or app. Then come back here.",
+			"pay_title_after": "The {coin} is here. Pay @{peer} {amount}",
+			"copy": "Copy the payment details",
+			"wait_money_text": "@{peer} will pay you. We will tell you when the money is sent.",
+			"wait_money_title_after": "You sent the {coin}",
+			"money_here": "The money is here",
+			"paid_text": "@{peer} will tell you when the money arrives. Bank transfers can take a while.",
+			"arrived_title": "Did the {amount} arrive?",
+			"arrived_text": "Look in your account. “Pending” is not paid: wait until the money is really there.",
+			"arrived_button": "Yes, the money is here",
+			"arrived_words": "It arrived:",
+			"suggest_title": "Where and when do you meet?",
+			"suggest_text": "Pick a busy public place, in daylight.",
+			"suggest_button": "Suggest a place and time",
+			"suggest_other": "Suggest another place or time",
+			"wait_suggest_text": "@{peer} will suggest a place and a time.",
+			"meet_instead": "Meet in person instead",
+			"pay_instead": "Pay by bank or app instead",
+			"answer_meet_title": "{where}?",
+			"answer_meet_text": "@{peer} wants to meet you there.",
+			"answer_meet_yes": "Yes, see you there",
+			"wait_meet_text": "@{peer} will say if that place and time are good.",
+			"cash_text": "Count the {amount} together. Then press the button.",
+			"cash_button": "I have the cash",
+			"cash_words": "I have the cash:",
+			"bring_text": "Bring {amount} in cash. Hand it over when you are both ready.",
+			"stay_title": "Stay there one moment",
+			"stay_text": "Do not leave before the {coin} is here. You will see it on this page.",
+			"send_cash_text": "You have the cash. Send the {coin} now, while you are together.",
+			"send_first_title": "You go first: send the {coin}",
+			"send_first_text": "@{peer} will pay you after that.",
+			"money_there_title": "Your money arrived",
+			"owed_text": "@{peer} sent you the {coin}, but does not have your money yet.",
+			"owed_pay": "Pay now",
+			"already_paid": "I already paid",
+			"form_details_label": "Where should the money go?",
+			"form_details_help": "For example your name and IBAN, your PayPal email or your Zelle phone number.",
+			"form_meet_label": "Place and time",
+			"form_meet_help": "For example: Café Central, Saturday 11:00",
+			"form_amount_label": "Amount in {currency}",
+			"form_amount_range": "This order is for {min} to {max}.",
+			"form_key": "This looks like a private key. Never share it with anyone.",
+			"form_check": "Read it once more: it cannot be changed after you send it.",
+			"form_send": "Send",
+			"form_failed": "It was not sent. Check your connection and try again."
 		},
 		"payment_check": {
 			"checking": "Checking this payment…",
@@ -922,7 +1024,9 @@
 			"blurt_arrived_ask": "If that was the trade, rate @{peer}.",
 			"blurt_sent": "You sent @{peer} {amount}. It is in their account.",
 			"blurt_sent_ask": "Once you have what you were to get, rate @{peer}.",
-			"auto_completed": "The chain shows you were paid, so your order is marked complete with @{peer}."
+			"auto_completed": "The chain shows you were paid, so your order is marked complete with @{peer}.",
+			"blurt_owed": "You haven't sent @{peer} the BLURT yet",
+			"blurt_owed_ask": "Is @{peer}'s payment in your wallet? Then send the BLURT, and rate the trade after that."
 		},
 		"in_trade": {
 			"taken_off": "Your order is off the orderbook while you trade. You can put it back in Your orders."
@@ -1554,7 +1658,7 @@
 			},
 			"how_to_trade_walkthrough": {
 				"q": "How do I trade on {brand} — a step-by-step walkthrough?",
-				"a": "New here? Here's a first-time user's walkthrough, from start to finish.\n\n1. **Create a free account.** Pick a name and a password. No email, no ID.\n2. **Write down your 12-word recovery phrase** on paper and keep it safe. It's the only way back into your account.\n3. **Find an offer** in the orderbook: the right coin, a fair price, a payment method you can use, and good feedback. Or post your own order.\n4. **Message them** with the chat button on their order. Chat is encrypted.\n5. **Agree on the details:** the exact amount, where to meet for cash or which account to pay, and who goes first.\n6. **Trade.** One of you sends first; the other checks it arrived, then sends their side.\n7. **Leave feedback** for each other, so future traders know whom to trust.\n\n{brand} is the bulletin board that connects you. The trade itself happens directly between the two of you."
+				"a": "New here? Here's a first-time user's walkthrough, from start to finish.\n\n1. **Create a free account.** Pick a name and a password. No email, no ID.\n2. **Write down your 12-word recovery phrase** on paper and keep it safe. It's the only way back into your account.\n3. **Find an offer** in the orderbook: the right coin, a fair price, a payment method you can use, and good feedback. Or post your own order.\n4. **Message them** with the chat button on their order. Chat is encrypted.\n5. **Agree on the details:** the exact amount, where to meet for cash or which account to pay, and who goes first.\n6. **Trade.** The chat shows you one step at a time: what to do now, or what you are waiting for. Usually the money goes first. Check that it really arrived before you send your side.\n7. **Leave feedback** for each other, so future traders know whom to trust.\n\n{brand} is the bulletin board that connects you. The trade itself happens directly between the two of you."
 			},
 			"supported_countries": {
 				"q": "Does {brand} work in my country?",
@@ -1682,7 +1786,7 @@
 			},
 			"how_to_leave_feedback": {
 				"q": "How do I leave feedback after a trade?",
-				"a": "When the trade is done, you can review the other person from two places:\n\n• **In the chat** for that order. After a payment has been marked as sent, a **Mark this trade complete** card appears under the messages.\n• **In [My Orders](/my/orders)**, for orders you posted. Click **Mark complete / review** and pick who you traded with.\n• **By itself**, for an order you posted: when the chain proves you were paid in full (BLURT that arrived in your account, or a coin the payment check saw arrive at the address you shared) and you have sent your part, your app marks the order complete, naming the other side, the next time you open {brand}. An order paid in cash or by bank is never completed by itself: only you can see your bank account.\n\nChoose 1 to 5 stars, add a comment if you like (up to 256 characters), and submit. If it's your own order, this also marks it complete and takes it off the orderbook.\n\nYou can only review someone you really talked with: at least 2 messages each way, spread over at least 15 minutes. The review is signed with your posting key, so there's no password prompt. {brand} charges nothing for it; Blurt takes its usual tiny network fee from your liquid BLURT. It shows on their profile in about a minute.\n\n**From 5 January 2027, a BLURT transfer is proof too.** When the chat about an order is shorter than that, BLURT sent between the two after the order was posted (at least 50 BLURT in one transfer) proves the trade, as long as they talked about that order in the chat. A quick trade can then be reviewed, and its partner named.\n\n**From 12 January 2027, a newcomer who doesn't come back can't hold up your review.** A review of someone's free first order normally counts once they have marked that order complete. From then on it also counts without that, if you were the first to send them BLURT for it (at least 50 in one transfer) and they wrote to you about the order. Only that first partner: one free order can never earn reviews from more than one person."
+				"a": "When the trade is done, you can review the other person from two places:\n\n• **In the chat** for that order. When both of you have done your part, the chat asks you for your stars: tap them there.\n• **In [My Orders](/my/orders)**, for orders you posted. Click **Mark complete / review** and pick who you traded with.\n• **By itself**, for an order you posted: when the chain proves you were paid in full (BLURT that arrived in your account, or a coin the payment check saw arrive at the address you shared) and you have sent your part, your app marks the order complete, naming the other side, the next time you open {brand}. An order paid in cash or by bank is never completed by itself: only you can see your bank account.\n\nChoose 1 to 5 stars, add a comment if you like (up to 256 characters), and submit. If it's your own order, this also marks it complete and takes it off the orderbook.\n\nYou can only review someone you really talked with: at least 2 messages each way, spread over at least 15 minutes. The review is signed with your posting key, so there's no password prompt. {brand} charges nothing for it; Blurt takes its usual tiny network fee from your liquid BLURT. It shows on their profile in about a minute.\n\n**From 5 January 2027, a BLURT transfer is proof too.** When the chat about an order is shorter than that, BLURT sent between the two after the order was posted (at least 50 BLURT in one transfer) proves the trade, as long as they talked about that order in the chat. A quick trade can then be reviewed, and its partner named.\n\n**From 12 January 2027, a newcomer who doesn't come back can't hold up your review.** A review of someone's free first order normally counts once they have marked that order complete. From then on it also counts without that, if you were the first to send them BLURT for it (at least 50 in one transfer) and they wrote to you about the order. Only that first partner: one free order can never earn reviews from more than one person."
 			},
 			"feedback_reply": {
 				"q": "Can I respond to a review someone left about me?",
@@ -5484,5 +5588,9 @@
 		"split": "This trade can be worth {usd} or more: consider a small first part, then the rest.",
 		"no_escrow": "Morphit holds no money for either of you: each payment goes straight to the other side.",
 		"got_it": "Got it"
+	},
+	"page_missing": {
+		"title": "This page does not exist",
+		"body": "The link may be old or mistyped."
 	}
 }

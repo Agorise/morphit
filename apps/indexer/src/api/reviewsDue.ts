@@ -49,6 +49,7 @@ export function reviewsDueRoute(
 				reviewed: r.reviewed,
 				peer_reviewed: r.peer_reviewed,
 				blurt_in: r.blurt_in === null ? null : Number(r.blurt_in),
+				awaiting_blurt: r.awaiting_blurt,
 				nameable:
 					r.order_owner === account &&
 					r.completed_counterparty === null &&

@@ -360,8 +360,8 @@ if (withScrim >= 6)
 	ok(`swept ${withScrim} components where a focus event can reach a full-viewport scrim`);
 else bad(`expected at least 6 scrim-reachable components, found ${withScrim}`);
 
-if (inspected >= 7) ok(`executed ${inspected} focus handlers in those components`);
-else bad(`expected at least 7 focus handlers to execute, executed ${inspected}`);
+if (inspected >= 8) ok(`executed ${inspected} focus handlers in those components`);
+else bad(`expected at least 8 focus handlers to execute, executed ${inspected}`);
 
 console.log('');
 console.log('─'.repeat(56));

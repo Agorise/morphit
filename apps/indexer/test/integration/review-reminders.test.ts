@@ -294,6 +294,54 @@ describe.skipIf(!INTEGRATION_ENABLED)('finished trades waiting for a review (v1.
 		expect(await about()).toEqual(['carol', 'alice']);
 	});
 
+	it('v1.24.19: rated by the one who has not sent the BLURT: not done for the buyer', async () => {
+		await subscribe('bob');
+		await chain(at(1), order('bob'));
+		await say('alice', 'bob', at(2));
+		await say('bob', 'alice', at(4));
+		await say('alice', 'bob', at(18));
+		await say('bob', 'alice', at(19));
+		await chain(DONE, review('alice', 'bob'));
+		const missing = async (who: string) => (await due(who, at(60)))[0]!.awaiting_blurt;
+		expect([await missing('bob'), await missing('alice')]).toEqual([true, true]);
+		expect(await runReviewReminders(fx.db, at(60))).toBe(0);
+		expect(await pushes('bob')).toEqual([]);
+		// The BLURT comes: now it is.
+		await chain(at(61), transfer('alice', 'bob', '500.000 BLURT'));
+		expect([await missing('bob'), await missing('alice')]).toEqual([false, false]);
+		expect(await runReviewReminders(fx.db, at(80))).toBe(1);
+		expect(await pushes('bob')).toHaveLength(1);
+	});
+
+	it('v1.24.19: …nor by the seller completing his own order; the buyer’s own completion is', async () => {
+		const done = (owner: string, who: string) =>
+			fx.db.query(
+				`UPDATE orders SET status = 'completed', completed_counterparty = $2, completed_at = $3,
+				        counterparty_named_at = $3 WHERE account = $1`,
+				[owner, who, DONE]
+			);
+		for (const [owner, other, side, missing] of [
+			['alice', 'bob', 'sell', true],
+			['bob', 'alice', 'buy', false]
+		] as const) {
+			await chain(at(1), order(owner, P, { side, fee_method: 'blurt' }));
+			await fx.db.query(`UPDATE orders SET status = 'live' WHERE account = $1`, [owner]);
+			await done(owner, other);
+			expect((await due(owner, at(60)))[0]).toMatchObject({ awaiting_blurt: missing });
+			await fx.db.query(`DELETE FROM orders WHERE account = $1`, [owner]);
+		}
+	});
+
+	it('v1.24.19: …or the buyer says so himself (paid from another account): done for both', async () => {
+		await chain(at(1), order('bob'));
+		await say('alice', 'bob', at(2));
+		await say('bob', 'alice', at(4));
+		await subscribe('alice');
+		await chain(DONE, review('bob', 'alice'));
+		expect((await due('alice', at(60)))[0]).toMatchObject({ awaiting_blurt: false });
+		expect(await runReviewReminders(fx.db, at(60))).toBe(1);
+	});
+
 	it('an old trade is left in peace', async () => {
 		await subscribe('bob');
 		await theTrade();

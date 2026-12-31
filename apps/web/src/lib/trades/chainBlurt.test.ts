@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountHistoryEntry } from '@morphit/indexer-client';
 
-import { blurtAmountOf, blurtMovedBetween } from './chainBlurt';
+import { blurtAmountOf, blurtMovedBetween, historyReaches } from './chainBlurt';
 
 let seq = 0;
 function transfer(
@@ -57,5 +57,17 @@ describe('blurtMovedBetween', () => {
 		expect(blurtMovedBetween([e], 'swsbuyer', 'khrom', SINCE).in).toBe(0);
 		const f = transfer('khrom', 'swsbuyer', '1.000 BLURT', '2026-12-20T12:00:00');
 		expect(blurtMovedBetween([f, f], 'swsbuyer', 'khrom', SINCE).in).toBe(1);
+	});
+});
+
+describe('historyReaches (v1.24.19)', () => {
+	it('"none left" can only be said of a history that goes back to the trade', () => {
+		const later = transfer('a', 'b', '1.000 BLURT', '2026-12-20T15:00:00');
+		const before = transfer('a', 'b', '1.000 BLURT', '2026-12-20T11:00:00');
+		expect(historyReaches([], SINCE)).toBe(false);
+		expect(historyReaches([later], SINCE)).toBe(false);
+		expect(historyReaches([later, before], SINCE)).toBe(true);
+		// The account's very first entry: there is nothing further back.
+		expect(historyReaches([[0, later[1]]], SINCE)).toBe(true);
 	});
 });

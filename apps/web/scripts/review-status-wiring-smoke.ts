@@ -81,7 +81,7 @@ check(
 );
 check(
 	'the review completes the order (naming this peer) unless a partner is already named',
-	/completeOwnedOrder=\{orderIsMine &&\s*!\(orderRecord\?\.status === 'completed' && orderRecord\.completed_counterparty != null\)\}/.test(
+	/completeOwnedOrder=\{orderIsMine &&\s*!\(\s*orderRecord\?\.status === 'completed' && orderRecord\.completed_counterparty != null\s*\)\}/.test(
 		chat
 	) && /resend=\{reviewResend\}/.test(chat)
 );
@@ -112,6 +112,18 @@ check(
 		/if \(sentWatches\.has\(trx\)\) continue;/.test(profile) &&
 		/if \(!isOwnProfile \|\| feedbackGivenState !== 'ready'\) return \[\];/.test(profile) &&
 		/data-testid="given-sent-not-listed"/.test(profile)
+);
+
+// v1.24.19: the card of a review not counted yet showed a bare "@name".
+const sentCard = /data-testid="given-sent-not-listed"[\s\S]*?\{\/each\}/.exec(profile)?.[0] ?? '';
+check(
+	'its card shows the person as the counted ones do, and their profile is loaded',
+	/<IdentityLabel\s+pending=\{!\(r\.subject in reviewerProfileMap\)\}\s+account=\{r\.subject\}/.test(
+		sentCard
+	) &&
+		/avatarSvg=\{sentProps\.avatarSvg\}/.test(sentCard) &&
+		/sentNotListed\.map\(\(r\) => r\.subject\)[\s\S]{0,120}hydrateProfilesOf\(/.test(profile) &&
+		/\$effect\(hydrateSentSubjects\)/.test(profile)
 );
 
 check(

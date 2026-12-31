@@ -98,6 +98,22 @@ describe('after a trade, on every page', () => {
 		expect(reads.length).toBeGreaterThan(2);
 	});
 
+	it('v1.24.19: the coin came first and the money is still to come: not completed for him', async () => {
+		const { setPersonStorageTier } = await import('$lib/storage/personStorage');
+		const { noteMoneyOpen } = await import('./moneyOpen');
+		setPersonStorageTier('session');
+		noteMoneyOpen('bob', 'alice', 'order-1', true);
+		run();
+		await pass(3 * FOLLOW_UP_EVERY_MS);
+		expect(reads.length).toBeGreaterThan(0);
+		expect(sent).toEqual([]);
+		// The seller has his money: now it is.
+		noteMoneyOpen('bob', 'alice', 'order-1', false);
+		await pass(FINISH_AGAIN_AFTER_MS + FOLLOW_UP_EVERY_MS);
+		await vi.waitFor(() => expect(sent[0]).toEqual(['order-1', 'alice']));
+		setPersonStorageTier(null);
+	});
+
 	it('a name the indexers keep dropping is not posted for ever', async () => {
 		run();
 		await vi.waitFor(() => expect(sent).toHaveLength(1));

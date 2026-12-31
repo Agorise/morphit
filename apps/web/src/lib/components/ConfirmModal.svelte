@@ -50,6 +50,9 @@
 		 *  still running (e.g. for an async sign-out that's doing
 		 *  cleanup). */
 		busyLabel?: string;
+		/** The confirm button is the safe answer here ("No, the money first"): it
+		 *  gets the default focus instead of Cancel. */
+		focusConfirm?: boolean;
 	}
 
 	let {
@@ -62,11 +65,13 @@
 		onCancel,
 		onDismiss,
 		variant = 'destructive',
-		busyLabel
+		busyLabel,
+		focusConfirm = false
 	}: Props = $props();
 
 	let dialogEl: HTMLDialogElement | undefined;
 	let cancelBtn: HTMLButtonElement | undefined;
+	let confirmBox = $state<HTMLSpanElement | undefined>();
 	let confirming = $state(false);
 
 	// Stable per-instance ID for the title heading; used by
@@ -89,7 +94,9 @@
 			// Default focus on Cancel — a stray Enter press here is
 			// the wrong thing for a destructive action. User can still
 			// Tab once to reach Confirm.
-			queueMicrotask(() => cancelBtn?.focus());
+			queueMicrotask(() =>
+				(focusConfirm ? confirmBox?.querySelector('button') : cancelBtn)?.focus()
+			);
 		} else if (!open && dialogEl.open) {
 			dialogEl.close();
 		}
@@ -189,14 +196,16 @@
 					</span>
 				</BusyButton>
 			{:else}
-				<BusyButton
-					variant="primary"
-					busy={confirming}
-					busyLabel={busyLabel ?? confirmLabel}
-					onclick={handleConfirm}
-				>
-					{confirmLabel}
-				</BusyButton>
+				<span class="contents" bind:this={confirmBox}>
+					<BusyButton
+						variant="primary"
+						busy={confirming}
+						busyLabel={busyLabel ?? confirmLabel}
+						onclick={handleConfirm}
+					>
+						{confirmLabel}
+					</BusyButton>
+				</span>
 			{/if}
 		</div>
 	</div>

@@ -52,7 +52,9 @@ const LANG_DIR = join(ROUTES_DIR, '[lang]');
 const ALLOWED_TOP_LEVEL_FILES: ReadonlySet<string> = new Set([
 	'+layout.svelte',
 	'+layout.ts',
-	'+page.svelte'
+	'+page.svelte',
+	// v1.24.19: a link that leads nowhere (no page under [lang] matched).
+	'+error.svelte'
 ]);
 
 const ALLOWED_TOP_LEVEL_DIRS: ReadonlySet<string> = new Set([

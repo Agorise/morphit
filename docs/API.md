@@ -785,14 +785,17 @@ Pairs where either blocked the other, or flagged by Signal B, are left out.
       "order_status": "live", "side": "buy", "asset": "BLURT",
       "completed_counterparty": null, "done_at": "2026-12-25T20:01:09.000Z",
       "reviewed": false, "peer_reviewed": true, "blurt_in": 500,
-      "nameable": true }
+      "nameable": true, "awaiting_blurt": false }
   ]
 }
 ```
 
 `reviewed`: a review was sent, whatever became of it. `blurt_in`: the BLURT
 `peer` sent `:account` for it, or `null`. `nameable`: `:account` owns the order
-and the indexers would accept `peer` as its partner now. The web app reads it
+and the indexers would accept `peer` as its partner now. `awaiting_blurt`
+(v1.24.19): an order for BLURT whose BLURT the chain has not seen move, and
+whose buyer neither completed it naming the seller nor rated him: only the
+seller says that it is done, so nobody is asked to rate it. The web app reads it
 once a minute while signed in and showing: for the "How did your trade go?"
 bar, and to complete the owner's order by itself.
 

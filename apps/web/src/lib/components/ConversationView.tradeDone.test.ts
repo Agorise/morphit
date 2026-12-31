@@ -36,6 +36,14 @@ vi.mock(
 			/* @vite-ignore */ '../../../../../node_modules/svelte/src/index-client.js' as string
 		)
 );
+/** What the view does when he walks away from the chat (v1.24.19). */
+const nav = vi.hoisted(() => ({ before: [] as ((n: unknown) => void)[], gone: [] as string[] }));
+vi.mock('$app/navigation', () => ({
+	beforeNavigate: (f: (n: unknown) => void) => void nav.before.push(f),
+	afterNavigate: () => {},
+	goto: async (u: URL) => void nav.gone.push(u.pathname),
+	invalidateAll: async () => {}
+}));
 vi.mock('$app/environment', () => ({ browser: true, dev: false, building: false, version: 't' }));
 vi.mock('$app/stores', () => ({
 	page: readable({ url: new URL('http://localhost/en/chat/bob'), params: { lang: 'en' } })
@@ -68,6 +76,10 @@ vi.mock('$stores/identity', () => ({
 	isUnlocked: readable(true),
 	isPairedReadOnly: readable(false)
 }));
+/** Trades per account, for who goes first (v1.24.19). */
+const records: Record<string, number> = {};
+/** What the view sent (v1.24.19). */
+const sentTexts: string[] = [];
 /** What the view gave the chat controller, to play messages in with. */
 let chat: {
 	onChange: (m: unknown[]) => void;
@@ -80,7 +92,10 @@ vi.mock('$lib/chat/chatService', async (orig) => ({
 		start: () => void (chat = deps),
 		destroy: () => {},
 		loadOlder: async () => {},
-		sendMessage: async () => {},
+		sendMessage: async (t: string) => {
+			sentTexts.push(t);
+			return { ok: true };
+		},
 		retryMessage: async () => {}
 	})
 }));
@@ -161,7 +176,15 @@ vi.mock('$lib/indexer/client', () => ({
 		served !== null && owner === served.owner
 			? { ok: true, data: { item: served.item } }
 			: { ok: false, code: 'not_found', message: 'x' },
-	getReputationReceipt: async () => ({ ok: false, error: { code: 'x', message: 'x' } }),
+	getReputationReceipt: async (a: string) =>
+		records[a] === undefined
+			? { ok: false, error: { code: 'x', message: 'x' } }
+			: {
+					ok: true,
+					data: {
+						summary: { trade_count: records[a], reputation_score: 5, count_included: records[a] }
+					}
+				},
 	getFeedbackGiven: async () => {
 		called('getFeedbackGiven');
 		return { ok: true, data: { items: [] } };
@@ -190,6 +213,8 @@ afterEach(() => {
 	sentReviews._resetSentReviewsForTests();
 	completions.length = 0;
 	offBook.sent.length = 0;
+	sentTexts.length = 0;
+	for (const k of Object.keys(records)) delete records[k];
 	offBook.fail = false;
 	sessionStorage.clear();
 });
@@ -298,6 +323,13 @@ async function open(opts: {
 }
 
 beforeAll(async () => {
+	// jsdom has no dialogs.
+	HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+		this.setAttribute('open', '');
+	};
+	HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+		this.removeAttribute('open');
+	};
 	await import('svelte');
 	await import('$lib/trades/tradeStatus');
 	await import('./ConversationView.svelte');
@@ -592,6 +624,10 @@ describe('the owner’s app completes the order on the chain’s proof (v1.24.11
 		history = [transfer(PEER, 'owner', 10)];
 		const v = await open({ owner: 'owner', me: 'owner', side: 'buy' });
 		await settledAfter('fetchAccountHistory', v.flushSync);
+		// v1.24.19: not before the talk is read (it may say: the coin first).
+		await drain();
+		expect(completions).toEqual([]);
+		chat!.onHistoryChange({ ready: true, loading: false, complete: true, failed: false });
 		await vi.waitFor(() =>
 			expect(completions).toEqual([{ permlink: PERMLINK, counterparty: PEER }])
 		);
@@ -931,6 +967,641 @@ describe('an order leaves the orderbook as its owner posts his receipt (v1.24.18
 		expect(offBook.sent).toHaveLength(2);
 		expect(label(v)).toBe('order_detail.status_in_trade');
 		warn.mockRestore();
+		v.close();
+	});
+});
+
+describe('the seller who has not sent the BLURT yet (v1.24.19)', () => {
+	// He sells BLURT to the owner of a buy order, for Monero. On 2026-12-30 the
+	// buyer paid and only wrote "Done"; the seller rated him and never sent it.
+	const FOR_XMR = { side: 'buy' as const, mark: { payment_methods: ['pay_xmr'] } as never };
+	const say = async (rows: { from: string; text: string; about?: string }[]) => {
+		chat!.onChange(
+			rows.map((r, i) => ({
+				id: i + 1,
+				localSeq: i + 1,
+				clientTag: null,
+				text: r.text,
+				sender: r.from,
+				state: 'confirmed',
+				createdAt: new Date(orderPostedAt + 1000 * (i + 1)),
+				trxId: null,
+				error: null,
+				orderPermlink: r.about ?? PERMLINK,
+				decryptFailed: false
+			}))
+		);
+		await drain();
+	};
+	const xmrAsk = async (amount = '0.005') => {
+		const { encodeAddressPayload } = await import('$lib/chat/payload');
+		return encodeAddressPayload({
+			v: 1,
+			kind: 'morphit_addr',
+			method: 'xmr',
+			address: '8'.repeat(95),
+			amount,
+			orderPermlink: PERMLINK
+		} as never);
+	};
+	/** An entry from before the trade: the history read reaches back to it. */
+	const older = () => transfer('someone', ME, 1, -3600);
+	const button = (v: { target: HTMLElement }, text: string) =>
+		[...v.target.querySelectorAll('button')].find((b) => b.textContent!.includes(text));
+
+	it('asked whether the Monero arrived; his yes brings "Send BLURT"', async () => {
+		const v = await open({ owner: PEER, ...FOR_XMR });
+		const ask = await xmrAsk();
+		// What he wrote before the address says nothing about a payment.
+		await say([
+			{ from: PEER, text: 'Hello' },
+			{ from: ME, text: ask }
+		]);
+		v.flushSync();
+		expect(v.q('chat-leg-wallet-confirm')).toBeNull();
+		await say([
+			{ from: ME, text: ask },
+			{ from: PEER, text: 'Done', about: 'another-order' }
+		]);
+		v.flushSync();
+		expect(v.target.textContent).not.toContain('chat.legs.ask_arrived');
+		await say([
+			{ from: ME, text: ask },
+			{ from: PEER, text: 'Done' }
+		]);
+		v.flushSync();
+		expect(v.q('chat-leg-hint')!.textContent).toContain(
+			`chat.legs.ask_arrived${JSON.stringify({ asset: 'Monero' })}`
+		);
+		expect(button(v, 'chat.funds_sent.button_asset')).toBeUndefined();
+		v.q('chat-leg-wallet-confirm')!.click();
+		v.flushSync();
+		// The button says how much: 10 USD at 1 USD a BLURT.
+		expect(button(v, 'chat.funds_sent.button_asset{"asset":"10 BLURT"}')).toBeDefined();
+		v.close();
+	});
+
+	it('"Trade complete": told that no BLURT has left, before any stars', async () => {
+		history = [older()];
+		const v = await open({ owner: PEER, ...FOR_XMR, rate: true });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.q('chat-blurt-owed')).not.toBeNull();
+		});
+		expect(v.heading()).toBeNull();
+		expect(button(v, 'chat.funds_sent.button_asset{"asset":"BLURT"}')).toBeDefined();
+		v.close();
+	});
+
+	it('"Trade complete" is not in the menu until his BLURT has left (owner)', async () => {
+		const talk = [ME, PEER, ME, PEER].map((from) => ({ from, text: 'hi' }));
+		const offered = async (entries: unknown[], owner = PEER) => {
+			history = entries;
+			delete calls.fetchAccountHistory;
+			const v = await open({ owner, ...FOR_XMR });
+			await say(talk);
+			await settledAfter('fetchAccountHistory', v.flushSync);
+			v.target
+				.querySelector<HTMLButtonElement>('button[aria-label="chat.menu.aria_open"]')!
+				.click();
+			v.flushSync();
+			expect(v.target.textContent).toContain('chat.menu.verify_peer');
+			const there = v.q('chat-menu-trade-complete') !== null;
+			v.close();
+			return there;
+		};
+		expect(await offered([older()])).toBe(false);
+		expect(await offered([older(), transfer(ME, PEER, 2000)])).toBe(true);
+		// Sent before the first message, but for this order.
+		expect(await offered([older(), transfer(ME, PEER, 2000, 1)])).toBe(true);
+		// To someone else, or before the order: not this trade's.
+		expect(await offered([older(), transfer(ME, 'carol', 2000)])).toBe(false);
+		expect(await offered([older(), transfer(ME, PEER, 2000, -3600)])).toBe(false);
+		// The buyer has none to send.
+		expect(await offered([older()], ME)).toBe(true);
+	});
+
+	it('told that none has left, he sends it from his wallet: the stars come by themselves', async () => {
+		history = [older()];
+		const v = await open({ owner: PEER, ...FOR_XMR, rate: true });
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.q('chat-blurt-owed')).not.toBeNull();
+		});
+		vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+		v.close();
+		try {
+			const w = await open({ owner: PEER, ...FOR_XMR, rate: true });
+			await vi.waitFor(() => {
+				w.flushSync();
+				expect(w.q('chat-blurt-owed')).not.toBeNull();
+			});
+			history = [older(), transfer(ME, PEER, 2000)];
+			vi.advanceTimersByTime(10_000);
+			await drain();
+			w.flushSync();
+			expect(w.q('chat-blurt-owed')).toBeNull();
+			expect(w.heading()).not.toBeNull();
+			w.close();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('nothing of the kind once it has left, when the history does not reach back, or for the buyer', async () => {
+		for (const c of [
+			{ entries: [older(), transfer(ME, PEER, 2000)], owner: PEER },
+			{ entries: [transfer('someone', ME, 1)], owner: PEER },
+			{ entries: [older()], owner: ME }
+		]) {
+			history = c.entries;
+			const v = await open({ owner: c.owner, ...FOR_XMR, rate: true });
+			await settledAfter('fetchAccountHistory', v.flushSync);
+			await vi.waitFor(() => {
+				v.flushSync();
+				expect(v.heading()).not.toBeNull();
+			});
+			expect(v.q('chat-blurt-owed')).toBeNull();
+			v.close();
+			delete calls.fetchAccountHistory;
+		}
+	});
+
+	it('the buyer is asked, and his order completed, once the seller rated him and the BLURT is there', async () => {
+		const { reviewsDue } = await import('$lib/trades/tradeFollowUp');
+		history = [older(), transfer(PEER, 'owner', 10)];
+		const v = await open({ owner: 'owner', me: 'owner', ...FOR_XMR });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await drain();
+		// He posted no receipt for his Monero: not done, as far as his app knows.
+		expect(completions).toEqual([]);
+		reviewsDue.set([{ peer: PEER, order_permlink: PERMLINK, peer_reviewed: true } as never]);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(completions).toEqual([{ permlink: PERMLINK, counterparty: PEER }]);
+		});
+		reviewsDue.set([]);
+		v.close();
+	});
+
+	// ── one step at a time (v1.24.19) ──
+	const step = (v: { q: (id: string) => HTMLElement | null }) => {
+		const c = v.q('trade-step');
+		return c === null ? null : `${c.dataset.step} ${c.querySelector('p')!.textContent!.trim()}`;
+	};
+	const theirAsk = async () => ({ from: PEER, text: await xmrAsk() });
+
+	it('the buyer, step by step: wait, pay, "I sent it", wait, rate', async () => {
+		const copied: string[] = [];
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: { writeText: async (t: string) => void copied.push(t) }
+		});
+		const v = await open({ owner: 'owner', me: 'owner', ...FOR_XMR });
+		const show = async (rows: { from: string; text: string }[]) => {
+			await say(rows);
+			v.flushSync();
+			return step(v);
+		};
+		expect(step(v)).toBe('1 chat.step.wait_title');
+		const ask = await theirAsk();
+		expect(await show([ask])).toBe(
+			`2 chat.step.pay_title${JSON.stringify({ peer: PEER, amount: '0.005 XMR' })}`
+		);
+		// Coming back to the page says nothing before he went to pay.
+		window.dispatchEvent(new Event('focus'));
+		v.flushSync();
+		const asking = () =>
+			[...v.target.querySelectorAll('dialog')].find((d) =>
+				d.textContent!.includes('chat.step.ask_sent_title')
+			)!;
+		expect(asking().hasAttribute('open')).toBe(false);
+		v.q('step-pay')!.click();
+		await drain();
+		v.flushSync();
+		expect(copied).toEqual(['8'.repeat(95)]);
+		window.dispatchEvent(new Event('focus'));
+		v.flushSync();
+		expect(asking().hasAttribute('open')).toBe(true);
+		const yes = [...asking().querySelectorAll('button')].find((b) =>
+			b.textContent!.includes('chat.step.ask_sent_yes')
+		)!;
+		yes.click();
+		await drain();
+		v.flushSync();
+		expect(sentTexts).toEqual(['chat.step.sent_word 0.005 XMR ✓']);
+		expect(asking().hasAttribute('open')).toBe(false);
+		const told = { from: 'owner', text: sentTexts[0]! };
+		expect(await show([ask, told])).toBe('3 chat.step.wait_asset_title');
+		// The transaction ID, for whoever has it, stays one link away.
+		expect(v.q('step-add-txid')).not.toBeNull();
+		v.close();
+	});
+
+	it('the buyer writes "Done 0.005": asked whether he sent it', async () => {
+		const v = await open({ owner: 'owner', me: 'owner', ...FOR_XMR });
+		await say([await theirAsk()]);
+		v.flushSync();
+		const asked = () =>
+			[...v.target.querySelectorAll('dialog')].some(
+				(d) => d.hasAttribute('open') && d.textContent!.includes('chat.step.ask_sent_title')
+			);
+		const write = async (text: string) => {
+			const box = v.target.querySelector('textarea')!;
+			box.value = text;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+			v.flushSync();
+			box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+			await drain();
+			v.flushSync();
+		};
+		await write('How long does it take?');
+		expect(sentTexts).toEqual(['How long does it take?']);
+		expect(asked()).toBe(false);
+		await write('Done 0.005');
+		expect(sentTexts.length).toBe(2);
+		expect(asked()).toBe(true);
+		v.close();
+	});
+
+	it('the seller rating him is no sign that his BLURT arrived: the buyer still waits', async () => {
+		aboutMe = [{ ...review(5), subject: 'owner' }];
+		const v = await open({ owner: 'owner', me: 'owner', ...FOR_XMR });
+		await settledAfter('getFeedback', v.flushSync);
+		await say([await theirAsk(), { from: 'owner', text: 'Sent: 0.005 XMR ✓' }]);
+		v.flushSync();
+		expect(step(v)).toBe('3 chat.step.wait_asset_title');
+		v.close();
+	});
+
+	it('the seller, paid, walks away without sending: asked once; "Later" lets him go', async () => {
+		nav.before.length = 0;
+		nav.gone.length = 0;
+		const v = await open({ owner: PEER, ...FOR_XMR });
+		const leave = () => {
+			let stopped = false;
+			for (const f of nav.before)
+				f({
+					cancel: () => (stopped = true),
+					willUnload: false,
+					from: { url: new URL('http://localhost/en/chat/bob') },
+					to: { url: new URL('http://localhost/en/inbox') }
+				});
+			v.flushSync();
+			return stopped;
+		};
+		const ask = await xmrAsk();
+		await say([{ from: ME, text: ask }]);
+		v.flushSync();
+		expect(step(v)).toBe('2 chat.step.wait_title');
+		// Nothing to do yet: he may go.
+		expect(leave()).toBe(false);
+		await say([
+			{ from: ME, text: ask },
+			{ from: PEER, text: 'Done' }
+		]);
+		v.flushSync();
+		v.q('chat-leg-wallet-confirm')!.click();
+		v.flushSync();
+		expect(step(v)).toContain('3 chat.step.send_title');
+		expect(leave()).toBe(true);
+		button(v, 'chat.step.leave_later')!.click();
+		v.flushSync();
+		expect(nav.gone).toEqual(['/en/inbox']);
+		expect(leave()).toBe(false);
+		v.close();
+	});
+
+	it('the BLURT has left: the last step is a star, and the form opens with it', async () => {
+		history = [older(), transfer(ME, PEER, 2000)];
+		const v = await open({ owner: PEER, ...FOR_XMR });
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(step(v)).toContain('4 chat.step.rate_title');
+		});
+		v.target.querySelectorAll<HTMLElement>('[data-testid="step-star"]')[3]!.click();
+		v.flushSync();
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.heading()).not.toBeNull();
+		});
+		expect(v.q('step-star')).toBeNull();
+		expect(
+			[...v.target.querySelectorAll('[aria-pressed]')].map((b) => b.getAttribute('aria-pressed'))
+		).toEqual(['false', 'false', 'false', 'true', 'false']);
+		v.close();
+	});
+
+	// ── a coin for money (v1.24.19, chat/moneyGuide) ──
+	const FOR_MONEY = { side: 'buy' as const, mark: { payment_methods: ['paypal'] } as never };
+	const FOR_CASH = { side: 'buy' as const, mark: { payment_methods: ['cash_in_person'] } as never };
+	/** Fills the window in and sends it. */
+	const fill = async (
+		v: { q: (id: string) => HTMLElement | null; flushSync: () => void },
+		text: string,
+		sum?: string
+	) => {
+		const box = document.querySelector<HTMLInputElement>('#money-details-text')!;
+		box.value = text;
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		if (sum !== undefined) {
+			const a = document.querySelector<HTMLInputElement>('#money-details-amount')!;
+			a.value = sum;
+			a.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		v.flushSync();
+		v.q('money-details-send')!.click();
+		await drain();
+		v.flushSync();
+	};
+	const last = () => sentTexts[sentTexts.length - 1]!;
+
+	it('selling for PayPal: details, "did it arrive?", then the BLURT the money is worth', async () => {
+		const v = await open({ owner: PEER, ...FOR_MONEY });
+		const rows: { from: string; text: string }[] = [];
+		const add = async (from: string, text: string) => {
+			rows.push({ from, text });
+			await say(rows);
+			v.flushSync();
+		};
+		expect(step(v)).toContain('1 chat.step.share_payment_title');
+		// Money agreed on outside the guide: he can still send right away.
+		expect(v.q('money-send-now')).not.toBeNull();
+		v.q('money-share')!.click();
+		v.flushSync();
+		// A private key never leaves.
+		const box = document.querySelector<HTMLTextAreaElement>('#money-details-text')!;
+		box.value = 'pay 5KQwrPbwdL6PhXujxW37FSSQZ1JiwsST4cqQzDeyXtP79zkvFD3';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		v.flushSync();
+		expect(v.q('money-details-send')!.hasAttribute('disabled')).toBe(true);
+		await fill(v, 'me@example.com', '25');
+		expect(v.q('money-details')).toBeNull();
+		expect(last()).toBe(
+			`🏦 chat.money_guide.details_words${JSON.stringify({ peer: PEER, coin: 'BLURT', amount: 'USD' })}\nme@example.com\n\n25 USD\n1️⃣ @${PEER} · 2️⃣ @${ME}`
+		);
+		await add(ME, last());
+		expect(step(v)).toContain('2 chat.step.wait_title');
+		await add(PEER, 'Sent: 25 USD ✓');
+		expect(step(v)).toContain('2 chat.money_guide.arrived_title');
+		v.q('money-here')!.click();
+		await drain();
+		await add(ME, last());
+		expect(last().startsWith('✅ ')).toBe(true);
+		expect(step(v)).toContain('3 chat.step.send_title');
+		// 25 USD at 1 USD a BLURT, not the order's minimum of 10.
+		expect(button(v, 'chat.funds_sent.button_asset{"asset":"25 BLURT"}')).toBeDefined();
+		v.close();
+	});
+
+	it('buying with PayPal: copy the details, "did you send it?", wait, rate when the BLURT is there', async () => {
+		const copied: string[] = [];
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: { writeText: async (t: string) => void copied.push(t) }
+		});
+		history = [older()];
+		const v = await open({ owner: 'owner', me: 'owner', ...FOR_MONEY });
+		expect(step(v)).toContain('1 chat.step.wait_title');
+		const d = `🏦 Pay here:\nme@example.com\n\n25 USD\n1️⃣ @owner · 2️⃣ @${PEER}`;
+		await say([{ from: PEER, text: d }]);
+		v.flushSync();
+		expect(step(v)).toContain('2 chat.step.pay_title');
+		v.q('money-pay')!.click();
+		await drain();
+		expect(copied).toEqual(['me@example.com']);
+		window.dispatchEvent(new Event('focus'));
+		v.flushSync();
+		const asking = [...v.target.querySelectorAll('dialog')].find(
+			(x) => x.hasAttribute('open') && x.textContent!.includes('chat.step.ask_sent_title')
+		)!;
+		[...asking.querySelectorAll('button')]
+			.find((b) => b.textContent!.includes('ask_sent_yes'))!
+			.click();
+		await drain();
+		expect(last()).toBe('chat.step.sent_word 25 USD ✓');
+		const rows = [
+			{ from: PEER, text: d },
+			{ from: 'owner', text: last() }
+		];
+		await say(rows);
+		v.flushSync();
+		expect(step(v)).toContain('2 chat.step.wait_asset_title');
+		// The BLURT comes: the chain says so.
+		history = [older(), transfer(PEER, 'owner', 25)];
+		await say([...rows, { from: PEER, text: '✅ It arrived: 25 USD' }]);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(step(v)).toContain('4 chat.step.rate_title');
+		});
+		v.close();
+	});
+
+	it('a receipt for BLURT is no BLURT: the buyer’s last step waits for the chain', async () => {
+		const { encodeFundsSentPayload } = await import('$lib/chat/payload');
+		history = [older()];
+		const v = await open({ owner: 'owner', me: 'owner', ...FOR_MONEY });
+		await say([
+			{ from: PEER, text: '✅ It arrived: 25 USD' },
+			{
+				from: PEER,
+				text: encodeFundsSentPayload({
+					v: 1,
+					kind: 'morphit_funds_sent',
+					method: 'blurt',
+					txid: 'a'.repeat(40),
+					amount: '25',
+					orderPermlink: PERMLINK
+				} as never)
+			}
+		]);
+		v.flushSync();
+		expect(step(v)).toContain('3 chat.money_guide.money_there_title');
+		v.close();
+	});
+
+	it('the coin first, by consent: the BLURT arrived, but nothing is "done" until he has paid', async () => {
+		history = [older(), transfer(PEER, 'owner', 10)];
+		const v = await open({ owner: 'owner', me: 'owner', ...FOR_MONEY });
+		const rows = [
+			{ from: 'owner', text: '🔁 May you go first?' },
+			{ from: PEER, text: `1️⃣ @${PEER} · 2️⃣ @owner` },
+			{ from: PEER, text: `🏦 Pay here:\nme@example.com\n\n10 USD\n1️⃣ @${PEER} · 2️⃣ @owner` }
+		];
+		await say(rows);
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(step(v)).toContain('3 chat.money_guide.pay_title_after');
+		});
+		expect(v.heading()).toBeNull();
+		expect(v.q('chat-trade-done-chain')).toBeNull();
+		expect(completions).toEqual([]);
+		// Walking away now leaves the seller unpaid: said once.
+		let stopped = false;
+		for (const f of nav.before)
+			f({
+				cancel: () => (stopped = true),
+				willUnload: false,
+				from: { url: new URL('http://localhost/en/chat/bob') },
+				to: { url: new URL('http://localhost/en/inbox') }
+			});
+		v.flushSync();
+		expect(stopped).toBe(true);
+		expect(v.target.textContent).toContain('chat.money_guide.owed_text');
+		// He paid, and the seller has it: now the order completes and both rate.
+		await say([
+			...rows,
+			{ from: 'owner', text: 'Sent: 10 USD ✓' },
+			{ from: PEER, text: '✅ It arrived: 10 USD' }
+		]);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(completions).toEqual([{ permlink: PERMLINK, counterparty: PEER }]);
+		});
+		v.close();
+	});
+
+	it('…nor for the seller who went first: a rating is no money, and no "Trade complete"', async () => {
+		history = [older(), transfer(ME, PEER, 10)];
+		aboutMe = [review(5)];
+		const v = await open({ owner: PEER, ...FOR_MONEY });
+		await say([
+			{ from: PEER, text: 'Hi' },
+			{ from: ME, text: `1️⃣ @${ME} · 2️⃣ @${PEER}` },
+			{ from: PEER, text: 'ok' },
+			{ from: ME, text: `🏦 Pay here:\nme@example.com\n\n10 USD\n1️⃣ @${ME} · 2️⃣ @${PEER}` }
+		]);
+		await settledAfter('fetchAccountHistory', v.flushSync);
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(step(v)).toContain('3 chat.money_guide.wait_money_title_after');
+		});
+		v.target.querySelector<HTMLButtonElement>('button[aria-label="chat.menu.aria_open"]')!.click();
+		v.flushSync();
+		expect(v.target.textContent).toContain('chat.menu.verify_peer');
+		expect(v.q('chat-menu-trade-complete')).toBeNull();
+		v.close();
+	});
+
+	it('his order leaves the orderbook as he says in the steps that he did his part', async () => {
+		const mark = (m: string) => ({ payment_methods: [m], in_trade: false }) as never;
+		const about = `🏦 Pay here:\nme@example.com\n\n10 USD\n1️⃣ @x-buyer · 2️⃣ @y-seller`;
+		type Side = 'buy' | 'sell';
+		for (const [side, method, by, text, off, order] of [
+			['buy', 'paypal', 'owner', 'Sent: 10 USD ✓', true],
+			['sell', 'paypal', 'owner', '✅ It arrived: 10 USD', true],
+			['buy', 'cash_in_person', 'owner', '👍 Yes, see you there', true],
+			['buy', 'pay_xmr', 'owner', 'Sent: 0.005 XMR ✓', true],
+			// The other side's word, or anything else of his, does not.
+			['sell', 'paypal', PEER, 'Sent: 10 USD ✓', false],
+			['sell', 'paypal', 'owner', about, false],
+			['buy', 'paypal', 'owner', 'ok ✓', false],
+			// Nor what he said about another order of these two.
+			['buy', 'paypal', 'owner', 'Sent: 10 USD ✓', false, 'another-order'],
+			['buy', 'pay_xmr', 'owner', 'Sent: 0.005 XMR ✓', false, 'another-order']
+		] as [Side, string, string, string, boolean, string?][]) {
+			offBook.sent.length = 0;
+			sessionStorage.removeItem('morphit.recent_in_trade_v1'); // each round is a new order
+			const v = await open({ owner: 'owner', me: 'owner', side, mark: mark(method) });
+			await say([{ from: by, text, about: order }]);
+			await drain();
+			v.flushSync();
+			expect([text, offBook.sent.length]).toEqual([text, off ? 1 : 0]);
+			v.close();
+		}
+	});
+
+	it('cancelled with something owed: the seller keeps his step; nothing owed: no step', async () => {
+		const paidXmr = [
+			{ from: ME, text: await xmrAsk() },
+			{ from: PEER, text: 'Sent: 0.005 XMR ✓' }
+		];
+		const paidMoney = [
+			{ from: ME, text: `🏦 Pay here:\nme@example.com\n\n25 USD\n1️⃣ @${PEER} · 2️⃣ @${ME}` },
+			{ from: PEER, text: 'Sent: 25 USD ✓' }
+		];
+		for (const [kind, rows, what] of [
+			[FOR_XMR, paidXmr, '2 chat.step.arrived_title'],
+			[FOR_MONEY, paidMoney, '2 chat.money_guide.arrived_title']
+		] as const) {
+			const v = await open({ owner: PEER, status: 'cancelled', ...kind });
+			await say([rows[0]!]);
+			v.flushSync();
+			expect(step(v)).toBeNull();
+			// Paid for another order of these two: nothing is owed on this one.
+			await say([rows[0]!, { ...rows[1]!, about: 'another-order' }]);
+			v.flushSync();
+			expect(step(v)).toBeNull();
+			await say([...rows]);
+			v.flushSync();
+			expect(step(v)).toContain(what);
+			v.close();
+		}
+	});
+
+	it('who goes first: the shorter record, said in the card; he may ask, and "no" is the big button', async () => {
+		records.owner = 0;
+		records[PEER] = 12;
+		const v = await open({ owner: 'owner', me: 'owner', ...FOR_MONEY });
+		await vi.waitFor(() => {
+			v.flushSync();
+			expect(v.q('money-first')?.textContent).toContain('chat.money_guide.note_me_newer');
+		});
+		v.q('money-ask-first')!.click();
+		await drain();
+		expect(last().startsWith('🔁 ')).toBe(true);
+		await say([{ from: 'owner', text: last() }]);
+		v.flushSync();
+		expect(v.q('money-ask-first')).toBeNull();
+		v.close();
+		// The seller is asked, once, in a window; closing it answers nothing.
+		const w = await open({ owner: PEER, ...FOR_MONEY });
+		const asked = { from: PEER, text: '🔁 May you go first?' };
+		await say([asked]);
+		w.flushSync();
+		const box = [...w.target.querySelectorAll('dialog')].find((x) => x.hasAttribute('open'))!;
+		expect(box.textContent).toContain('chat.money_guide.answer_text_seller');
+		const [yes, no] = [...box.querySelectorAll('button')];
+		expect(yes!.textContent).toContain('answer_yes');
+		expect(no!.textContent).toContain('answer_no_money');
+		// A stray Enter must not say yes to a risk.
+		await drain();
+		expect(document.activeElement).toBe(no);
+		no!.click();
+		await drain();
+		expect(last()).toBe(`1️⃣ @${PEER} · 2️⃣ @${ME}`);
+		await say([asked, { from: ME, text: last() }]);
+		w.flushSync();
+		expect(step(w)).toContain('1 chat.step.share_payment_title');
+		expect(w.q('money-first')?.textContent).toContain('chat.money_guide.note_peer{');
+		w.close();
+	});
+
+	it('cash: a place and a time, "I have the cash", then the BLURT', async () => {
+		const v = await open({ owner: PEER, ...FOR_CASH });
+		expect(step(v)).toContain('1 chat.money_guide.suggest_title');
+		v.q('money-meet')!.click();
+		v.flushSync();
+		await fill(v, 'Café Central,\n Saturday 11:00');
+		expect(last()).toBe('📍 Café Central, Saturday 11:00\n10 USD');
+		const rows = [{ from: ME, text: last() }];
+		await say(rows);
+		v.flushSync();
+		expect(step(v)).toContain('1 chat.step.wait_title');
+		rows.push({ from: PEER, text: '👍 Yes, see you there' });
+		await say(rows);
+		v.flushSync();
+		expect(step(v)).toContain('2 Café Central, Saturday 11:00');
+		v.q('money-here')!.click();
+		await drain();
+		rows.push({ from: ME, text: last() });
+		await say(rows);
+		v.flushSync();
+		expect(step(v)).toContain('3 chat.step.send_title');
+		expect(v.target.textContent).toContain('chat.money_guide.send_cash_text');
 		v.close();
 	});
 });

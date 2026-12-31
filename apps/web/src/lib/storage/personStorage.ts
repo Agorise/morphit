@@ -33,7 +33,9 @@ export const PERSON_STORAGE_KEYS: readonly string[] = [
 	// v1.21.17: the reviews sent from this device ($lib/feedback/sentReviews)
 	'morphit.sentReviews.v1',
 	// v1.24.14: the trades whose rating was put off ($lib/feedback/rateLater)
-	'morphit.rateLater.v1'
+	'morphit.rateLater.v1',
+	// v1.24.19: coin sent first, the money still to come ($lib/trades/moneyOpen)
+	'morphit.moneyOpen.v1'
 ];
 
 const tierStore = writable<PersonStorageTier>(null);

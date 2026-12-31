@@ -121,7 +121,7 @@ export async function runReviewReminders(db: ReminderDb, now: Date = new Date())
 	const wants = new Set(asked.rows.map((r) => r.account));
 	const since = new Date(now.getTime() - REMIND_WINDOW_MS);
 	const due = (await finishedTrades(db as never, { account: null, since, limit: BATCH })).filter(
-		(t) => !t.reviewed && wants.has(t.account)
+		(t) => !t.reviewed && !t.awaiting_blurt && wants.has(t.account)
 	);
 	const recent = await db.query<{ account: string }>(
 		`SELECT DISTINCT account FROM review_reminders WHERE last_at > $1`,

@@ -173,6 +173,7 @@ vi.mock('$components/PayBlurtModal.svelte', () => ({
 /** The instance's live prices and FX, as /v1/listing-fee and /v1/fx serve them. */
 const market = vi.hoisted(() => ({
 	blurtUsd: 0.00072966 as number | null,
+	xmrUsd: null as number | null,
 	brlPerUsd: 5.477830612916686,
 	/** While set, the FX read waits for it (a slow Tor/I2P link). */
 	gate: null as Promise<void> | null
@@ -182,7 +183,14 @@ vi.mock('$lib/orders/listingFee', async (orig) => ({
 	fetchListingFee: async () =>
 		market.blurtUsd === null
 			? { kind: 'error', message: 'x' }
-			: { kind: 'ok', quote: { blurt_price_fiat: market.blurtUsd, denomination_fiat: 'USD' } }
+			: {
+					kind: 'ok',
+					quote: {
+						blurt_price_fiat: market.blurtUsd,
+						denomination_fiat: 'USD',
+						...(market.xmrUsd !== null ? { xmr_price_fiat: market.xmrUsd } : {})
+					}
+				}
 }));
 vi.mock('$lib/orders/fx', async (orig) => ({
 	...((await orig()) as object),
@@ -947,6 +955,91 @@ describe('v1.21.17: a crypto-for-crypto trade, one step at a time', () => {
 		} finally {
 			orderOverrides = {};
 			clock?.mockRestore();
+		}
+	});
+
+	it('v1.24.19: the BLURT filled in is what the Monero he asked for is worth, not the order minimum', async () => {
+		// He asked for 0.05 XMR: at 200 USD, 10 USD or 54.78 BRL.
+		payBlurtOpened.length = 0;
+		paymentCheckAnswer = found('0.05', 3);
+		const realNow = Date.now;
+		let ahead = 0;
+		// Each case long after the one before: prices are read afresh.
+		const clock = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + ahead);
+		const opened = async (model: object, min: number, hisAsk?: string) => {
+			ahead += 60 * 60_000;
+			orderOverrides = {
+				fiat_currency: 'BRL',
+				amount_min: min,
+				amount_max: 100,
+				price_model: model
+			};
+			const v = await render(PEER, 'buy', 'BLURT');
+			const { encodeAddressPayload } = await import('$lib/chat/payload');
+			await v.push([
+				...(await msgs(txidN(41))),
+				...(hisAsk === undefined
+					? []
+					: [
+							{
+								id: 9,
+								sender: PEER,
+								text: encodeAddressPayload({
+									v: 1,
+									kind: 'morphit_addr',
+									method: 'blurt',
+									address: PEER,
+									amount: hisAsk,
+									memo: 'thanks',
+									orderPermlink: ORDER
+								} as never)
+							}
+						])
+			]);
+			await vi.waitFor(() => {
+				v.flushSync();
+				expect(has(v, 'chat.funds_sent.button_aria_asset')).toBe(true);
+			});
+			v.button(
+				(b) => b.getAttribute('aria-label')?.includes('chat.funds_sent.button_aria_asset') ?? false
+			)!.click();
+			await vi.waitFor(() => expect(payBlurtOpened.length).toBe(1));
+			v.destroy();
+			document.body.innerHTML = '';
+			(await import('$lib/trades/tradeStatus')).clearAllTradeStates();
+			(await import('$lib/chat/legLedger')).clearLegLedger();
+			return payBlurtOpened.pop()!;
+		};
+		try {
+			market.xmrUsd = 200;
+			const atMarket = await opened({ kind: 'spread', percent: 0 }, 11);
+			expect(atMarket.amount).toBeCloseTo(10 / 0.00072966, 1);
+			// More than the minimum is only a suggestion: he may send less.
+			expect(atMarket.suggested).toBe(true);
+			// A price of his own: 0.01 BRL a BLURT.
+			expect((await opened({ kind: 'fixed', price: 0.01 }, 11)).amount).toBeCloseTo(5477.83, 1);
+			// v1.24.19: he names a hundred times as much in an ask of his own.
+			const greedy = await opened({ kind: 'fixed', price: 0.01 }, 11, '547783.000');
+			expect(greedy.amount).toBeCloseTo(5477.83, 1);
+			expect(greedy).toMatchObject({ suggested: true, memo: 'thanks', recipient: PEER });
+			expect(greedy.askedAmount).toBeUndefined();
+			expect((await opened({ kind: 'fixed', price: 0.01 }, 55, '547783.000')).amount).toBe(5500);
+			// About what is owed: to the last digit as he asked.
+			expect(await opened({ kind: 'fixed', price: 0.01 }, 11, '5480.123')).toMatchObject({
+				amount: 5480.123,
+				askedAmount: 5480.123
+			});
+			// About the minimum: that is filled in, as before.
+			const min = await opened({ kind: 'fixed', price: 0.01 }, 55);
+			expect(min.amount).toBe(5500);
+			expect(min.suggested).toBeFalsy();
+			// No price for Monero: the order minimum.
+			market.xmrUsd = null;
+			expect((await opened({ kind: 'fixed', price: 0.01 }, 11)).amount).toBe(1100);
+		} finally {
+			market.xmrUsd = null;
+			orderOverrides = {};
+			clock.mockRestore();
 		}
 	});
 
@@ -1898,7 +1991,10 @@ describe('v1.21.17: a crypto-for-crypto trade, one step at a time', () => {
 		const v = await render(ME, 'buy', 'BLURT');
 		expect(has(v, 'chat.address.share_button')).toBe(false);
 		expect(has(v, 'chat.funds_sent.button')).toBe(false);
-		expect(hint(v)).toBe('chat.legs.waiting_address');
+		expect(hint(v)).toBe('');
+		const card = v.target.querySelector('[data-testid="trade-step"]')!;
+		expect(card.getAttribute('data-step')).toBe('1');
+		expect(card.textContent).toContain('chat.step.wait_address_text');
 	});
 
 	it('v1.23.2 review: a one-leg BLURT trade — "Send BLURT" pays the buyer\'s ask (account, amount, memo), exactly what his screen checks', async () => {

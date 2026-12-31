@@ -873,7 +873,6 @@
 			"load_failed": "No se pudieron cargar los mensajes anteriores."
 		},
 		"legs": {
-			"waiting_address": "Esperando a que @{peer} comparta adónde debes pagar.",
 			"checking_payment": "Comprobando el pago de @{peer}…",
 			"payment_short": "El pago de @{peer} no coincide con lo pedido; mira el recibo de arriba. No envíes nada salvo que tu propio monedero muestre el pago correcto.",
 			"send_unchecked": "El pago de @{peer} no se pudo comprobar aquí. Asegúrate de que está en tu monedero antes de enviar nada.",
@@ -888,7 +887,110 @@
 			"ask_blurt_aria": "Indica a @{peer} a qué cuenta de Blurt pagar y cuántos BLURT",
 			"payment_old": "El pago de @{peer} se hizo antes de que compartieras esta dirección: es un pago anterior de otra persona, no de esta operación. No envíes nada.",
 			"waiting_asset_address": "El pago de @{peer} ya llegó. Esperando a que @{peer} comparta una dirección {asset} a la que enviar.",
-			"pay_in_blurt": "Pagar a @{peer} en BLURT"
+			"pay_in_blurt": "Pagar a @{peer} en BLURT",
+			"ask_arrived": "Mira en tu monedero de {asset} y comprueba la cantidad antes de decir que sí.",
+			"arrived_yes": "Sí, han llegado"
+		},
+		"step": {
+			"label": "Paso {n} de 4",
+			"wait_title": "Nada que hacer todavía",
+			"hold_title": "No envíes nada todavía",
+			"share_payment_title": "Dile a @{peer} dónde pagar",
+			"share_payment_text": "Comparte tu dirección de {coin} y la cantidad.",
+			"wait_address_text": "@{peer} te dará la dirección de {coin}.",
+			"pay_title": "Paga {amount} a @{peer}",
+			"pay_text": "Copia la dirección y paga desde tu monedero de {coin}. Luego vuelve aquí.",
+			"pay_card_text": "Paga exactamente lo que dice la tarjeta de arriba, desde tu monedero de {coin}. Luego vuelve aquí.",
+			"pay_blurt_text": "Pagas aquí mismo, desde tu monedero de Blurt.",
+			"copy": "Copiar la dirección",
+			"show_card": "Muéstrame dónde pagar",
+			"i_sent": "Ya lo envié",
+			"sent_word": "Enviado:",
+			"add_txid": "Añadir el ID de la transacción",
+			"wait_payment_text": "@{peer} te pagará. Te avisaremos cuando envíe {coin}.",
+			"arrived_title": "¿Ha llegado el {coin} de @{peer}?",
+			"send_title": "Te toca: envía {coin}",
+			"send_text": "@{peer} te ha pagado. Ahora envía {coin}.",
+			"share_asset_title": "¿A dónde debe ir tu {coin}?",
+			"wait_asset_title": "Ya pagaste. Nada que hacer ahora",
+			"wait_asset_text": "@{peer} te enviará {coin}. Te avisaremos cuando lo envíe.",
+			"rate_title": "¿Qué tal con @{peer}?",
+			"rate_text": "Toca una estrella. Es el último paso.",
+			"done_title": "Todo listo. ¡Gracias!",
+			"done_text": "Tus estrellas para @{peer} se han enviado.",
+			"ask_sent_title": "¿Enviaste {coin}?",
+			"ask_sent_text": "{amount} a @{peer}",
+			"ask_sent_yes": "Sí, lo envié",
+			"ask_sent_no": "Todavía no",
+			"leave_title": "¡Espera! Falta una cosa",
+			"leave_text": "@{peer} te ha pagado, pero todavía no tiene {coin}.",
+			"leave_later": "Más tarde"
+		},
+		"money_guide": {
+			"note_me_newer": "Empiezas tú: tienes menos operaciones.",
+			"note_peer_newer": "Empieza @{peer}: tiene menos operaciones.",
+			"note_pay_newer": "@{peer} tiene menos operaciones, y normalmente empieza esa parte. Paga solo si confías en @{peer}.",
+			"note_me": "Empiezas tú.",
+			"note_peer": "Empieza @{peer}.",
+			"ask_first_link": "Pedir a @{peer} que empiece",
+			"ask_first_words": "¿Puede empezar @{peer}?",
+			"wait_first_text": "@{peer} responderá quién empieza.",
+			"answer_title": "@{peer} te pide que empieces",
+			"answer_text_seller": "Enviarías {coin} antes de cobrar. Nada te protege si @{peer} no paga.",
+			"answer_text_buyer": "Pagarías antes de tener {coin}. Nada te protege si @{peer} no lo envía.",
+			"answer_no_money": "No, primero el dinero",
+			"answer_no_coin": "No, primero {coin}",
+			"answer_yes": "Sí, empiezo yo",
+			"answer_button": "Responder a @{peer}",
+			"details_text": "Comparte tus datos de pago. Solo @{peer} puede leerlos.",
+			"details_button": "Compartir mis datos de pago",
+			"details_words": "Datos de pago:",
+			"wait_details_text": "@{peer} te enviará los datos de pago.",
+			"pay_text": "Copia los datos de pago y paga desde tu banco o app. Luego vuelve aquí.",
+			"pay_title_after": "{coin} ya está aquí. Paga {amount} a @{peer}",
+			"copy": "Copiar los datos de pago",
+			"wait_money_text": "@{peer} te pagará. Te avisaremos cuando envíe el dinero.",
+			"wait_money_title_after": "Has enviado {coin}",
+			"money_here": "El dinero ya está aquí",
+			"paid_text": "@{peer} te dirá cuándo llega el dinero. Las transferencias pueden tardar un poco.",
+			"arrived_title": "¿Han llegado los {amount}?",
+			"arrived_text": "Mira en tu cuenta. «Pendiente» no es pagado: espera a que el dinero esté de verdad.",
+			"arrived_button": "Sí, el dinero está aquí",
+			"arrived_words": "Ha llegado:",
+			"suggest_title": "¿Dónde y cuándo quedáis?",
+			"suggest_text": "Elige un lugar público concurrido y de día.",
+			"suggest_button": "Proponer lugar y hora",
+			"suggest_other": "Proponer otro lugar u hora",
+			"wait_suggest_text": "@{peer} propondrá un lugar y una hora.",
+			"meet_instead": "Mejor en persona",
+			"pay_instead": "Mejor por banco o app",
+			"answer_meet_title": "¿{where}?",
+			"answer_meet_text": "@{peer} quiere quedar contigo allí.",
+			"answer_meet_yes": "Sí, nos vemos allí",
+			"wait_meet_text": "@{peer} dirá si le va bien ese lugar y esa hora.",
+			"cash_text": "Contad juntos los {amount}. Luego pulsa el botón.",
+			"cash_button": "Tengo el efectivo",
+			"cash_words": "Tengo el efectivo:",
+			"bring_text": "Lleva {amount} en efectivo. Entrégalo cuando los dos estéis listos.",
+			"stay_title": "Quédate un momento",
+			"stay_text": "No te vayas antes de que llegue {coin}. Lo verás en esta página.",
+			"send_cash_text": "Tienes el efectivo. Envía {coin} ahora, mientras estáis juntos.",
+			"send_first_title": "Empiezas tú: envía {coin}",
+			"send_first_text": "@{peer} te pagará después.",
+			"money_there_title": "Tu dinero ha llegado",
+			"owed_text": "@{peer} te envió {coin}, pero todavía no tiene tu dinero.",
+			"owed_pay": "Pagar ahora",
+			"already_paid": "Ya he pagado",
+			"form_details_label": "¿A dónde debe ir el dinero?",
+			"form_details_help": "Por ejemplo tu nombre e IBAN, tu correo de PayPal o tu teléfono de Zelle.",
+			"form_meet_label": "Lugar y hora",
+			"form_meet_help": "Por ejemplo: Café Central, sábado 11:00",
+			"form_amount_label": "Cantidad en {currency}",
+			"form_amount_range": "Esta orden es de {min} a {max}.",
+			"form_key": "Esto parece una clave privada. No la compartas nunca con nadie.",
+			"form_check": "Léelo otra vez: no se puede cambiar después de enviarlo.",
+			"form_send": "Enviar",
+			"form_failed": "No se envió. Comprueba tu conexión e inténtalo de nuevo."
 		},
 		"payment_check": {
 			"checking": "Comprobando este pago…",
@@ -922,7 +1024,9 @@
 			"blurt_arrived_ask": "Si esa era la operación, califica a @{peer}.",
 			"blurt_sent": "Enviaste {amount} a @{peer}. Ya está en su cuenta.",
 			"blurt_sent_ask": "Cuando tengas lo que debías recibir, califica a @{peer}.",
-			"auto_completed": "La cadena muestra que te pagaron, así que tu orden quedó marcada como completada con @{peer}."
+			"auto_completed": "La cadena muestra que te pagaron, así que tu orden quedó marcada como completada con @{peer}.",
+			"blurt_owed": "Todavía no has enviado los BLURT a @{peer}",
+			"blurt_owed_ask": "¿Está el pago de @{peer} en tu monedero? Entonces envía los BLURT y valora la operación después."
 		},
 		"in_trade": {
 			"taken_off": "Tu orden está fuera del orderbook mientras operas. Puedes volver a ponerla en Tus órdenes."
@@ -1554,7 +1658,7 @@
 			},
 			"how_to_trade_walkthrough": {
 				"q": "¿Cómo opero en {brand}? Guía paso a paso.",
-				"a": "¿Eres nuevo? Aquí tienes una guía para tu primera vez, de principio a fin.\n\n1. **Crea una cuenta gratis.** Elige un nombre y una contraseña. Sin correo, sin documento de identidad.\n2. **Anota tu frase de recuperación de 12 palabras** en papel y guárdala bien. Es la única forma de volver a entrar en tu cuenta.\n3. **Busca una oferta** en el libro de órdenes: la moneda adecuada, un precio justo, un método de pago que puedas usar y buenas reseñas. O publica tu propia orden.\n4. **Escríbele** con el botón de chat de su orden. El chat está cifrado.\n5. **Acuerda los detalles:** la cantidad exacta, dónde quedar para el efectivo o a qué cuenta pagar, y quién va primero.\n6. **Opera.** Uno de los dos envía primero; el otro comprueba que llegó y luego envía su parte.\n7. **Deja tu reseña**, y la otra persona la suya, para que los futuros traders sepan en quién confiar.\n\n{brand} es el tablón de anuncios que pone en contacto a las dos partes. La operación en sí ocurre directamente entre los dos."
+				"a": "¿Eres nuevo? Aquí tienes una guía para tu primera vez, de principio a fin.\n\n1. **Crea una cuenta gratis.** Elige un nombre y una contraseña. Sin correo, sin documento de identidad.\n2. **Anota tu frase de recuperación de 12 palabras** en papel y guárdala bien. Es la única forma de volver a entrar en tu cuenta.\n3. **Busca una oferta** en el libro de órdenes: la moneda adecuada, un precio justo, un método de pago que puedas usar y buenas reseñas. O publica tu propia orden.\n4. **Escríbele** con el botón de chat de su orden. El chat está cifrado.\n5. **Acuerda los detalles:** la cantidad exacta, dónde quedar para el efectivo o a qué cuenta pagar, y quién va primero.\n6. **Opera.** El chat te muestra un paso a la vez: qué hacer ahora o qué estás esperando. Normalmente el dinero va primero. Comprueba que llegó de verdad antes de enviar tu parte.\n7. **Deja tu reseña**, y la otra persona la suya, para que los futuros traders sepan en quién confiar.\n\n{brand} es el tablón de anuncios que pone en contacto a las dos partes. La operación en sí ocurre directamente entre los dos."
 			},
 			"supported_countries": {
 				"q": "¿{brand} funciona en mi país?",
@@ -1682,7 +1786,7 @@
 			},
 			"how_to_leave_feedback": {
 				"q": "¿Cómo dejo reseña después de una operación?",
-				"a": "Cuando termina la operación, puedes reseñar a la otra persona desde dos lugares:\n\n• **En el chat** de esa orden. Después de que un pago se marca como enviado, aparece una tarjeta **Marcar esta operación como completada** debajo de los mensajes.\n• **En [Mis órdenes](/my/orders)**, para las órdenes que tú publicaste. Haz clic en **Marcar completada / reseñar** y elige con quién operaste.\n• **Sola**, en una orden que publicaste: cuando la cadena demuestra que te pagaron completo (BLURT que llegó a tu cuenta, o una moneda que la comprobación de pago vio llegar a la dirección que compartiste) y tú enviaste tu parte, tu app marca la orden como completada, nombrando a la otra parte, la próxima vez que abras {brand}. Una orden pagada en efectivo o por banco nunca se completa sola: solo tú ves tu cuenta bancaria.\n\nElige de 1 a 5 estrellas, añade un comentario si quieres (hasta 256 caracteres) y envía. Si es tu propia orden, esto también la marca como completada y la quita del libro de órdenes.\n\nSolo puedes reseñar a alguien con quien de verdad hablaste: al menos 2 mensajes en cada sentido, repartidos en al menos 15 minutos. La reseña se firma con tu clave de publicación, así que no se pide contraseña. {brand} no cobra nada por ella; Blurt toma su pequeña comisión de red habitual de tu BLURT líquido. Aparece en su perfil en más o menos un minuto.\n\n**Desde el 5 de enero de 2027, una transferencia de BLURT también es prueba.** Si el chat sobre un anuncio es más corto, el BLURT enviado entre los dos después de publicar el anuncio (al menos 50 BLURT en una sola transferencia) prueba la operación, siempre que hayan hablado de ese anuncio en el chat. Así, una operación rápida también puede reseñarse y su socio comercial puede nombrarse.\n\n**Desde el 12 de enero de 2027, un recién llegado que no vuelve ya no puede retener tu reseña.** Una reseña sobre la primera orden gratis de alguien normalmente cuenta cuando esa persona ha marcado la orden como completada. Desde entonces también cuenta sin eso, si fuiste el primero en enviarle BLURT por ella (al menos 50 en una sola transferencia) y te escribió sobre la orden. Solo ese primer socio: una orden gratis nunca puede dar reseñas de más de una persona."
+				"a": "Cuando termina la operación, puedes reseñar a la otra persona desde dos lugares:\n\n• **En el chat** de esa orden. Cuando los dos habéis hecho vuestra parte, el chat te pide tus estrellas: tócalas ahí.\n• **En [Mis órdenes](/my/orders)**, para las órdenes que tú publicaste. Haz clic en **Marcar completada / reseñar** y elige con quién operaste.\n• **Sola**, en una orden que publicaste: cuando la cadena demuestra que te pagaron completo (BLURT que llegó a tu cuenta, o una moneda que la comprobación de pago vio llegar a la dirección que compartiste) y tú enviaste tu parte, tu app marca la orden como completada, nombrando a la otra parte, la próxima vez que abras {brand}. Una orden pagada en efectivo o por banco nunca se completa sola: solo tú ves tu cuenta bancaria.\n\nElige de 1 a 5 estrellas, añade un comentario si quieres (hasta 256 caracteres) y envía. Si es tu propia orden, esto también la marca como completada y la quita del libro de órdenes.\n\nSolo puedes reseñar a alguien con quien de verdad hablaste: al menos 2 mensajes en cada sentido, repartidos en al menos 15 minutos. La reseña se firma con tu clave de publicación, así que no se pide contraseña. {brand} no cobra nada por ella; Blurt toma su pequeña comisión de red habitual de tu BLURT líquido. Aparece en su perfil en más o menos un minuto.\n\n**Desde el 5 de enero de 2027, una transferencia de BLURT también es prueba.** Si el chat sobre un anuncio es más corto, el BLURT enviado entre los dos después de publicar el anuncio (al menos 50 BLURT en una sola transferencia) prueba la operación, siempre que hayan hablado de ese anuncio en el chat. Así, una operación rápida también puede reseñarse y su socio comercial puede nombrarse.\n\n**Desde el 12 de enero de 2027, un recién llegado que no vuelve ya no puede retener tu reseña.** Una reseña sobre la primera orden gratis de alguien normalmente cuenta cuando esa persona ha marcado la orden como completada. Desde entonces también cuenta sin eso, si fuiste el primero en enviarle BLURT por ella (al menos 50 en una sola transferencia) y te escribió sobre la orden. Solo ese primer socio: una orden gratis nunca puede dar reseñas de más de una persona."
 			},
 			"feedback_reply": {
 				"q": "¿Puedo responder a una reseña que alguien dejó sobre mí?",
@@ -5484,5 +5588,9 @@
 		"split": "Esta operación puede valer {usd} o más: considera una primera parte pequeña y luego el resto.",
 		"no_escrow": "Morphit no guarda dinero de ninguno de los dos: cada pago va directo a la otra parte.",
 		"got_it": "Entendido"
+	},
+	"page_missing": {
+		"title": "Esta página no existe",
+		"body": "Puede que el enlace sea antiguo o esté mal escrito."
 	}
 }

@@ -314,13 +314,9 @@ describe('the row names the coin; the RE: line reads from the reader’s side (v
 			/^chat\.header\.re_peer\{"owner":"bob"\} order_title_3p\.buy_range/
 		);
 	});
-	it('peer sells BLURT: my button shares my Blurt account', async () => {
+	it('peer sells BLURT: it comes to my account, so there is no address to share (v1.24.19)', async () => {
 		const o = orderItem({ side: 'sell', asset: 'BLURT', payment_methods: ['bank_transfer'] });
-		expect(await renderRow(PEER, o)).toEqual({ ...none, shareAddress: true });
-		expect(lastRender.labels.shareAddress).toEqual({
-			text: 'chat.address.share_button_blurt',
-			aria: 'chat.address.share_button_aria_blurt'
-		});
+		expect(await renderRow(PEER, o)).toEqual(none);
 	});
 	it('peer sells XMR: my button shares my XMR address', async () => {
 		const o = orderItem({ side: 'sell', asset: 'XMR', payment_methods: ['paypal'] });
@@ -330,10 +326,9 @@ describe('the row names the coin; the RE: line reads from the reader’s side (v
 			aria: 'chat.address.share_button_aria_asset{"asset":"XMR"}'
 		});
 	});
-	it('my own BLURT buy: the peer sends, I share my Blurt account; the RE: line is “Regarding my order: I’m buying …”', async () => {
+	it('my own BLURT buy: the peer sends to my account; the RE: line is “Regarding my order: I’m buying …”', async () => {
 		const o = orderItem({ side: 'buy', asset: 'BLURT', payment_methods: ['bank_transfer'] });
-		expect(await renderRow(ME, o)).toEqual({ ...none, shareAddress: true });
-		expect(lastRender.labels.shareAddress?.text).toBe('chat.address.share_button_blurt');
+		expect(await renderRow(ME, o)).toEqual(none);
 		expect(lastRender.re).toMatch(/^chat\.header\.re_mine order_title\.buy_range/);
 	});
 	it('a barter order that accepts one coin names it', async () => {

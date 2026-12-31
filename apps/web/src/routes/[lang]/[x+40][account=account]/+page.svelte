@@ -307,10 +307,8 @@
 	 *  responders. Batched into the shared profile cache. */
 	async function hydrateReviewerProfiles(
 		items: readonly FeedbackRecord[],
-		kind: 'received' | 'given',
-		attempt = 0
+		kind: 'received' | 'given'
 	): Promise<void> {
-		const forAccount = account;
 		const accounts = new Set<string>();
 		for (const fb of items) {
 			// For received feedback, reviewer is what we want to show.
@@ -322,8 +320,14 @@
 				accounts.add(resp.responder);
 			}
 		}
-		if (accounts.size === 0) return;
-		const list = Array.from(accounts);
+		const forAccount = account;
+		await hydrateProfilesOf(Array.from(accounts));
+		if (forAccount === account) reviewerProfilesHydrated = true;
+	}
+
+	async function hydrateProfilesOf(list: readonly string[], attempt = 0): Promise<void> {
+		const forAccount = account;
+		if (list.length === 0) return;
 		const fetched = await getProfilesBatch(list);
 		// Another profile is on screen now: its own hydration will run.
 		if (forAccount !== account) return;
@@ -332,7 +336,6 @@
 			next[a] = p;
 		}
 		reviewerProfileMap = next;
-		reviewerProfilesHydrated = true;
 
 		// v1.8.12 — same rule as the orderbook: re-ask for reviewers whose
 		// read was a TRANSIENT failure, so a reviewer's name and avatar are not
@@ -343,9 +346,18 @@
 		if (attempt >= PROFILE_HYDRATE_RETRIES) return;
 		if (!list.some((a) => isSoftMiss(a))) return;
 		setTimeout(() => {
-			void hydrateReviewerProfiles(items, kind, attempt + 1);
+			void hydrateProfilesOf(list, attempt + 1);
 		}, PROFILE_HYDRATE_RETRY_MS);
 	}
+
+	// The people of the reviews not counted yet are in none of the lists above.
+	function hydrateSentSubjects(): void {
+		const subjects = sentNotListed.map((r) => r.subject);
+		untrack(() => {
+			void hydrateProfilesOf([...new Set(subjects)].filter((a) => !(a in reviewerProfileMap)));
+		});
+	}
+	$effect(hydrateSentSubjects);
 
 	async function loadProfile(): Promise<void> {
 		// Capture the account this call is FOR. If the user navigates away before
@@ -1540,11 +1552,21 @@
 				<ul class="mb-3 space-y-3" data-testid="given-sent-not-listed">
 					{#each sentNotListed as r (r.trx_id)}
 						{@const v = sentVerdicts[r.trx_id]}
+						{@const sentProps = extractLabelPropsFromProfile(reviewerProfileMap[r.subject])}
 						<li class="card border-dashed">
 							<div class="mb-2 flex items-start justify-between gap-2">
-								<a href={lp(`/@${r.subject}`)} class="font-semibold hover:text-morphit-emerald"
-									>@{r.subject}</a
-								>
+								<!-- The same avatar and name as the counted reviews below (v1.24.19). -->
+								<IdentityLabel
+									pending={!(r.subject in reviewerProfileMap)}
+									account={r.subject}
+									displayName={sentProps.displayName}
+									avatarSvg={sentProps.avatarSvg}
+									avatarDataUri={sentProps.avatarDataUri}
+									publicKeyString={reviewerProfileMap[r.subject]?.posting_pubkey ?? undefined}
+									href={lp(`/@${r.subject}`)}
+									weight="semibold"
+									avatarSize={36}
+								/>
 								<span class="flex-none text-xs text-ink-500">
 									<RelativeTime iso={r.sent_at} format="terse" ago />
 								</span>

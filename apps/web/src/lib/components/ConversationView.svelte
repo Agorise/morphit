@@ -119,7 +119,27 @@
 		tradeDoneView,
 		type Stars
 	} from '$lib/trades/tradeDone';
-	import { blurtMovedBetween, type BlurtMoved } from '$lib/trades/chainBlurt';
+	import { blurtMovedBetween, historyReaches, type BlurtMoved } from '$lib/trades/chainBlurt';
+	import { reviewsDue } from '$lib/trades/tradeFollowUp';
+	import BusyButton from '$components/BusyButton.svelte';
+	import SparkleButton from '$components/SparkleButton.svelte';
+	import TradeStepCard from '$components/TradeStepCard.svelte';
+	import StepStars from '$components/StepStars.svelte';
+	import MoneyGuide from '$components/MoneyGuide.svelte';
+	import {
+		coinForMoney,
+		isMyMoneyTurn,
+		meetsInPerson,
+		moneyStep,
+		moneyStillOpen,
+		moneyWays,
+		readMoneyFacts,
+		saysPartDone
+	} from '$lib/chat/moneyGuide';
+	import { moneyIsOpen, noteMoneyOpen } from '$lib/trades/moneyOpen';
+	import { shorterRecord } from '$lib/trades/safeTradePlan';
+	import { isMyTurn, namesAmount, nextStep, saidSent, sentMessage } from '$lib/chat/nextStep';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { ownerMayAutoComplete } from '$lib/trades/autoComplete';
 	import { autoCompleteCounterparty } from '$lib/orders/myOrdersActions';
 	import { broadcastOrderComplete, broadcastOrderInTrade } from '$blurt/ops/order';
@@ -174,7 +194,12 @@
 	import PayBlurtModal from '$components/PayBlurtModal.svelte';
 	import TrustMarker from '$components/TrustMarker.svelte';
 	import PartnersLine from '$components/PartnersLine.svelte';
-	import { decodePayload, encodeFundsSentPayload, type FundsSentPayload } from '$lib/chat/payload';
+	import {
+		decodePayload,
+		encodeFundsSentPayload,
+		isOffChainCoin,
+		type FundsSentPayload
+	} from '$lib/chat/payload';
 	import { legLedger, legPaymentsFor, recordLegPayment } from '$lib/chat/legLedger';
 	import { chainAckedFor, rememberChainAck } from '$lib/chat/chainAckMemory';
 	import type { ChatAssetTicker, OffChainCoin } from '$lib/chat/payload';
@@ -571,6 +596,12 @@
 	//  the chat). Read our own history (through the indexer, as the wallet
 	//  does) for the transfers between us since the trade began.
 	const twoLegTrade = $derived(orderRecord !== null && isCryptoForCrypto(orderRecord));
+	/** The history read reached back to the start of this trade (v1.24.19):
+	 *  only then does "no BLURT left" say anything. */
+	let chainRead = $state(false);
+	/** BLURT went from me to him at any time since the order was posted: also
+	 *  before our first message, or the first one loaded so far. */
+	let sentSincePosted = $state(false);
 	/** BLURT moved between us since then; null until read (or when it cannot be). */
 	let chainBlurt = $state<BlurtMoved | null>(null);
 	/** v1.24.14: what moved, from the account history or, a block or two after
@@ -645,17 +676,22 @@
 		);
 		if (viewDestroyed || r.kind !== 'ok') return;
 		chainBlurt = blurtMovedBetween(r.entries, me, peer, since);
+		chainRead = historyReaches(r.entries, since);
+		const posted = Date.parse(orderRecord?.created_at ?? '');
+		sentSincePosted =
+			blurtMovedBetween(r.entries, me, peer, posted < since ? posted : since).out > 0;
 	}
 	$effect(() => {
 		if (!chainReadWanted) return;
 		untrack(() => void readChainBlurt().catch(() => undefined));
 	});
 	/** v1.24.14: a receipt is confirmed but the history has not caught up: look
-	 *  again soon (the owner's app completes the order by the history). */
+	 *  again soon (the owner's app completes the order by the history). And while
+	 *  he is told that no BLURT has left: he may be sending it from his wallet. */
 	const CHAIN_CATCH_UP_MS = 10_000;
 	const CHAIN_CATCH_UP_TRIES = 12;
 	$effect(() => {
-		if (!chainReadWanted || !chainBehind) return;
+		if (!chainReadWanted || !(chainBehind || owedCardShown)) return;
 		let n = 0;
 		const t = setInterval(() => {
 			if (++n >= CHAIN_CATCH_UP_TRIES) clearInterval(t);
@@ -722,6 +758,62 @@
 	const iRatedPeer = $derived(
 		myFeedbackForPeer !== null || justSubmittedFeedback || mySentReview !== null
 	);
+	/** The peer rated me for this order, though the review may not count yet: the
+	 *  chain has it (reviewsDue). Nobody does that before being paid. */
+	const peerSentReview = $derived(
+		$reviewsDue.some(
+			(d) => d.peer === peer && d.order_permlink === orderPermlink && d.peer_reviewed
+		)
+	);
+	/** (A function: the buttons are worked out further down.) */
+	const iVouched = (): boolean => legButtons?.vouched === true;
+	const myPartDone = $derived(myTrade?.receiptFromMe === true || peerSentReview);
+	// ─── A coin for money: bank, PayPal, cash (v1.24.19, chat/moneyGuide) ──
+	const ways = $derived(twoLegTrade ? null : moneyWays(orderRecord));
+	const iSendTheCoin = $derived(orderRecord !== null && sendsBlurt(orderIsMine, orderRecord.side));
+	/** What the steps are read from: readable, surely its sender's, sent, and about
+	 *  this order. One chat holds every order of these two. */
+	const orderTalk = $derived(
+		messages.filter(
+			(m) =>
+				!m.decryptFailed &&
+				m.senderUnverified !== true &&
+				(m.state !== 'failed' || waitingToSend(m)) &&
+				(m.orderPermlink == null || m.orderPermlink === orderPermlink)
+		)
+	);
+	const moneyFactsNow = $derived(
+		ways === null || !orderRecord
+			? null
+			: readMoneyFacts(
+					orderTalk.map((m) => ({ mine: m.sender === me, text: m.text })),
+					{ me, peer, iSendAsset: iSendTheCoin },
+					orderRecord.fiat_currency
+				)
+	);
+	/** They chose to meet though the order also takes a bank or an app. */
+	let meetChosen = $state(false);
+	const inPerson = $derived(
+		ways !== null &&
+			moneyFactsNow !== null &&
+			meetsInPerson({ ways, facts: moneyFactsNow, meetChosen })
+	);
+	/** The coin came first and the money is still to come. While the talk is not
+	 *  all read: as this device noted it when it was. */
+	const moneyOpen = $derived(
+		moneyFactsNow !== null &&
+			(moneyStillOpen(moneyFactsNow, inPerson) ||
+				(!history.complete &&
+					!moneyFactsNow.moneyIn &&
+					orderPermlink !== undefined &&
+					moneyIsOpen(me, peer, orderPermlink)))
+	);
+	$effect(() => {
+		if (moneyFactsNow === null || orderPermlink === undefined) return;
+		// "Not open" can only be said of the whole talk.
+		if (!moneyOpen && !history.complete) return;
+		noteMoneyOpen(me, peer, orderPermlink, moneyOpen);
+	});
 	const tradeDone = $derived(
 		tradeDoneView({
 			hasOrder: orderPermlink !== undefined,
@@ -732,9 +824,11 @@
 			peer,
 			peerRating: peerRatingOfMe,
 			iRated: iRatedPeer,
-			receiptFromPeer: myTrade?.receiptFromPeer === true,
-			receiptFromMe: myTrade?.receiptFromMe === true,
-			blurtTrade,
+			// v1.24.19: or I said his payment is in my wallet.
+			receiptFromPeer: !moneyOpen && (myTrade?.receiptFromPeer === true || iVouched()),
+			receiptFromMe: myPartDone,
+			// The coin went first and the money is still to come: nothing is done.
+			blurtTrade: blurtTrade && !moneyOpen,
 			iSendBlurt,
 			twoLeg: twoLegTrade,
 			blurtIn: chainBlurt === null && !chainMoved ? null : blurtMoved.in,
@@ -744,7 +838,7 @@
 	/** "Trade complete" in the menu: not before there can be a trade, nor once
 	 *  the peer is rated. */
 	const menuTradeComplete = $derived.by(() => {
-		if (orderPermlink === undefined) return false;
+		if (orderPermlink === undefined || blurtStillOwed || moneyOpen) return false;
 		const sent = messages.filter((m) => m.state === 'broadcast' || m.state === 'confirmed');
 		const mine = sent.filter((m) => m.sender === me).length;
 		return offersTradeComplete({
@@ -849,6 +943,24 @@
 			!$isPairedReadOnly &&
 			(manualRateOpen || resendByHand || (opensCard(tradeDone) && !feedbackDismissed))
 	);
+	/** v1.24.19: I am the one who sends the BLURT, and none has left for him. On
+	 *  2026-12-30 a seller rated the buyer and never sent it: nothing told him,
+	 *  and the buyer was reminded that "the trade is done". So no "Trade
+	 *  complete" and no stars until the chain shows it leave (owner). Sent from
+	 *  another account of his: the buyer completing or rating settles it. */
+	const blurtStillOwed = $derived(
+		!resendByHand &&
+			orderRecord?.asset === 'BLURT' &&
+			iSendBlurt &&
+			chainRead &&
+			blurtMoved.out === 0 &&
+			!sentSincePosted &&
+			myTrade?.receiptFromMe !== true &&
+			peerRatingOfMe === null &&
+			!peerSentReview &&
+			orderRecord.completed_counterparty == null
+	);
+	const owedCardShown = $derived(canLeaveFeedback && blurtStillOwed);
 	/** v1.24.11: the card is part of the message list now; when it opens by
 	 *  itself and the reader is at the bottom, bring it into view. */
 	const feedbackCardShown = $derived(
@@ -2327,7 +2439,24 @@
 	// payments: the asset receiver pays the payment coin first, and the asset
 	// sender gets "Send <asset>" only once that payment is seen. Null for every
 	// other order, which keeps the one-leg buttons below.
-	const legPlan = $derived(twoLegPlan(orderRecord, orderIsMine));
+	// v1.24.19: an order cancelled when one of the two has paid already is still
+	// owed: the seller must not lose his "Send", nor the buyer his step.
+	const paidThenCancelled = $derived.by(
+		(): boolean =>
+			orderRecord?.status === 'cancelled' &&
+			(threadMoney.some((f) => f.kind === 'funds_sent' && f.orderPermlink === orderPermlink) ||
+				orderTalk.some(
+					(m) =>
+						m.sender !== (sendsBlurt(orderIsMine, orderRecord!.side) ? me : peer) &&
+						/ ✓$/.test(m.text)
+				))
+	);
+	const legPlan = $derived(
+		twoLegPlan(
+			paidThenCancelled && orderRecord ? { ...orderRecord, status: 'live' } : orderRecord,
+			orderIsMine
+		)
+	);
 
 	/** The thread's money messages (addresses, receipts), reduced to what the
 	 *  legs need. Only for a two-leg trade; a refused or unproved sender's
@@ -2336,6 +2465,7 @@
 		address?: string;
 		amount?: string;
 		memo?: string;
+		network?: string;
 		txKey?: string;
 		/** A BLURT receipt's block (v1.23.2: checked from it within seconds). */
 		block?: number;
@@ -2372,7 +2502,8 @@
 					address: d.payload.address,
 					at,
 					...(d.payload.amount !== undefined ? { amount: d.payload.amount } : {}),
-					...(d.payload.memo !== undefined ? { memo: d.payload.memo } : {})
+					...(d.payload.memo !== undefined ? { memo: d.payload.memo } : {}),
+					...(d.payload.network !== undefined ? { network: d.payload.network } : {})
 				});
 			} else {
 				out.push({
@@ -2613,6 +2744,34 @@
 					txid: e.txid
 				}))
 	);
+	/** The newest address I asked to be paid at, for this order (v1.24.19). */
+	const myPaymentAsk = $derived.by((): MoneyFact | null => {
+		const plan = legPlan;
+		if (plan === null || !plan.iSendAsset) return null;
+		return (
+			[...moneyFacts]
+				.reverse()
+				.find(
+					(f) =>
+						f.kind === 'address' &&
+						f.mine &&
+						!f.failed &&
+						plan.paymentCoins.includes(f.method) &&
+						(f.orderPermlink === null || f.orderPermlink === orderPermlink)
+				) ?? null
+		);
+	});
+	const peerWroteSinceAddress = $derived.by((): boolean => {
+		const since = myPaymentAsk?.at ?? NaN;
+		return messages.some(
+			(m) =>
+				m.sender !== me &&
+				m.senderUnverified !== true &&
+				(m.orderPermlink == null || m.orderPermlink === orderPermlink) &&
+				m.createdAt !== null &&
+				m.createdAt.getTime() > since
+		);
+	});
 	const legButtons = $derived(
 		legPlan !== null && orderPermlink
 			? twoLegButtons(
@@ -2622,13 +2781,268 @@
 					legVerdict,
 					// His word counts for the payment AND the verdict it answered: a check
 					// that later finds it short (or anything else) is told to him again.
-					legPayment !== null &&
-						walletConfirmed !== null &&
-						walletConfirmed.txid === legPayment.receipt.txid &&
-						walletConfirmed.verdict === legVerdict
+					walletConfirmed !== null &&
+						walletConfirmed.txid === (legPayment?.receipt.txid ?? '') &&
+						walletConfirmed.verdict === legVerdict,
+					peerWroteSinceAddress
 				)
 			: null
 	);
+	// ─── One step at a time (v1.24.19, $lib/chat/nextStep) ───────────
+	/** "Monero", but "BLURT" and "USDT", as everyone calls them. */
+	const coinName = (c: ChatAssetTicker): string =>
+		['blurt', 'usdt', 'usdc', 'dai'].includes(c) ? c.toUpperCase() : getAsset(c).displayName;
+	/** The seller's newest address (or ask) for the payment, in the chat. */
+	const peerPaymentAsk = $derived.by((): MoneyFact | null => {
+		const plan = legPlan;
+		if (plan === null || plan.iSendAsset) return null;
+		return (
+			[...moneyFacts]
+				.reverse()
+				.find(
+					(f) =>
+						f.kind === 'address' &&
+						!f.mine &&
+						plan.paymentCoins.includes(f.method) &&
+						(f.orderPermlink === null || f.orderPermlink === orderPermlink)
+				) ?? null
+		);
+	});
+	/** I recorded my payment, or said here that I sent it. */
+	const iPaidHere = $derived.by((): boolean => {
+		const plan = legPlan;
+		if (plan === null || plan.iSendAsset) return false;
+		if (
+			[...moneyFacts, ...ledgerFacts].some(
+				(f) =>
+					f.kind === 'funds_sent' &&
+					f.mine &&
+					plan.paymentCoins.includes(f.method) &&
+					(f.orderPermlink === null || f.orderPermlink === orderPermlink)
+			)
+		)
+			return true;
+		const since = messages.findIndex((m) => m.localSeq === peerPaymentAsk?.seq);
+		if (since < 0) return false;
+		const after = new Set(messages.slice(since + 1));
+		return orderTalk.some(
+			(m) => after.has(m) && m.sender === me && saidSent(m.text, plan.paymentCoins) !== null
+		);
+	});
+	const iRecordedPayment = $derived(myTrade?.receiptFromMe === true || ledgerFacts.length > 0);
+	/** The coin traded left the seller, or came to the buyer. */
+	const assetMoved = $derived.by((): boolean => {
+		const coin = orderChatAsset;
+		if (coin === null || !orderRecord) return false;
+		const iSend = sendsBlurt(orderIsMine, orderRecord.side);
+		// BLURT that comes to me: the chain says so, not a receipt.
+		if (coin === 'blurt' && !iSend) return blurtMoved.in > 0;
+		if (coin === 'blurt' && (blurtMoved.out > 0 || sentSincePosted)) return true;
+		return [...threadMoney, ...(iSend ? ledgerFacts : [])].some(
+			(f) =>
+				f.kind === 'funds_sent' &&
+				f.mine === iSend &&
+				f.method === coin &&
+				f.orderPermlink === orderPermlink
+		);
+	});
+	const tradeStep = $derived.by(() => {
+		if (!twoLegTrade || !orderPermlink || !orderRecord || !feedbackChecked) return null;
+		const iSend = sendsBlurt(orderIsMine, orderRecord.side);
+		const named = orderRecord.completed_counterparty ?? null;
+		const now = nextStep({
+			iSendAsset: iSend,
+			buttons: legButtons,
+			addressShared: peerPaymentAsk !== null,
+			paymentSaid: iPaidHere,
+			assetMoved,
+			// The seller's own word says nothing about whether his coin arrived.
+			partnerDone: iSend
+				? named === me || peerRatingOfMe !== null || peerSentReview
+				: orderIsMine && named === peer,
+			iRated: iRatedPeer && !resendByHand
+		});
+		// "All done" once, when it is: not in every old chat.
+		return now?.what === 'done' && !justSubmittedFeedback ? null : now;
+	});
+	/** The payment coins, and the coin traded, by name. */
+	const payCoinName = $derived(
+		legPlan === null
+			? ''
+			: peerPaymentAsk !== null || myPaymentAsk !== null
+				? coinName((peerPaymentAsk ?? myPaymentAsk)!.method)
+				: formatDisjunction(legPlan.paymentAddressCoins.map(coinName), currentLang)
+	);
+	const assetName = $derived(orderChatAsset === null ? '' : coinName(orderChatAsset));
+	/** "0.0051 XMR", or the coin alone when no amount was asked. */
+	const askedText = $derived(
+		peerPaymentAsk === null
+			? ''
+			: [peerPaymentAsk.amount, peerPaymentAsk.method.toUpperCase()].filter((p) => p).join(' ')
+	);
+	/** An address alone says it all; a memo or a network does not fit in a copy. */
+	const askIsAddressOnly = $derived(
+		peerPaymentAsk !== null &&
+			peerPaymentAsk.memo === undefined &&
+			!['usdt', 'usdc', 'dai'].includes(peerPaymentAsk.method)
+	);
+	/** He went to pay: asked whether he sent it when he is back, or writes. */
+	let wentToPay = $state(false);
+	let askSentOpen = $state(false);
+	function goPay(): void {
+		const ask = peerPaymentAsk;
+		if (ask === null) return;
+		if (askIsAddressOnly && ask.address !== undefined && navigator.clipboard) {
+			const address = ask.address;
+			navigator.clipboard
+				.writeText(address)
+				.then(() => showToast($_('chat.address.pill_copied') as string, 'success'))
+				.catch(() => showAskCard());
+		} else showAskCard();
+		wentToPay = true;
+	}
+	function showAskCard(): void {
+		const seq = peerPaymentAsk?.seq;
+		const at = messages.findIndex((m) => m.localSeq === seq);
+		if (at < 0) return;
+		visibleCount = Math.max(visibleCount, messages.length - at);
+		void tick().then(() =>
+			document
+				.querySelector(`[data-seq="${seq}"]`)
+				?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+		);
+	}
+	function backFromPaying(): void {
+		if (document.visibilityState === 'visible' && wentToPay && tradeStep?.what === 'pay')
+			askSentOpen = true;
+	}
+	async function sayISent(): Promise<void> {
+		const ask = peerPaymentAsk;
+		askSentOpen = false;
+		wentToPay = false;
+		if (ask === null) return;
+		// A message that does not go out stays in the chat with its own "Retry".
+		await sendFromModal(
+			sentMessage($_('chat.step.sent_word') as string, ask.method, ask.amount)
+		).catch(() => undefined);
+	}
+	function addTransactionId(): void {
+		const ask = peerPaymentAsk;
+		if (ask === null || !isOffChainCoin(ask.method)) return;
+		handleMarkSentClick({
+			method: ask.method,
+			...(ask.amount !== undefined ? { amount: ask.amount } : {}),
+			orderPermlink,
+			...(ask.network !== undefined ? { network: ask.network } : {})
+		});
+	}
+	/** Tapped in the step card: the review form opens with it. */
+	let stepStars = $state<Stars | null>(null);
+	function rateWith(n: Stars): void {
+		stepStars = n;
+		openRateCard();
+	}
+	/** The BLURT to send, for the button: what I asked for is worth that much. */
+	let owedBlurt = $state<number | null>(null);
+	$effect(() => {
+		if (tradeStep?.what !== 'send' || !payNowSendsBlurt) return;
+		let gone = false;
+		untrack(() => {
+			void Promise.resolve(refreshPayPrefill())
+				.then(() => blurtForMyAsk())
+				.then((n) => {
+					if (!gone) owedBlurt = n;
+				})
+				.catch(() => undefined);
+		});
+		return () => {
+			gone = true;
+		};
+	});
+	const sendLabel = $derived.by((): string => {
+		const n = payNowSendsBlurt ? (coinForAgreed ?? owedBlurt ?? payPrefillAmount) : null;
+		if (n === null || !(n >= 1)) return moneyFlowLabels.payNow.values?.asset ?? '';
+		return `${Math.round(n).toLocaleString(currentLang)} BLURT`;
+	});
+	/** He vouched for a payment that is on record but was not found here. Asked
+	 *  whether it arrived, and he said yes: nothing more to warn of. */
+	const sendUnchecked = $derived(legButtons?.sendAssetUnchecked === true && legPayment !== null);
+	const stepTitle = $derived.by((): string => {
+		const v = { peer, amount: askedText };
+		switch (tradeStep?.what) {
+			case 'share_payment':
+				return $_('chat.step.share_payment_title', { values: v }) as string;
+			case 'pay':
+			case 'pay_blurt':
+				return $_('chat.step.pay_title', { values: v }) as string;
+			case 'hold':
+				return $_('chat.step.hold_title') as string;
+			case 'ask_arrived':
+				return $_('chat.step.arrived_title', { values: { peer, coin: payCoinName } }) as string;
+			case 'share_asset':
+				return $_('chat.step.share_asset_title', { values: { coin: assetName } }) as string;
+			case 'send':
+				return $_('chat.step.send_title', { values: { coin: assetName } }) as string;
+			case 'wait_asset':
+				return $_('chat.step.wait_asset_title') as string;
+			case 'rate':
+				return $_('chat.step.rate_title', { values: v }) as string;
+			case 'done':
+				return $_('chat.step.done_title') as string;
+			default:
+				return $_('chat.step.wait_title') as string;
+		}
+	});
+	/** Nothing where one of the older hints says it (they stand in its place). */
+	const stepText = $derived.by((): string => {
+		const pay = { peer, coin: payCoinName };
+		const asset = { peer, coin: assetName };
+		switch (tradeStep?.what) {
+			case 'share_payment':
+				return legButtons?.hint === null
+					? ($_('chat.step.share_payment_text', { values: pay }) as string)
+					: '';
+			case 'wait_address':
+				return $_('chat.step.wait_address_text', { values: pay }) as string;
+			case 'pay':
+				return $_(askIsAddressOnly ? 'chat.step.pay_text' : 'chat.step.pay_card_text', {
+					values: pay
+				}) as string;
+			case 'pay_blurt':
+				return $_('chat.step.pay_blurt_text') as string;
+			case 'wait_payment':
+				return $_('chat.step.wait_payment_text', { values: pay }) as string;
+			case 'send':
+				return sendUnchecked ? '' : ($_('chat.step.send_text', { values: asset }) as string);
+			case 'wait_asset':
+				return $_('chat.step.wait_asset_text', { values: asset }) as string;
+			case 'rate':
+				return feedbackCardShown ? '' : ($_('chat.step.rate_text') as string);
+			case 'done':
+				return $_('chat.step.done_text', { values: { peer } }) as string;
+			default:
+				return '';
+		}
+	});
+	/** Leaving the chat with the buyer paid and the coin not sent: asked once. */
+	let leaveOpen = $state(false);
+	let leaveAnswered = false;
+	let leaveTo: { url: URL; delta?: number } | null = null;
+	beforeNavigate((nav) => {
+		if (leaveAnswered || nav.willUnload || nav.to === null || locked) return;
+		if (tradeStep?.what !== 'send' || payBlurtArgs !== null || showFundsSentModal) return;
+		if (nav.to.url.pathname === nav.from?.url.pathname) return;
+		nav.cancel();
+		leaveTo = { url: nav.to.url, ...(nav.delta !== undefined ? { delta: nav.delta } : {}) };
+		leaveOpen = true;
+	});
+	function leaveAnyway(): void {
+		leaveOpen = false;
+		leaveAnswered = true;
+		if (leaveTo === null) return;
+		if (leaveTo.delta !== undefined) window.history.go(leaveTo.delta);
+		else void goto(leaveTo.url);
+	}
 	/** May an address card in the thread offer "Pay now" / "Mark sent"? In a
 	 *  crypto-for-crypto trade the asset sender pays only once he has been
 	 *  paid (the same gate as his "Send <asset>"): an address card the other
@@ -2705,12 +3119,85 @@
 			: null
 	);
 
+	/** Another coin was asked or paid for it instead: the older buttons do. */
+	const paidInCoins = $derived(
+		openLeg !== null &&
+			threadMoney.some((f) => f.method !== orderChatAsset && f.orderPermlink === orderPermlink)
+	);
+	/** My own record, to say who usually goes first. */
+	let myRecord = $state<{ trades: number; score: number | null } | null>(null);
+	let myRecordAsked = false;
+	$effect(() => {
+		if (ways === null || !me || myRecordAsked) return;
+		myRecordAsked = true;
+		void Promise.resolve()
+			.then(() => getReputationReceipt(me))
+			.then((r) => {
+				if (r?.ok)
+					myRecord = {
+						trades: r.data.summary.trade_count ?? 0,
+						score: r.data.summary.reputation_score ?? null
+					};
+			})
+			.catch(() => undefined);
+	});
+	const shorter = $derived(
+		myRecord === null || peerReputation === null ? null : shorterRecord(myRecord, peerReputation)
+	);
+	const moneyStepNow = $derived.by(() => {
+		if (ways === null || moneyFactsNow === null || !orderPermlink || !orderRecord) return null;
+		if (!feedbackChecked || paidInCoins) return null;
+		const named = orderRecord.completed_counterparty ?? null;
+		const ours = orderIsMine ? named === peer : named === me;
+		// Live, or finished by the two of us, or cancelled with something owed.
+		const f = moneyFactsNow;
+		const underWay =
+			orderRecord.status === 'cancelled' &&
+			(f.moneySaid || f.moneyIn || f.meeting?.agreed === true || (f.coinFirst && assetMoved));
+		if (orderRecord.status !== undefined && orderRecord.status !== 'live' && !ours && !underWay)
+			return null;
+		const now = moneyStep({
+			iSendAsset: iSendTheCoin,
+			ways,
+			facts: moneyFactsNow,
+			meetChosen,
+			assetAddressKnown:
+				orderChatAsset === 'blurt' ||
+				threadMoney.some(
+					(f) =>
+						f.kind === 'address' &&
+						f.method === orderChatAsset &&
+						f.mine !== iSendTheCoin &&
+						(f.orderPermlink === null || f.orderPermlink === orderPermlink)
+				),
+			assetMoved: assetMoved || (orderChatAsset !== 'blurt' && paymentAlreadySent),
+			// Nobody rates or names the other before he has what he paid for; the
+			// buyer is told only by the chain, unless he said so himself.
+			partnerDone:
+				!moneyOpen &&
+				(iSendTheCoin
+					? named === me || peerRatingOfMe !== null || peerSentReview
+					: orderIsMine && named === peer),
+			iRated: iRatedPeer && !resendByHand
+		});
+		return now.what === 'done' && !justSubmittedFeedback ? null : now;
+	});
+	/** The coin that is worth the money agreed on, at the order's price. */
+	const coinForAgreed = $derived.by((): number | null => {
+		const n = coinForMoney(moneyFactsNow?.amount ?? null, payFiatPerUnit?.value ?? null);
+		if (n === null || orderChatAsset === null) return null;
+		const rounded = Number(n.toFixed(Math.min(getAsset(orderChatAsset).decimals, 8)));
+		return rounded > 0 ? rounded : null;
+	});
+	let moneyGuide = $state<{ wrote: (text: string) => void } | null>(null);
+
 	/** I send the crypto ⇒ show "Pay now". Only when a live order is connected
 	 *  AND the peer is buying the asset. Hidden with no live order — and once the
 	 *  order has been paid (paymentAlreadySent). */
-	const showPayNowButton = $derived(
+	const iSendCryptoUnpaid = $derived(
 		legPlan === null && cryptoButtons.payNow && !paymentAlreadySent
 	);
+	const showPayNowButton = $derived(iSendCryptoUnpaid && moneyStepNow === null);
 	/** I receive the crypto ⇒ show "Share crypto address". Only when a live
 	 *  order is connected AND the peer is selling. Hidden with no live order —
 	 *  and once the order has been paid. */
@@ -2737,10 +3224,14 @@
 		}
 		return iSharedAddress(facts, orderPermlink, orderChatAsset);
 	});
-	const showShareAddressButton = $derived(iReceiveCryptoUnpaid && !myAddressSharedHere);
+	const showShareAddressButton = $derived(
+		iReceiveCryptoUnpaid && !myAddressSharedHere && moneyStepNow === null
+	);
 	/** …and a small "Share a different address" in its place (independent
 	 *  review: another accepted coin, or a typo, must still be possible). */
-	const showShareAddressAgain = $derived(iReceiveCryptoUnpaid && myAddressSharedHere);
+	const showShareAddressAgain = $derived(
+		iReceiveCryptoUnpaid && myAddressSharedHere && moneyStepNow === null
+	);
 
 	// the "Share mailing address" + "Record shipment" controls
 	// only matter when the trade moves a PHYSICAL thing that can be posted:
@@ -2765,7 +3256,7 @@
 	// The crypto receiver ships whether or not his address is shared yet.
 	const showRecordShipmentButton = $derived(orderCanShip && iReceiveCryptoUnpaid);
 	/** I SEND crypto ⇒ I'm receiving the physical payment ⇒ I share where. */
-	const showShareMailingButton = $derived(orderCanShip && showPayNowButton);
+	const showShareMailingButton = $derived(orderCanShip && iSendCryptoUnpaid);
 
 	/** the whole money-flow toolbar shows only when at least one
 	 *  of its buttons would. Since every button above requires a live order,
@@ -2779,6 +3270,8 @@
 			showShareMailingButton ||
 			showRecordShipmentButton ||
 			(openLeg !== null && (openLeg.payBlurt !== null || openLeg.shareCoins !== null)) ||
+			tradeStep !== null ||
+			moneyStepNow !== null ||
 			(legButtons !== null &&
 				(legButtons.sharePaymentAddress ||
 					legButtons.sendAsset ||
@@ -2844,14 +3337,19 @@
 	async function startPayNow(): Promise<void> {
 		if (payNowPending) return;
 		markSentArgs = null;
+		let owed: number | null = null;
 		// v1.23.2: a fresh price and FX table first. The pre-fill counts a quote
 		// as live for 10 minutes and the chat fetched one only when it opened, so
 		// a seller who waited for confirmations got an empty amount (0.000).
 		const refreshing = refreshPayPrefill();
-		if (refreshing !== null) {
+		// v1.24.19: what I asked to be paid says how much BLURT is owed, also at a
+		// fixed price.
+		const byAsk = payNowSendsBlurt && myPaymentAsk?.kind === 'address' && !!myPaymentAsk.amount;
+		if (refreshing !== null || byAsk) {
 			payNowPending = true;
 			try {
-				await refreshing;
+				if (refreshing !== null) await refreshing;
+				if (byAsk) owed = await blurtForMyAsk();
 			} finally {
 				payNowPending = false;
 			}
@@ -2864,12 +3362,17 @@
 			// screens check the transfer against. The share window now fills
 			// that amount in (with its jitter), so the order's own pre-fill
 			// computed here would differ from it and read as a mismatch.
-			if (payPeerBlurtAsk(true)) return;
+			// v1.24.19: as much as I asked to be paid, or as the money they agreed on
+			// is worth: also when he names another amount in his ask.
+			owed ??= coinForAgreed;
+			if (payPeerBlurtAsk(true, owed ?? (byAsk ? payPrefillAmount : null))) return;
 			payBlurtArgs = {
 				recipient: peer,
 				// pre-fill the order's fiat-minimum equivalent in BLURT (0 when
 				// uncomputable); the field stays editable.
-				amount: payPrefillAmount ?? 0,
+				amount: owed ?? payPrefillAmount ?? 0,
+				// Not the least that may be sent: the order's minimum is.
+				...(owed !== null ? { suggested: true } : {}),
 				memo: '',
 				orderPermlink: orderPermlink ?? undefined,
 				amountEditable: true,
@@ -2878,6 +3381,26 @@
 		} else {
 			showFundsSentModal = true;
 		}
+	}
+
+	/** The BLURT owed for the payment I asked for (v1.24.19): that much of the
+	 *  other coin, at the order's price. Null when it cannot be said, or when it
+	 *  comes to the order's minimum, which is filled in anyway. The minimum was
+	 *  filled in whatever had been asked: 0.97 EUR of BLURT for 1.89 EUR of
+	 *  Monero. My own ask only, never what the other side says he sent. */
+	async function blurtForMyAsk(): Promise<number | null> {
+		const ask = myPaymentAsk;
+		const n = Number(ask?.kind === 'address' ? ask.amount : NaN);
+		if (ask === null || !(n > 0) || !Number.isFinite(n)) return null;
+		const per = await Promise.race([
+			coinValueNow(ask.method),
+			new Promise<null>((r) => setTimeout(() => r(null), PAY_PREFILL_WAIT_MS))
+		]);
+		const min = orderRecord?.amount_min ?? null;
+		if (per === null) return null;
+		const worth = n * per;
+		if (min !== null && Math.abs(worth - min) <= min * 0.05) return null;
+		return coinAmountForFiat(worth, payFiatPerUnit?.value ?? null, 3);
 	}
 
 	/** A two-leg trade's first step when it is paid in BLURT (e.g. buying XMR
@@ -2979,12 +3502,18 @@
 	/** Open PayBlurtModal on the peer's newest BLURT ask for this order;
 	 *  false (nothing opened) when he has not posted one. `orderIsBlurt`: the
 	 *  order's own asset is BLURT, so its pre-fill and "(≈ fiat)" are BLURT's
-	 *  (a two-leg BLURT leg pays for another coin: no pre-fill, no fiat). */
-	function payPeerBlurtAsk(orderIsBlurt: boolean): boolean {
+	 *  (a two-leg BLURT leg pays for another coin: no pre-fill, no fiat).
+	 *  `owed`: what I owe him by my own words. His ask counts for its amount
+	 *  only when it is about that much (5%: the price moves), or he could name
+	 *  a hundred times as much and my "Send 35,593 BLURT" would open on it. */
+	function payPeerBlurtAsk(orderIsBlurt: boolean, owed: number | null = null): boolean {
 		const ask = newestPeerBlurtAsk();
 		if (ask === null) return false;
 		const amount = ask.amount !== undefined ? Number(ask.amount) : NaN;
-		const asked = Number.isFinite(amount) && amount > 0;
+		const asked =
+			Number.isFinite(amount) &&
+			amount > 0 &&
+			(owed === null || Math.abs(amount - owed) <= owed * 0.05);
 		// For the "(≈500 INR)" beside the amount.
 		void getPrice('BLURT').catch(() => {});
 		markSentArgs = null;
@@ -2992,7 +3521,8 @@
 			recipient: ask.address,
 			// No amount asked: the order's own pre-fill (a BLURT order), still
 			// editable.
-			amount: asked ? amount : orderIsBlurt ? (payPrefillAmount ?? 0) : 0,
+			amount: asked ? amount : (owed ?? (orderIsBlurt ? (payPrefillAmount ?? 0) : 0)),
+			...(!asked && owed !== null ? { suggested: true } : {}),
 			memo: ask.memo ?? '',
 			orderPermlink: orderPermlink ?? undefined,
 			// v1.24.11: an asked amount is filled in but stays editable.
@@ -3241,26 +3771,30 @@
 	 *  peer's name: it is what the other side's review waits for. */
 	let partnerNameable = $state(false);
 	const ownerAutoComplete = $derived(
-		ownerMayAutoComplete({
-			// v1.24.14: or completed with no partner named (the name is dropped
-			// while the chat is too short to prove him): named once it can be.
-			orderLive: orderRecord?.status === 'live' || partnerNameable,
-			orderIsMine,
-			ownerReceives,
-			twoLeg: legPlan !== null,
-			receiptFromMe: myTrade?.receiptFromMe === true,
-			blurtIn: chainBlurt?.in ?? null,
-			blurtAsked: myBlurtAsk,
-			// The order minimum in BLURT, only when BLURT is the order's asset.
-			blurtOrderMin:
-				orderRecord?.asset === 'BLURT' && (legPlan === null || !legPlan.iSendAsset)
-					? (payPrefill?.amount ?? null)
-					: null,
-			// The payment check is of the coin HE receives only when he sends the asset.
-			legVerdict: legPlan !== null && legPlan.iSendAsset ? legVerdict : null,
-			oneLegPaidInFull:
-				orderRecord !== null && autoCompleteCounterparty(orderRecord, myTrade ?? undefined) === peer
-		})
+		!moneyOpen &&
+			// Not before the talk is there: it may say that the coin came first.
+			(ways === null || messages.length > 0 || history.ready) &&
+			ownerMayAutoComplete({
+				// v1.24.14: or completed with no partner named (the name is dropped
+				// while the chat is too short to prove him): named once it can be.
+				orderLive: orderRecord?.status === 'live' || partnerNameable,
+				orderIsMine,
+				ownerReceives,
+				twoLeg: legPlan !== null,
+				receiptFromMe: myPartDone,
+				blurtIn: chainBlurt?.in ?? null,
+				blurtAsked: myBlurtAsk,
+				// The order minimum in BLURT, only when BLURT is the order's asset.
+				blurtOrderMin:
+					orderRecord?.asset === 'BLURT' && (legPlan === null || !legPlan.iSendAsset)
+						? (payPrefill?.amount ?? null)
+						: null,
+				// The payment check is of the coin HE receives only when he sends the asset.
+				legVerdict: legPlan !== null && legPlan.iSendAsset ? legVerdict : null,
+				oneLegPaidInFull:
+					orderRecord !== null &&
+					autoCompleteCounterparty(orderRecord, myTrade ?? undefined) === peer
+			})
 	);
 	/** Asked for at most this often: a name the indexer keeps dropping is not
 	 *  sent for ever. */
@@ -3331,6 +3865,19 @@
 			if (f.orderPermlink !== null && f.orderPermlink !== orderPermlink) continue;
 			if (newest === null || f.at > newest) newest = f.at;
 		}
+		// v1.24.19: or as he says so in the steps: paid, has the money, will meet.
+		const o = orderRecord;
+		for (const m of o === null ? [] : orderTalk) {
+			if (m.sender !== me || m.createdAt === null) continue;
+			const said =
+				ways !== null
+					? saysPartDone(m.text, o!.fiat_currency)
+					: legPlan !== null &&
+						!legPlan.iSendAsset &&
+						saidSent(m.text, legPlan.paymentCoins) !== null;
+			const at = m.createdAt.getTime();
+			if (said && (newest === null || at > newest)) newest = at;
+		}
 		return newest;
 	});
 	let takingOff = false;
@@ -3363,7 +3910,9 @@
 	});
 
 	/** String form for FundsSentModal.initialAmount (empty = no seed). */
-	const payPrefillStr = $derived(payPrefillAmount !== null ? String(payPrefillAmount) : '');
+	const payPrefillStr = $derived(
+		(coinForAgreed ?? payPrefillAmount) !== null ? String(coinForAgreed ?? payPrefillAmount) : ''
+	);
 
 	/** one-line caption for the modal explaining the seeded amount: the
 	 *  order's fiat minimum + its crypto equivalent, with a market-price caveat
@@ -3373,6 +3922,8 @@
 		const pre = payPrefill;
 		const amt = payPrefillAmount;
 		const o = orderRecord;
+		// The caption speaks of the order's minimum: not when more was agreed.
+		if (coinForAgreed !== null) return '';
 		if (pre === null || amt === null || !o || o.amount_min === null || markSentArgs !== null) {
 			return '';
 		}
@@ -3391,6 +3942,10 @@
 	async function handleSend(text: string): Promise<void> {
 		if (!controller) return;
 
+		// "Done 0.0051": he may have paid (v1.24.19).
+		if (tradeStep?.what === 'pay' && (wentToPay || namesAmount(text, peerPaymentAsk?.amount)))
+			askSentOpen = true;
+		moneyGuide?.wrote(text);
 		const sending = controller.sendMessage(text);
 
 		// The message is in the transcript at once: scroll to it now — the user
@@ -3917,7 +4472,10 @@
 	     is pinged when the counterparty replies (tab closed = still
 	     delivered). Self-suppressing; rides the existing push system only
 	     (opaque endpoint, no PII). -->
-	<ChatNotificationNudge {peer} />
+	<!-- Not while there is something to do: that comes first (v1.24.19). -->
+	{#if (tradeStep === null || !isMyTurn(tradeStep.what)) && (moneyStepNow === null || !isMyMoneyTurn(moneyStepNow.what))}
+		<ChatNotificationNudge {peer} compact={tradeStep !== null || moneyStepNow !== null} />
+	{/if}
 
 	<!-- v1.21.6 — reading older messages: over the top of the list, so the
 	     list itself does not move. -->
@@ -3962,6 +4520,7 @@
 				peerTrades={peerReputation?.trades ?? null}
 				peerScore={peerReputation?.score ?? null}
 				orderUsd={orderUsdValue}
+				guided={tradeStep !== null || moneyStepNow !== null}
 			/>
 		{/if}
 		{#if !hasMessages}
@@ -4020,6 +4579,9 @@
 						onRetry={handleRetry}
 						onPayNow={cardPaymentsAllowed ? handlePayNowClick : undefined}
 						onMarkSent={cardPaymentsAllowed ? handleMarkSentClick : undefined}
+						onAddressCopied={() => {
+							if (tradeStep?.what === 'pay') wentToPay = true;
+						}}
 						receiptSent={paidCards.has(m.localSeq)}
 						onVerifyPeer={openVerifyPeerFor}
 						{orderOwner}
@@ -4075,20 +4637,38 @@
 					     with no partner named still gets this peer named (the indexer
 					     lets the owner fill it in), which is both the partner's trade
 					     credit and, from 1 November, what proves the trade. -->
-					<LeaveFeedbackForm
-						{orderPermlink}
-						prefillSubject={peer}
-						lockSubject={true}
-						completeOwnedOrder={orderIsMine &&
-							!(orderRecord?.status === 'completed' && orderRecord.completed_counterparty != null)}
-						resend={reviewResend}
-						pickedStars={rate ? rateStars : null}
-						onSuccess={onChatFeedbackSuccess}
-						onCancel={() => {
-							feedbackDismissed = true;
-							manualRateOpen = false;
-						}}
-					/>
+					{#if blurtStillOwed}
+						<div
+							class="mx-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-3 text-sm text-ink-800 dark:bg-amber-950/30 dark:text-ink-100"
+							role="status"
+							data-testid="chat-blurt-owed"
+						>
+							<p class="font-semibold">{$_('chat.trade_done.blurt_owed', { values: { peer } })}</p>
+							<p class="mt-1">{$_('chat.trade_done.blurt_owed_ask', { values: { peer } })}</p>
+							<div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+								<BusyButton size="sm" onclick={startPayNow} busy={payNowPending}>
+									{$_('chat.funds_sent.button_asset', { values: { asset: 'BLURT' } })}
+								</BusyButton>
+							</div>
+						</div>
+					{:else}
+						<LeaveFeedbackForm
+							{orderPermlink}
+							prefillSubject={peer}
+							lockSubject={true}
+							completeOwnedOrder={orderIsMine &&
+								!(
+									orderRecord?.status === 'completed' && orderRecord.completed_counterparty != null
+								)}
+							resend={reviewResend}
+							pickedStars={stepStars ?? (rate ? rateStars : null)}
+							onSuccess={onChatFeedbackSuccess}
+							onCancel={() => {
+								feedbackDismissed = true;
+								manualRateOpen = false;
+							}}
+						/>
+					{/if}
 				</div>
 			{:else if reviewSaved}
 				<!-- v1.24.14: the review is kept and the app sends it in again by
@@ -4230,137 +4810,262 @@
 						<!-- v1.21.17: a crypto-for-crypto trade, one step at a time
 						     ($lib/chat/cryptoLegs): the asset sender shares where to be
 						     paid, then sends the asset only once that payment is seen. -->
-						{#if legButtons !== null && legPlan !== null}
-							{#if legButtons.sharePaymentAddress}
-								<button
-									type="button"
-									class="min-h-11 w-full rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
-									onclick={() => openAddressShare(legPlan?.paymentAddressCoins ?? null, true)}
-									aria-label={legAsksBlurtOnly
-										? ($_('chat.legs.ask_blurt_aria', { values: { peer } }) as string)
-										: ($_('chat.address.share_button_aria_asset', {
-												values: { asset: legPaymentCoinsLabel }
-											}) as string)}
-								>
-									{legAsksBlurtOnly
-										? $_('chat.legs.ask_blurt')
-										: $_('chat.address.share_button_asset', {
-												values: { asset: legPaymentCoinsLabel }
+						{#if tradeStep !== null}
+							{@const what = tradeStep.what}
+							<TradeStepCard
+								step={tradeStep.step}
+								mine={isMyTurn(what)}
+								done={what === 'done'}
+								title={stepTitle}
+							>
+								{#if stepText !== ''}<p class="text-sm text-ink-700 dark:text-ink-200">
+										{stepText}
+									</p>{/if}
+								{#if legButtons !== null && legPlan !== null && what !== 'rate' && what !== 'done' && (legButtons.hint !== null || sendUnchecked) && legButtons.hint !== 'waiting_address'}
+									<p
+										class="text-sm text-ink-700 dark:text-ink-200"
+										data-testid="chat-leg-hint"
+										role="status"
+									>
+										{#if sendUnchecked}
+											{$_('chat.legs.send_unchecked', { values: { peer } })}
+										{:else if legButtons.hint === 'checking_payment'}
+											{$_('chat.legs.checking_payment', { values: { peer } })}
+										{:else if legButtons.hint === 'payment_short'}
+											{$_('chat.legs.payment_short', { values: { peer } })}
+										{:else if legButtons.hint === 'payment_no_address'}
+											{$_('chat.legs.payment_no_address', { values: { peer } })}
+										{:else if legButtons.hint === 'check_wallet'}
+											{$_('chat.legs.check_wallet', { values: { peer } })}
+										{:else if legButtons.hint === 'check_amount'}
+											{$_('chat.legs.check_amount', { values: { peer } })}
+										{:else if legButtons.hint === 'ask_arrived'}
+											{$_('chat.legs.ask_arrived', { values: { asset: payCoinName } })}
+										{:else if legButtons.hint === 'payment_reused'}
+											{$_('chat.legs.payment_reused', { values: { peer } })}
+										{:else if legButtons.hint === 'payment_old'}
+											{$_('chat.legs.payment_old', { values: { peer } })}
+										{:else if legButtons.hint === 'waiting_asset_address'}
+											{$_('chat.legs.waiting_asset_address', {
+												values: { peer, asset: legPlan.asset.toUpperCase() }
 											})}
-								</button>
-							{/if}
-							{#if legButtons.payBlurt}
-								<button
-									type="button"
-									class="min-h-11 w-full rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
-									onclick={startPayBlurtLeg}
-									aria-label={$_('chat.funds_sent.button_aria_asset', {
-										values: { asset: 'BLURT' }
-									}) as string}
-								>
-									{$_('chat.funds_sent.button_asset', { values: { asset: 'BLURT' } })}
-								</button>
-							{/if}
-							{#if legButtons.shareAssetAddress}
-								<button
-									type="button"
-									class="min-h-11 w-full rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
-									onclick={() => openAddressShare(legPlan ? [legPlan.asset] : null)}
-									aria-label={$_('chat.address.share_button_aria_asset', {
-										values: { asset: legPlan.asset.toUpperCase() }
-									}) as string}
-								>
-									{$_('chat.address.share_button_asset', {
-										values: { asset: legPlan.asset.toUpperCase() }
-									})}
-								</button>
-							{/if}
-							{#if legButtons.shareAgain !== null}
-								<!-- v1.23.4 (independent review): his address is in the chat, so
-								     the button is gone — but another of the accepted coins, or a
-								     corrected address, is still one small link away. -->
-								<button
-									type="button"
-									data-testid="share-address-again"
-									class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
-									onclick={() =>
-										legButtons?.shareAgain === 'asset'
-											? openAddressShare(legPlan ? [legPlan.asset] : null)
-											: openAddressShare(legPlan?.paymentAddressCoins ?? null, true)}
-								>
-									{$_('chat.address.share_another')}
-								</button>
-							{/if}
-							{#if legButtons.confirmInWallet}
-								<button
-									type="button"
-									class="min-h-11 w-full rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
-									data-testid="chat-leg-wallet-confirm"
-									onclick={() =>
-										(walletConfirmed =
-											legPayment === null
-												? null
-												: { txid: legPayment.receipt.txid, verdict: legVerdict })}
-								>
-									{legButtons.hint === 'check_amount'
-										? $_('chat.legs.amount_confirm')
-										: $_('chat.legs.wallet_confirm')}
-								</button>
-							{/if}
-							{#if legButtons.sendAsset}
-								<button
-									type="button"
-									class="min-h-11 w-full rounded-lg border border-morphit-teal/40 px-4 py-2 text-sm font-semibold text-morphit-teal transition-colors hover:border-morphit-teal hover:bg-morphit-teal/5 dark:border-morphit-emerald/40 dark:text-morphit-emerald dark:hover:bg-morphit-emerald/10 sm:min-h-0 sm:w-auto sm:px-3 sm:py-1.5 sm:text-xs"
-									onclick={startPayNow}
-									disabled={payNowPending}
-									aria-busy={payNowPending}
-									aria-label={$_(moneyFlowLabels.payNowAria.key, {
-										values: moneyFlowLabels.payNowAria.values
-									}) as string}
-								>
-									{$_(moneyFlowLabels.payNow.key, { values: moneyFlowLabels.payNow.values })}
-								</button>
-							{/if}
-							{#if legButtons.hint !== null || legButtons.sendAssetUnchecked}
-								<p
-									class="w-full text-center text-xs text-ink-600 dark:text-ink-300"
-									data-testid="chat-leg-hint"
-									role="status"
-								>
-									{#if legButtons.sendAssetUnchecked}
-										{$_('chat.legs.send_unchecked', { values: { peer } })}
-									{:else if legButtons.hint === 'waiting_address'}
-										{$_('chat.legs.waiting_address', { values: { peer } })}
-									{:else if legButtons.hint === 'checking_payment'}
-										{$_('chat.legs.checking_payment', { values: { peer } })}
-									{:else if legButtons.hint === 'payment_short'}
-										{$_('chat.legs.payment_short', { values: { peer } })}
-									{:else if legButtons.hint === 'payment_no_address'}
-										{$_('chat.legs.payment_no_address', { values: { peer } })}
-									{:else if legButtons.hint === 'check_wallet'}
-										{$_('chat.legs.check_wallet', { values: { peer } })}
-									{:else if legButtons.hint === 'check_amount'}
-										{$_('chat.legs.check_amount', { values: { peer } })}
-									{:else if legButtons.hint === 'payment_reused'}
-										{$_('chat.legs.payment_reused', { values: { peer } })}
-									{:else if legButtons.hint === 'payment_old'}
-										{$_('chat.legs.payment_old', { values: { peer } })}
-									{:else if legButtons.hint === 'waiting_asset_address'}
-										{$_('chat.legs.waiting_asset_address', {
-											values: { peer, asset: legPlan.asset.toUpperCase() }
+										{/if}
+									</p>
+								{/if}
+								{#if what === 'send' && legUnconfirmedBtc}
+									<p
+										class="text-sm text-ink-700 dark:text-ink-200"
+										data-testid="chat-leg-unconfirmed"
+										role="status"
+									>
+										{$_('chat.legs.unconfirmed_btc')}
+									</p>
+								{/if}
+								{#if what === 'share_payment'}
+									<SparkleButton
+										onclick={() => openAddressShare(legPlan?.paymentAddressCoins ?? null, true)}
+										aria-label={legAsksBlurtOnly
+											? ($_('chat.legs.ask_blurt_aria', { values: { peer } }) as string)
+											: ($_('chat.address.share_button_aria_asset', {
+													values: { asset: legPaymentCoinsLabel }
+												}) as string)}
+									>
+										{legAsksBlurtOnly
+											? $_('chat.legs.ask_blurt')
+											: $_('chat.address.share_button_asset', {
+													values: { asset: legPaymentCoinsLabel }
+												})}
+									</SparkleButton>
+								{:else if what === 'share_asset'}
+									<SparkleButton
+										onclick={() => openAddressShare(legPlan ? [legPlan.asset] : null)}
+										aria-label={$_('chat.address.share_button_aria_asset', {
+											values: { asset: legPlan?.asset.toUpperCase() ?? '' }
+										}) as string}
+									>
+										{$_('chat.address.share_button_asset', {
+											values: { asset: legPlan?.asset.toUpperCase() ?? '' }
 										})}
+									</SparkleButton>
+								{:else if what === 'pay_blurt'}
+									<SparkleButton
+										onclick={startPayBlurtLeg}
+										aria-label={$_('chat.funds_sent.button_aria_asset', {
+											values: { asset: 'BLURT' }
+										}) as string}
+									>
+										{$_('chat.funds_sent.button_asset', { values: { asset: 'BLURT' } })}
+									</SparkleButton>
+								{:else if what === 'pay'}
+									{#if wentToPay}
+										<SparkleButton onclick={() => void sayISent()} testid="step-i-sent">
+											{$_('chat.step.i_sent')}
+										</SparkleButton>
+										<button
+											type="button"
+											class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
+											onclick={goPay}
+										>
+											{askIsAddressOnly ? $_('chat.step.copy') : $_('chat.step.show_card')}
+										</button>
+									{:else}
+										<SparkleButton onclick={goPay} testid="step-pay">
+											{askIsAddressOnly ? $_('chat.step.copy') : $_('chat.step.show_card')}
+										</SparkleButton>
+										<button
+											type="button"
+											class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
+											data-testid="step-i-sent"
+											onclick={() => void sayISent()}
+										>
+											{$_('chat.step.i_sent')}
+										</button>
 									{/if}
-								</p>
-							{/if}
-							{#if legButtons.sendAsset && legUnconfirmedBtc}
-								<p
-									class="w-full text-center text-xs text-ink-600 dark:text-ink-300"
-									data-testid="chat-leg-unconfirmed"
-									role="status"
-								>
-									{$_('chat.legs.unconfirmed_btc')}
-								</p>
-							{/if}
+								{:else if what === 'ask_arrived'}
+									<SparkleButton
+										testid="chat-leg-wallet-confirm"
+										onclick={() =>
+											(walletConfirmed = {
+												txid: legPayment?.receipt.txid ?? '',
+												verdict: legVerdict
+											})}
+									>
+										{legButtons?.hint === 'check_amount'
+											? $_('chat.legs.amount_confirm')
+											: legButtons?.hint === 'ask_arrived'
+												? $_('chat.legs.arrived_yes')
+												: $_('chat.legs.wallet_confirm')}
+									</SparkleButton>
+								{:else if what === 'send'}
+									<SparkleButton
+										onclick={startPayNow}
+										busy={payNowPending}
+										aria-label={$_(moneyFlowLabels.payNowAria.key, {
+											values: { ...moneyFlowLabels.payNowAria.values, asset: sendLabel }
+										}) as string}
+									>
+										{$_(moneyFlowLabels.payNow.key, {
+											values: { ...moneyFlowLabels.payNow.values, asset: sendLabel }
+										})}
+									</SparkleButton>
+								{:else if what === 'rate' && !feedbackCardShown}
+									<StepStars onRate={rateWith} />
+								{:else if what === 'wait_asset' && !iRecordedPayment && peerPaymentAsk !== null && isOffChainCoin(peerPaymentAsk.method)}
+									<button
+										type="button"
+										class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
+										data-testid="step-add-txid"
+										onclick={addTransactionId}
+									>
+										{$_('chat.step.add_txid')}
+									</button>
+								{/if}
+								{#if legButtons !== null && legButtons.shareAssetAddress && what !== 'share_asset'}
+									<button
+										type="button"
+										class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
+										onclick={() => openAddressShare(legPlan ? [legPlan.asset] : null)}
+										aria-label={$_('chat.address.share_button_aria_asset', {
+											values: { asset: legPlan?.asset.toUpperCase() ?? '' }
+										}) as string}
+									>
+										{$_('chat.address.share_button_asset', {
+											values: { asset: legPlan?.asset.toUpperCase() ?? '' }
+										})}
+									</button>
+								{/if}
+								{#if legButtons !== null && legButtons.shareAgain !== null && what !== 'rate' && what !== 'done'}
+									<!-- v1.23.4 (independent review): his address is in the chat, so
+									     the button is gone — but another of the accepted coins, or a
+									     corrected address, is still one small link away. -->
+									<button
+										type="button"
+										data-testid="share-address-again"
+										class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
+										onclick={() =>
+											legButtons?.shareAgain === 'asset'
+												? openAddressShare(legPlan ? [legPlan.asset] : null)
+												: openAddressShare(legPlan?.paymentAddressCoins ?? null, true)}
+									>
+										{$_('chat.address.share_another')}
+									</button>
+								{/if}
+							</TradeStepCard>
+						{/if}
+						<!-- v1.24.19: a coin for money (bank, PayPal, cash): the same, one
+						     step at a time ($lib/chat/moneyGuide). -->
+						{#if moneyStepNow !== null && moneyFactsNow !== null && ways !== null && orderRecord}
+							{@const what = moneyStepNow.what}
+							<MoneyGuide
+								bind:this={moneyGuide}
+								{me}
+								{peer}
+								iSendAsset={iSendTheCoin}
+								now={moneyStepNow}
+								facts={moneyFactsNow}
+								{ways}
+								cash={inPerson}
+								bind:meetChosen
+								{shorter}
+								currency={orderRecord.fiat_currency}
+								min={orderRecord.amount_min}
+								max={orderRecord.amount_max}
+								coin={assetName}
+								sendText={$_(moneyFlowLabels.payNow.key, {
+									values: { ...moneyFlowLabels.payNow.values, asset: sendLabel }
+								}) as string}
+								sendAria={$_(moneyFlowLabels.payNowAria.key, {
+									values: { ...moneyFlowLabels.payNowAria.values, asset: sendLabel }
+								}) as string}
+								sendBusy={payNowPending || payBlurtArgs !== null || showFundsSentModal}
+								shareText={$_(moneyFlowLabels.shareAddress.key, {
+									values: moneyFlowLabels.shareAddress.values
+								}) as string}
+								shareAria={$_(moneyFlowLabels.shareAddressAria.key, {
+									values: moneyFlowLabels.shareAddressAria.values
+								}) as string}
+								rating={feedbackCardShown}
+								post={sendFromModal}
+								onSendCoin={startPayNow}
+								onShareAsset={() => openAddressShare(null)}
+								onRate={rateWith}
+							>
+								{#snippet links()}
+									{#if iSendCryptoUnpaid && ['share_details', 'suggest_meet', 'wait_first', 'wait_meet', 'wait_money'].includes(what)}
+										<!-- What they agreed on outside these steps: he can still send. -->
+										<button
+											type="button"
+											data-testid="money-send-now"
+											class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
+											onclick={startPayNow}
+											disabled={payNowPending}
+											aria-label={$_(moneyFlowLabels.payNowAria.key, {
+												values: moneyFlowLabels.payNowAria.values
+											}) as string}
+										>
+											{$_(moneyFlowLabels.payNow.key, { values: moneyFlowLabels.payNow.values })}
+										</button>
+									{:else if iReceiveCryptoUnpaid && orderChatAsset !== 'blurt' && what !== 'share_asset' && what !== 'pay_money'}
+										<button
+											type="button"
+											data-testid={myAddressSharedHere ? 'share-address-again' : 'money-share-coin'}
+											class="min-h-11 rounded px-2 py-1 text-xs text-ink-600 underline decoration-dotted underline-offset-2 hover:text-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-morphit-emerald dark:text-ink-300 dark:hover:text-ink-100 sm:min-h-0"
+											onclick={() => openAddressShare(null)}
+											aria-label={myAddressSharedHere
+												? undefined
+												: ($_(moneyFlowLabels.shareAddressAria.key, {
+														values: moneyFlowLabels.shareAddressAria.values
+													}) as string)}
+										>
+											{myAddressSharedHere
+												? $_('chat.address.share_another')
+												: $_(moneyFlowLabels.shareAddress.key, {
+														values: moneyFlowLabels.shareAddress.values
+													})}
+										</button>
+									{/if}
+								{/snippet}
+							</MoneyGuide>
 						{/if}
 						{#if showShareAddressButton}
 							<button
@@ -4677,6 +5382,39 @@
 		busyLabel={$_('chat.block.busy') as string}
 		onConfirm={onConfirmBlock}
 		onCancel={onCancelBlock}
+	/>
+{/if}
+
+<!-- v1.24.19: he copied the address and is back, or wrote that he paid. -->
+<svelte:window onfocus={backFromPaying} />
+<svelte:document onvisibilitychange={backFromPaying} />
+<ConfirmModal
+	bind:open={askSentOpen}
+	title={$_('chat.step.ask_sent_title', { values: { coin: payCoinName } }) as string}
+	body={$_('chat.step.ask_sent_text', { values: { peer, amount: askedText } }) as string}
+	confirmLabel={$_('chat.step.ask_sent_yes') as string}
+	cancelLabel={$_('chat.step.ask_sent_no') as string}
+	variant="neutral"
+	onConfirm={sayISent}
+	onCancel={() => (askSentOpen = false)}
+/>
+<!-- v1.24.19: the buyer has paid and he is walking away without sending. -->
+{#if leaveOpen}
+	<ConfirmModal
+		bind:open={leaveOpen}
+		title={$_('chat.step.leave_title') as string}
+		body={$_('chat.step.leave_text', { values: { peer, coin: assetName } }) as string}
+		confirmLabel={$_(moneyFlowLabels.payNow.key, {
+			values: { ...moneyFlowLabels.payNow.values, asset: sendLabel }
+		}) as string}
+		cancelLabel={$_('chat.step.leave_later') as string}
+		variant="neutral"
+		onConfirm={() => {
+			leaveOpen = false;
+			void startPayNow();
+		}}
+		onCancel={leaveAnyway}
+		onDismiss={() => (leaveOpen = false)}
 	/>
 {/if}
 

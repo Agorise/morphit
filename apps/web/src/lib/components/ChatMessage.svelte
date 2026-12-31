@@ -136,6 +136,9 @@
 			orderPermlink?: string;
 			network?: string;
 		}) => void;
+		/** v1.24.19 — an address was copied from the other side's card: he is off
+		 *  to pay it. */
+		onAddressCopied?: () => void;
 		/** v1.24.18 — my receipt for this address card is in the chat
 		 *  (paidCards.ts): the card says "Sent". "Fix receipt" beside it opens
 		 *  the same window, for a mistyped transaction ID or a Monero key left
@@ -190,6 +193,7 @@
 		onRetry,
 		onPayNow,
 		onMarkSent,
+		onAddressCopied,
 		receiptSent = false,
 		onVerifyPeer,
 		orderOwner = null,
@@ -353,6 +357,7 @@
 			.writeText(text)
 			.then(() => {
 				copiedKind = kind;
+				if (kind === 'address' && !isOutgoing) onAddressCopied?.();
 				if (copyTimer !== null) clearTimeout(copyTimer);
 				copyTimer = setTimeout(() => {
 					copiedKind = null;
@@ -803,7 +808,12 @@
 	/>
 {/snippet}
 
-<li class="chat-message flex" class:justify-end={isOutgoing} class:justify-start={!isOutgoing}>
+<li
+	class="chat-message flex"
+	class:justify-end={isOutgoing}
+	class:justify-start={!isOutgoing}
+	data-seq={message.localSeq}
+>
 	<div class="relative flex max-w-[85%] flex-col gap-1 sm:max-w-[70%]" bind:this={bubbleRowEl}>
 		{#if showWhoami}
 			<!-- whoami identity line. Rendered once above the

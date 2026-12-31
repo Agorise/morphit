@@ -914,7 +914,7 @@ New here? Here's a first-time user's walkthrough, from start to finish.
 3. **Find an offer** in the orderbook: the right coin, a fair price, a payment method you can use, and good feedback. Or post your own order.
 4. **Message them** with the chat button on their order. Chat is encrypted.
 5. **Agree on the details:** the exact amount, where to meet for cash or which account to pay, and who goes first.
-6. **Trade.** One of you sends first; the other checks it arrived, then sends their side.
+6. **Trade.** The chat shows you one step at a time: what to do now, or what you are waiting for. Usually the money goes first. Check that it really arrived before you send your side.
 7. **Leave feedback** for each other, so future traders know whom to trust.
 
 Morphit is the bulletin board that connects you. The trade itself happens directly between the two of you.
@@ -1403,7 +1403,7 @@ Anyone can check your score: each site publishes a public reputation receipt (fo
 
 When the trade is done, you can review the other person from two places:
 
-• **In the chat** for that order. After a payment has been marked as sent, a **Mark this trade complete** card appears under the messages.
+• **In the chat** for that order. When both of you have done your part, the chat asks you for your stars: tap them there.
 • **In [My Orders](/my/orders)**, for orders you posted. Click **Mark complete / review** and pick who you traded with.
 • **By itself**, for an order you posted: when the chain proves you were paid in full (BLURT that arrived in your account, or a coin the payment check saw arrive at the address you shared) and you have sent your part, your app marks the order complete, naming the other side, the next time you open Morphit. An order paid in cash or by bank is never completed by itself: only you can see your bank account.
 

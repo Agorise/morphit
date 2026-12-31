@@ -15,6 +15,7 @@ import { computeOrderPayAmount } from '$lib/orders/payAmount';
 import { recentlyCompletedPermlinks, recordComplete } from '$lib/orders/recentCompletes';
 import { getPrice, liveUsd, priceStore, type PricedSymbol } from '$lib/prices';
 import { finishByDue, finishByOwnCheck } from './finishOrders';
+import { moneyIsOpen } from './moneyOpen';
 import { getTradeState } from './tradeStatus';
 
 /** The order's minimum in its coin, at its own price; null when unknown. */
@@ -61,6 +62,8 @@ export async function finishOrder(
 				? finishByOwnCheck(order, st)
 				: null;
 	if (peer === null) return null;
+	// The coin came first and he has not paid yet (v1.24.19).
+	if (due?.reviewed !== true && moneyIsOpen(owner, peer, permlink)) return null;
 	// Completed on another page of this tab a moment ago.
 	if (recentlyCompletedPermlinks().has(permlink)) return null;
 	const keys = live();

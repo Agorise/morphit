@@ -73,6 +73,7 @@ describe('twoLegButtons — the BLURT seller (pays BLURT, is paid XMR/BTC first)
 			sendAsset: false,
 			sendAssetUnchecked: false,
 			confirmInWallet: false,
+			vouched: false,
 			payBlurt: false,
 			shareAssetAddress: false,
 			shareAgain: null,
@@ -91,6 +92,41 @@ describe('twoLegButtons — the BLURT seller (pays BLURT, is paid XMR/BTC first)
 		expect(twoLegButtons(plan, [addr(false, 'btc')], ORDER, null).sharePaymentAddress).toBe(true);
 		const other = { ...addr(true, 'btc'), orderPermlink: 'order-other' } as ThreadFact;
 		expect(twoLegButtons(plan, [other], ORDER, null).sharePaymentAddress).toBe(true);
+	});
+	it('v1.24.19: the buyer wrote after the address, but recorded no payment: did it arrive?', () => {
+		const said = (facts: ThreadFact[], yes = false, wrote = true) =>
+			twoLegButtons(plan, facts, ORDER, null, yes, wrote);
+		const shared = [addr(true, 'xmr')];
+		expect(said(shared)).toMatchObject({
+			hint: 'ask_arrived',
+			confirmInWallet: true,
+			sendAsset: false,
+			vouched: false,
+			shareAgain: 'payment'
+		});
+		expect(said(shared, true)).toMatchObject({
+			hint: null,
+			confirmInWallet: false,
+			sendAsset: true,
+			sendAssetUnchecked: true,
+			vouched: true,
+			shareAgain: null
+		});
+		// Not before he wrote, nor without an address, nor about another order's.
+		expect(said(shared, false, false)).toMatchObject({ hint: null, confirmInWallet: false });
+		expect(said([], true)).toMatchObject({ confirmInWallet: false, sendAsset: false });
+		const other = { ...addr(true, 'xmr'), orderPermlink: 'order-other' } as ThreadFact;
+		expect(said([other], true).sendAsset).toBe(false);
+		// Sent: nothing more to ask.
+		expect(said([...shared, paid(true, 'blurt')], true)).toMatchObject({
+			hint: null,
+			sendAsset: false,
+			confirmInWallet: false
+		});
+		// A BLURT payment is the chain's to show, not his word.
+		const xmr = twoLegPlan({ side: 'buy', asset: 'XMR', payment_methods: ['pay_blurt'] }, false)!;
+		const b = twoLegButtons(xmr, [addr(true, 'blurt')], ORDER, null, true, true);
+		expect(b).toMatchObject({ hint: null, confirmInWallet: false, sendAsset: false });
 	});
 	it('address shared, payment recorded, check running: still no "Send BLURT"', () => {
 		const b = twoLegButtons(plan, [addr(true, 'xmr'), paid(false, 'xmr')], ORDER, 'checking');
@@ -194,6 +230,7 @@ describe('twoLegButtons — the BLURT buyer (pays XMR/BTC first, receives BLURT)
 			sendAsset: false,
 			sendAssetUnchecked: false,
 			confirmInWallet: false,
+			vouched: false,
 			payBlurt: false,
 			shareAssetAddress: false,
 			shareAgain: null,

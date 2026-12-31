@@ -97,6 +97,15 @@ describe('RateTraderBar', () => {
 		expect(v.bar()).toBeNull();
 	});
 
+	it('v1.24.19: not while the BLURT he bought has not come', async () => {
+		reviewsDue.set([trade({ awaiting_blurt: true })]);
+		const v = await show();
+		expect(v.bar()).toBeNull();
+		reviewsDue.set([trade({ awaiting_blurt: false })]);
+		v.flushSync();
+		expect(v.bar()).not.toBeNull();
+	});
+
 	it('"Later" puts that trade off until tomorrow, and asks about the next', async () => {
 		reviewsDue.set([trade(), trade({ peer: 'carol', order_permlink: 'order-2' })]);
 		const v = await show();

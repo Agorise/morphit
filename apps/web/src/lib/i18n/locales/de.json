@@ -873,7 +873,6 @@
 			"load_failed": "Ältere Nachrichten konnten nicht geladen werden."
 		},
 		"legs": {
-			"waiting_address": "Warte darauf, dass @{peer} mitteilt, wohin du zahlen sollst.",
 			"checking_payment": "Die Zahlung von @{peer} wird geprüft …",
 			"payment_short": "Die Zahlung von @{peer} entspricht nicht dem Verlangten – siehe den Beleg oben. Sende nichts, außer deine eigene Wallet zeigt die richtige Zahlung.",
 			"send_unchecked": "Die Zahlung von @{peer} konnte hier nicht geprüft werden. Vergewissere dich, dass sie in deiner Wallet ist, bevor du etwas sendest.",
@@ -888,7 +887,110 @@
 			"ask_blurt_aria": "Sag @{peer}, an welches Blurt-Konto und wie viel BLURT zu zahlen ist",
 			"payment_old": "Die Zahlung von @{peer} erfolgte, bevor du diese Adresse geteilt hast: Es ist eine frühere Zahlung von jemand anderem, nicht die für diesen Trade. Sende nichts.",
 			"waiting_asset_address": "Die Zahlung von @{peer} ist da. Warte darauf, dass @{peer} eine {asset}-Adresse teilt, an die du senden sollst.",
-			"pay_in_blurt": "@{peer} in BLURT bezahlen"
+			"pay_in_blurt": "@{peer} in BLURT bezahlen",
+			"ask_arrived": "Sieh in deiner {asset}-Wallet nach und prüfe den Betrag, bevor du Ja sagst.",
+			"arrived_yes": "Ja, angekommen"
+		},
+		"step": {
+			"label": "Schritt {n} von 4",
+			"wait_title": "Noch nichts zu tun",
+			"hold_title": "Noch nichts senden",
+			"share_payment_title": "Sag @{peer}, wohin gezahlt wird",
+			"share_payment_text": "Teile deine {coin}-Adresse und den Betrag.",
+			"wait_address_text": "@{peer} wird dir die {coin}-Adresse geben.",
+			"pay_title": "Zahle @{peer} {amount}",
+			"pay_text": "Kopiere die Adresse und zahle aus deiner {coin}-Wallet. Komm dann hierher zurück.",
+			"pay_card_text": "Zahle genau das, was auf der Karte oben steht, aus deiner {coin}-Wallet. Komm dann hierher zurück.",
+			"pay_blurt_text": "Du zahlst gleich hier, aus deiner Blurt-Wallet.",
+			"copy": "Adresse kopieren",
+			"show_card": "Zeig mir, wohin ich zahle",
+			"i_sent": "Ich habe gesendet",
+			"sent_word": "Gesendet:",
+			"add_txid": "Transaktions-ID hinzufügen",
+			"wait_payment_text": "@{peer} wird dich bezahlen. Wir sagen dir Bescheid, wenn {coin} gesendet wurde.",
+			"arrived_title": "Ist {coin} von @{peer} angekommen?",
+			"send_title": "Du bist dran: Sende {coin}",
+			"send_text": "@{peer} hat dich bezahlt. Sende jetzt {coin}.",
+			"share_asset_title": "Wohin soll dein {coin} gehen?",
+			"wait_asset_title": "Du hast bezahlt. Jetzt nichts zu tun",
+			"wait_asset_text": "@{peer} wird dir {coin} senden. Wir sagen dir Bescheid, wenn es gesendet wurde.",
+			"rate_title": "Wie war es mit @{peer}?",
+			"rate_text": "Tippe auf einen Stern. Das ist der letzte Schritt.",
+			"done_title": "Alles erledigt. Danke!",
+			"done_text": "Deine Sterne für @{peer} sind gesendet.",
+			"ask_sent_title": "Hast du {coin} gesendet?",
+			"ask_sent_text": "{amount} an @{peer}",
+			"ask_sent_yes": "Ja, gesendet",
+			"ask_sent_no": "Noch nicht",
+			"leave_title": "Warte! Eins fehlt noch",
+			"leave_text": "@{peer} hat dich bezahlt, aber noch kein {coin} bekommen.",
+			"leave_later": "Später"
+		},
+		"money_guide": {
+			"note_me_newer": "Du fängst an: Du hast weniger Trades.",
+			"note_peer_newer": "@{peer} fängt an: weniger Trades.",
+			"note_pay_newer": "@{peer} hat weniger Trades, und meist fängt diese Seite an. Zahle nur, wenn du @{peer} vertraust.",
+			"note_me": "Du fängst an.",
+			"note_peer": "@{peer} fängt an.",
+			"ask_first_link": "@{peer} bitten anzufangen",
+			"ask_first_words": "Kann @{peer} anfangen?",
+			"wait_first_text": "@{peer} wird antworten, wer anfängt.",
+			"answer_title": "@{peer} bittet dich anzufangen",
+			"answer_text_seller": "Du würdest {coin} senden, bevor du bezahlt wirst. Nichts schützt dich, wenn @{peer} nicht zahlt.",
+			"answer_text_buyer": "Du würdest zahlen, bevor du {coin} hast. Nichts schützt dich, wenn @{peer} nicht sendet.",
+			"answer_no_money": "Nein, zuerst das Geld",
+			"answer_no_coin": "Nein, zuerst {coin}",
+			"answer_yes": "Ja, ich fange an",
+			"answer_button": "@{peer} antworten",
+			"details_text": "Teile deine Zahlungsdaten. Nur @{peer} kann sie lesen.",
+			"details_button": "Meine Zahlungsdaten teilen",
+			"details_words": "Zahlungsdaten:",
+			"wait_details_text": "@{peer} wird dir die Zahlungsdaten senden.",
+			"pay_text": "Kopiere die Zahlungsdaten und zahle mit deiner Bank oder App. Komm dann hierher zurück.",
+			"pay_title_after": "{coin} ist da. Zahle @{peer} {amount}",
+			"copy": "Zahlungsdaten kopieren",
+			"wait_money_text": "@{peer} wird dich bezahlen. Wir sagen dir Bescheid, wenn das Geld gesendet wurde.",
+			"wait_money_title_after": "Du hast {coin} gesendet",
+			"money_here": "Das Geld ist da",
+			"paid_text": "@{peer} sagt dir Bescheid, wenn das Geld ankommt. Überweisungen können etwas dauern.",
+			"arrived_title": "Sind {amount} angekommen?",
+			"arrived_text": "Sieh in deinem Konto nach. „Ausstehend“ ist nicht bezahlt: Warte, bis das Geld wirklich da ist.",
+			"arrived_button": "Ja, das Geld ist da",
+			"arrived_words": "Angekommen:",
+			"suggest_title": "Wo und wann trefft ihr euch?",
+			"suggest_text": "Wähle einen belebten öffentlichen Ort, bei Tageslicht.",
+			"suggest_button": "Ort und Zeit vorschlagen",
+			"suggest_other": "Anderen Ort oder andere Zeit vorschlagen",
+			"wait_suggest_text": "@{peer} wird einen Ort und eine Zeit vorschlagen.",
+			"meet_instead": "Lieber persönlich treffen",
+			"pay_instead": "Lieber per Bank oder App zahlen",
+			"answer_meet_title": "{where}?",
+			"answer_meet_text": "@{peer} möchte dich dort treffen.",
+			"answer_meet_yes": "Ja, bis dann",
+			"wait_meet_text": "@{peer} wird sagen, ob Ort und Zeit passen.",
+			"cash_text": "Zählt {amount} zusammen. Drücke dann den Knopf.",
+			"cash_button": "Ich habe das Bargeld",
+			"cash_words": "Ich habe das Bargeld:",
+			"bring_text": "Bring {amount} in bar mit. Gib es, wenn ihr beide bereit seid.",
+			"stay_title": "Bleib noch einen Moment",
+			"stay_text": "Geh nicht, bevor {coin} da ist. Du siehst es auf dieser Seite.",
+			"send_cash_text": "Du hast das Bargeld. Sende {coin} jetzt, solange ihr zusammen seid.",
+			"send_first_title": "Du fängst an: Sende {coin}",
+			"send_first_text": "@{peer} bezahlt dich danach.",
+			"money_there_title": "Dein Geld ist angekommen",
+			"owed_text": "@{peer} hat dir {coin} gesendet, aber dein Geld noch nicht bekommen.",
+			"owed_pay": "Jetzt zahlen",
+			"already_paid": "Ich habe schon bezahlt",
+			"form_details_label": "Wohin soll das Geld gehen?",
+			"form_details_help": "Zum Beispiel Name und IBAN, deine PayPal-E-Mail oder deine Zelle-Telefonnummer.",
+			"form_meet_label": "Ort und Zeit",
+			"form_meet_help": "Zum Beispiel: Café Central, Samstag 11:00",
+			"form_amount_label": "Betrag in {currency}",
+			"form_amount_range": "Diese Order geht von {min} bis {max}.",
+			"form_key": "Das sieht aus wie ein privater Schlüssel. Teile ihn niemals.",
+			"form_check": "Lies es noch einmal: Nach dem Senden kann es nicht geändert werden.",
+			"form_send": "Senden",
+			"form_failed": "Nicht gesendet. Prüfe deine Verbindung und versuche es noch einmal."
 		},
 		"payment_check": {
 			"checking": "Diese Zahlung wird geprüft …",
@@ -922,7 +1024,9 @@
 			"blurt_arrived_ask": "Wenn das der Trade war, bewerte @{peer}.",
 			"blurt_sent": "Du hast @{peer} {amount} gesendet. Der Betrag ist auf dem anderen Konto.",
 			"blurt_sent_ask": "Sobald du hast, was du bekommen solltest, bewerte @{peer}.",
-			"auto_completed": "Die Chain zeigt, dass du bezahlt wurdest; deine Order ist mit @{peer} als abgeschlossen markiert."
+			"auto_completed": "Die Chain zeigt, dass du bezahlt wurdest; deine Order ist mit @{peer} als abgeschlossen markiert.",
+			"blurt_owed": "Du hast @{peer} die BLURT noch nicht gesendet",
+			"blurt_owed_ask": "Ist die Zahlung von @{peer} in deiner Wallet? Dann sende die BLURT und bewerte den Trade danach."
 		},
 		"in_trade": {
 			"taken_off": "Deine Order ist nicht im Orderbook, solange du handelst. Unter „Deine Orders“ kannst du sie wieder einstellen."
@@ -1554,7 +1658,7 @@
 			},
 			"how_to_trade_walkthrough": {
 				"q": "Wie handele ich auf {brand} — Schritt-für-Schritt-Anleitung?",
-				"a": "Neu hier? Hier ist eine Anleitung für Neulinge, vom Anfang bis zum Ende.\n\n1. **Erstelle ein kostenloses Konto.** Wähle einen Namen und ein Passwort. Keine E-Mail, kein Ausweis.\n2. **Schreib deine 12-Wörter-Wiederherstellungsphrase** auf Papier und bewahre sie sicher auf. Nur damit kommst du wieder in dein Konto.\n3. **Finde ein Angebot** im Orderbuch: der richtige Coin, ein fairer Preis, eine Zahlungsmethode, die du nutzen kannst, und gute Bewertungen. Oder stell deine eigene Order ein.\n4. **Schreib der Person** über den Chat-Knopf an ihrer Order. Der Chat ist verschlüsselt.\n5. **Klärt die Details:** den genauen Betrag, wo ihr euch für Bargeld trefft oder auf welches Konto gezahlt wird, und wer anfängt.\n6. **Handelt.** Einer von euch sendet zuerst; der andere prüft, ob es angekommen ist, und sendet dann seinen Teil.\n7. **Bewertung abgeben:** Gebt euch gegenseitig eine, damit künftige Händler wissen, wem sie vertrauen können.\n\n{brand} ist das schwarze Brett, das euch zusammenbringt. Der Handel selbst findet direkt zwischen euch beiden statt."
+				"a": "Neu hier? Hier ist eine Anleitung für Neulinge, vom Anfang bis zum Ende.\n\n1. **Erstelle ein kostenloses Konto.** Wähle einen Namen und ein Passwort. Keine E-Mail, kein Ausweis.\n2. **Schreib deine 12-Wörter-Wiederherstellungsphrase** auf Papier und bewahre sie sicher auf. Nur damit kommst du wieder in dein Konto.\n3. **Finde ein Angebot** im Orderbuch: der richtige Coin, ein fairer Preis, eine Zahlungsmethode, die du nutzen kannst, und gute Bewertungen. Oder stell deine eigene Order ein.\n4. **Schreib der Person** über den Chat-Knopf an ihrer Order. Der Chat ist verschlüsselt.\n5. **Klärt die Details:** den genauen Betrag, wo ihr euch für Bargeld trefft oder auf welches Konto gezahlt wird, und wer anfängt.\n6. **Handelt.** Der Chat zeigt dir einen Schritt nach dem anderen: was du jetzt tust oder worauf du wartest. Meist geht das Geld zuerst. Prüfe, ob es wirklich angekommen ist, bevor du deinen Teil sendest.\n7. **Bewertung abgeben:** Gebt euch gegenseitig eine, damit künftige Händler wissen, wem sie vertrauen können.\n\n{brand} ist das schwarze Brett, das euch zusammenbringt. Der Handel selbst findet direkt zwischen euch beiden statt."
 			},
 			"supported_countries": {
 				"q": "Funktioniert {brand} in meinem Land?",
@@ -1682,7 +1786,7 @@
 			},
 			"how_to_leave_feedback": {
 				"q": "Wie hinterlasse ich eine Bewertung nach einem Handel?",
-				"a": "Wenn der Trade erledigt ist, kannst du die andere Person an zwei Stellen bewerten:\n\n• **Im Chat** zu dieser Order. Sobald eine Zahlung als gesendet markiert wurde, erscheint unter den Nachrichten eine Karte **Diesen Trade als abgeschlossen markieren**.\n• **In [Meine Orders](/my/orders)**, für Orders, die du gepostet hast. Klicke auf **Abschließen / bewerten** und wähle, mit wem du gehandelt hast.\n• **Von selbst**, bei einer Order, die du eingestellt hast: Wenn die Chain zeigt, dass du vollständig bezahlt wurdest (BLURT, das auf deinem Konto angekommen ist, oder eine Coin, die die Zahlungsprüfung an der von dir geteilten Adresse ankommen sah) und du deinen Teil gesendet hast, markiert deine App die Order beim nächsten Öffnen von {brand} als abgeschlossen und nennt die andere Seite. Eine Order, die bar oder per Bank bezahlt wird, wird nie von selbst abgeschlossen: Nur du siehst dein Bankkonto.\n\nWähle 1 bis 5 Sterne, füge auf Wunsch einen Kommentar hinzu (bis zu 256 Zeichen) und schick ab. Ist es deine eigene Order, wird sie damit auch als abgeschlossen markiert und aus dem Orderbuch genommen.\n\nDu kannst nur jemanden bewerten, mit dem du wirklich gesprochen hast: mindestens 2 Nachrichten in jede Richtung, verteilt über mindestens 15 Minuten. Die Bewertung wird mit deinem Posting-Schlüssel signiert, deshalb gibt es keine Passwortabfrage. {brand} verlangt nichts dafür; Blurt nimmt seine übliche winzige Netzwerkgebühr aus deinem liquiden BLURT. Sie erscheint in etwa einer Minute auf dem Profil der Person.\n\n**Ab dem 5. Januar 2027 ist auch eine BLURT-Überweisung ein Beweis.** Ist der Chat zu einem Auftrag kürzer, belegt BLURT, das nach dem Einstellen des Auftrags zwischen den beiden gesendet wurde (mindestens 50 BLURT in einer Überweisung), den Trade, sofern sie im Chat über diesen Auftrag gesprochen haben. Dann kann auch ein schneller Trade bewertet und sein Partner genannt werden.\n\n**Ab dem 12. Januar 2027 kann ein Neuling, der nicht wiederkommt, deine Bewertung nicht mehr aufhalten.** Eine Bewertung zur kostenlosen ersten Order von jemandem zählt normalerweise, sobald diese Person die Order als abgeschlossen markiert hat. Ab dann zählt sie auch ohne das, wenn du der Erste warst, der ihr dafür BLURT geschickt hat (mindestens 50 in einer Überweisung), und sie dir zu der Order geschrieben hat. Nur dieser erste Partner: Eine kostenlose Order kann nie Bewertungen von mehr als einer Person einbringen."
+				"a": "Wenn der Trade erledigt ist, kannst du die andere Person an zwei Stellen bewerten:\n\n• **Im Chat** zu dieser Order. Wenn ihr beide euren Teil getan habt, fragt der Chat nach deinen Sternen: tippe sie dort an.\n• **In [Meine Orders](/my/orders)**, für Orders, die du gepostet hast. Klicke auf **Abschließen / bewerten** und wähle, mit wem du gehandelt hast.\n• **Von selbst**, bei einer Order, die du eingestellt hast: Wenn die Chain zeigt, dass du vollständig bezahlt wurdest (BLURT, das auf deinem Konto angekommen ist, oder eine Coin, die die Zahlungsprüfung an der von dir geteilten Adresse ankommen sah) und du deinen Teil gesendet hast, markiert deine App die Order beim nächsten Öffnen von {brand} als abgeschlossen und nennt die andere Seite. Eine Order, die bar oder per Bank bezahlt wird, wird nie von selbst abgeschlossen: Nur du siehst dein Bankkonto.\n\nWähle 1 bis 5 Sterne, füge auf Wunsch einen Kommentar hinzu (bis zu 256 Zeichen) und schick ab. Ist es deine eigene Order, wird sie damit auch als abgeschlossen markiert und aus dem Orderbuch genommen.\n\nDu kannst nur jemanden bewerten, mit dem du wirklich gesprochen hast: mindestens 2 Nachrichten in jede Richtung, verteilt über mindestens 15 Minuten. Die Bewertung wird mit deinem Posting-Schlüssel signiert, deshalb gibt es keine Passwortabfrage. {brand} verlangt nichts dafür; Blurt nimmt seine übliche winzige Netzwerkgebühr aus deinem liquiden BLURT. Sie erscheint in etwa einer Minute auf dem Profil der Person.\n\n**Ab dem 5. Januar 2027 ist auch eine BLURT-Überweisung ein Beweis.** Ist der Chat zu einem Auftrag kürzer, belegt BLURT, das nach dem Einstellen des Auftrags zwischen den beiden gesendet wurde (mindestens 50 BLURT in einer Überweisung), den Trade, sofern sie im Chat über diesen Auftrag gesprochen haben. Dann kann auch ein schneller Trade bewertet und sein Partner genannt werden.\n\n**Ab dem 12. Januar 2027 kann ein Neuling, der nicht wiederkommt, deine Bewertung nicht mehr aufhalten.** Eine Bewertung zur kostenlosen ersten Order von jemandem zählt normalerweise, sobald diese Person die Order als abgeschlossen markiert hat. Ab dann zählt sie auch ohne das, wenn du der Erste warst, der ihr dafür BLURT geschickt hat (mindestens 50 in einer Überweisung), und sie dir zu der Order geschrieben hat. Nur dieser erste Partner: Eine kostenlose Order kann nie Bewertungen von mehr als einer Person einbringen."
 			},
 			"feedback_reply": {
 				"q": "Kann ich auf eine Bewertung über mich antworten?",
@@ -5484,5 +5588,9 @@
 		"split": "Dieser Trade kann {usd} oder mehr wert sein: überlege dir einen kleinen ersten Teil und dann den Rest.",
 		"no_escrow": "Morphit verwahrt für keinen von euch Geld: Jede Zahlung geht direkt an die andere Seite.",
 		"got_it": "Verstanden"
+	},
+	"page_missing": {
+		"title": "Diese Seite gibt es nicht",
+		"body": "Der Link ist vielleicht alt oder falsch geschrieben."
 	}
 }

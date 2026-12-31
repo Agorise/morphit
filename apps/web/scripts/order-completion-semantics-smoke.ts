@@ -129,7 +129,7 @@ check(
 check(
 	'chat gates completion on orderIsMine (a chat may be about the PEER’s order)',
 	// v1.21.17: …and not again for an order already completed naming a partner.
-	/<LeaveFeedbackForm[^>]*completeOwnedOrder=\{orderIsMine &&\s*!\(orderRecord\?\.status === 'completed' && orderRecord\.completed_counterparty != null\)\}/.test(
+	/<LeaveFeedbackForm[^>]*completeOwnedOrder=\{orderIsMine &&\s*!\(\s*orderRecord\?\.status === 'completed' && orderRecord\.completed_counterparty != null\s*\)\}/.test(
 		chat
 	),
 	'completing is owner-only; in the other direction it is the peer’s job'

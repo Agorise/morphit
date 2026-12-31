@@ -4,6 +4,7 @@
  */
 import type { ReviewDue } from '@morphit/indexer-client';
 import { personGet, personSet } from '$lib/storage/personStorage';
+import { moneyIsOpen } from '$lib/trades/moneyOpen';
 
 /** Kept where the session's own state lives, and swept at sign-out: it names
  *  the people this person traded with. */
@@ -46,5 +47,16 @@ export function tradeToRate(
 	now = Date.now()
 ): ReviewDue | null {
 	const later = read(now);
-	return due.find((d) => !d.reviewed && !sent(d) && later[keyOf(account, d)] === undefined) ?? null;
+	return (
+		due.find(
+			(d) =>
+				!d.reviewed &&
+				// v1.24.19: his BLURT has not come yet.
+				d.awaiting_blurt !== true &&
+				// …or it came first and the money has not.
+				!moneyIsOpen(account, d.peer, d.order_permlink, now) &&
+				!sent(d) &&
+				later[keyOf(account, d)] === undefined
+		) ?? null
+	);
 }

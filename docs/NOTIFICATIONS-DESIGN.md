@@ -486,7 +486,9 @@ the rating card) and, with a confirmed offline address, an
 `offline_notify_review_pending` row for the relay. First 15 minutes after the
 trade, once more a day later, never after 7 days, one trade at a time two
 hours apart; counted in
-`review_reminders` (local to the node). The relay checks again before it sends
+`review_reminders` (local to the node). Not for an order for BLURT whose BLURT
+never moved and whose buyer has not said that it came (v1.24.19:
+`awaiting_blurt`). The relay checks again before it sends
 (on the site, review sent, blocked, daily limit). The web app shows the same
 trades from `GET /v1/accounts/:account/reviews-due`.
 

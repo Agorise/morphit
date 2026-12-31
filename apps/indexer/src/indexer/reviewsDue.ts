@@ -19,6 +19,14 @@
  *     order, or a stranger could have them "reminded" of a trade that never
  *     was.
  *
+ * NOT DONE FOR THE ONE WHO WAITS FOR BLURT (v1.24.19). On 2026-12-30 a seller
+ * rated the buyer without having sent him the BLURT, and the buyer was told "your
+ * BLURT trade is done, rate him". The sender's own review says nothing about
+ * whether his BLURT arrived: while the chain shows no such transfer, and the one
+ * waiting for it neither completed his order naming him nor rated him (a seller
+ * completing his own order says no more than his review does),
+ * `awaiting_blurt` is true and nobody is asked to rate.
+ *
  * RATED means a review was SENT, whatever became of it: nobody is ever asked
  * twice (the app sends a refused one in again by itself).
  *
@@ -48,6 +56,8 @@ export interface ReviewDueRow {
 	readonly peer_reviewed: boolean;
 	/** BLURT `peer` sent `account` for it (one transfer), or null. */
 	readonly blurt_in: string | null;
+	/** The order is for BLURT and none has reached the one who buys it. */
+	readonly awaiting_blurt: boolean;
 }
 
 /** `x` sent a review of `y` citing `p` (ops_feedback_status_idx: its literal
@@ -136,7 +146,14 @@ SELECT s.account, s.peer, s.owner AS order_owner, s.permlink AS order_permlink,
        ${sentReview('s.peer', 's.account', 's.permlink')} AS peer_reviewed,
        (SELECT MAX(l.amount)::text FROM legs l
          WHERE l.owner = s.owner AND l.permlink = s.permlink AND l.partner = s.partner
-           AND l.blurt_to = s.account) AS blurt_in
+           AND l.blurt_to = s.account) AS blurt_in,
+       (o.asset = 'BLURT'
+         AND NOT (o.side = 'buy' AND o.completed_counterparty IS NOT DISTINCT FROM s.partner)
+         AND NOT EXISTS (SELECT 1 FROM legs l
+                          WHERE l.owner = s.owner AND l.permlink = s.permlink AND l.partner = s.partner)
+         AND CASE WHEN o.side = 'buy'
+                  THEN NOT ${sentReview('s.owner', 's.partner', 's.permlink')}
+                  ELSE NOT ${sentReview('s.partner', 's.owner', 's.permlink')} END) AS awaiting_blurt
   FROM sides s
   JOIN orders o ON o.account = s.owner AND o.permlink = s.permlink
  WHERE ($2::text IS NULL OR s.account = $2)

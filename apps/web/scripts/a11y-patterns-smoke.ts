@@ -85,8 +85,12 @@ const scenarios: readonly Scenario[] = [
 		ok: /<h2 id=\{titleId\}/.test(CONFIRM_MODAL)
 	},
 	{
+		// v1.24.19: unless the caller says that Confirm is the safe answer.
 		name: 'ConfirmModal default-focuses Cancel button',
-		ok: /cancelBtn\?\.focus\(\)/.test(CONFIRM_MODAL)
+		ok:
+			/\(focusConfirm \? confirmBox\?\.querySelector\('button'\) : cancelBtn\)\?\.focus\(\)/.test(
+				CONFIRM_MODAL
+			) && /focusConfirm = false/.test(CONFIRM_MODAL)
 	},
 
 	// ─── Skip link ─────────────────────────────────────────

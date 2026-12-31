@@ -36,11 +36,13 @@
 	import StatusLine from '$components/StatusLine.svelte';
 
 	interface Props {
+		/** The step card is below: leave a phone room for the messages. */
+		compact?: boolean;
 		/** Counterparty handle, for the prompt copy. */
 		readonly peer: string;
 	}
 
-	let { peer }: Props = $props();
+	let { peer, compact = false }: Props = $props();
 
 	let visible = $state(false);
 	let busy = $state(false);
@@ -182,7 +184,7 @@
 					{$_(`settings.notifications.push_error_${errorCode}`)}
 				</StatusLine>
 			{:else}
-				<p class="mt-2 text-xs text-ink-500 dark:text-ink-500">
+				<p class="mt-2 text-xs text-ink-500 dark:text-ink-500 {compact ? 'hidden sm:block' : ''}">
 					{$_('chat_notif_nudge.privacy_note')}
 				</p>
 			{/if}

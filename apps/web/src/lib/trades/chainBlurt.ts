@@ -60,3 +60,12 @@ export function blurtMovedBetween(
 	}
 	return { in: inMilli / 1000, out: outMilli / 1000 };
 }
+
+/** Does this page of the history go back to `sinceMs`, or to the account's very
+ *  first entry? If not, "no BLURT left for him" may only mean "not on it". */
+export function historyReaches(entries: readonly AccountHistoryEntry[], sinceMs: number): boolean {
+	return entries.some(([seq, h]) => {
+		const at = chainTimeMs(h.timestamp);
+		return seq === 0 || (Number.isFinite(at) && at < sinceMs);
+	});
+}
