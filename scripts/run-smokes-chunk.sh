@@ -55,6 +55,12 @@ smoke_timeout_for() {
 	esac
 }
 SMOKE_OUT="$(mktemp -t morphit-smoke.XXXXXX.out)"
+# The failed lines (and the one after each: the detail) that the last $2 lines
+# do not show. A CI log once ended with "1 FAILED, 140 passed" and 27 passing
+# lines, and never said which one had failed (2026-12-31).
+failed_lines_before_tail() {
+  head -n "-$2" "$1" | grep -A1 -E '^[[:space:]]*(✗|×)' | head -40 | cut -c1-400 | sed 's/^/      /'
+}
 trap 'rm -f "$SMOKE_OUT"' EXIT
 idx=0
 for entry in "${SMOKES[@]}"; do
@@ -80,7 +86,7 @@ for entry in "${SMOKES[@]}"; do
     else total=$((total+n)); echo "  ✓ [$idx] $name ($n scenarios, ${took} s)"; fi
   else
     took=$((SECONDS-t0))
-    failed=$((failed+1)); echo "  ✗ [$idx] $name (${took} s)"; tail -10 "$SMOKE_OUT" | sed 's/^/      /'
+    failed=$((failed+1)); echo "  ✗ [$idx] $name (${took} s)"; failed_lines_before_tail "$SMOKE_OUT" 10; tail -10 "$SMOKE_OUT" | sed 's/^/      /'
     # The whole output, kept: the tail above often misses which part failed
     # (v1.21.14 review: a vitest-must-pass failure under load could not be traced).
     keep="${MORPHIT_SMOKE_FAIL_DIR:-${TMPDIR:-/tmp}}/morphit-smoke-fail-$name.log"

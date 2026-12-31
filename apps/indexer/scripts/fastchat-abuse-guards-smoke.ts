@@ -175,17 +175,24 @@ console.log('fastchat-abuse-guards — the federated fast path under abuse\n');
 		}
 	});
 	let chainAnswersAt = 0;
-	let chainMode: 'reject' | 'accept' = 'reject';
+	let postsBeforeChain = 0;
+	let chainMode: 'reject' | 'accept' | 'accept-late' = 'reject';
 	const blurt = {
 		callCondenser: async () => {
-			await sleep(150);
+			if (chainMode === 'accept-late') {
+				// Answers only once a peer has been sent to (at most 3 s): a fan-out
+				// queued behind this answer can never come first, and no pause of
+				// the machine decides the order.
+				for (let i = 0; i < 300 && posts.length === 0; i++) await sleep(10);
+			} else await sleep(150);
 			chainAnswersAt = Date.now();
+			postsBeforeChain = posts.length;
 			if (chainMode === 'reject') throw new Error('missing required posting authority');
 			return { id: 'f'.repeat(40) };
 		}
 	};
 	const app = broadcastRoute(blurt as never, dispatcher, () => undefined);
-	const send = async (trx: unknown, mode: 'reject' | 'accept'): Promise<number> => {
+	const send = async (trx: unknown, mode: typeof chainMode): Promise<number> => {
 		posts.length = 0;
 		chainMode = mode;
 		const r = await post(app, { trx, chat_async: true });
@@ -245,14 +252,14 @@ console.log('fastchat-abuse-guards — the federated fast path under abuse\n');
 	);
 
 	const padded = tx({ sender: 'alice', signWith: alice, bodyExtra: { pad: 'P'.repeat(5_000) } });
-	status = await send(padded, 'accept');
+	status = await send(padded, 'accept-late');
 	check(
 		posts.length === PEERS && posts.every((p) => !p.body.includes('PPPPPPPP')),
 		'a valid chat message goes to every peer as the REBUILT copy, without fields the client attached',
 		`${posts.length} POSTs; carries the padding: ${posts.some((p) => p.body.includes('PPPPPPPP'))}`
 	);
 	check(
-		posts.length > 0 && (posts[0]?.at ?? Infinity) < chainAnswersAt,
+		postsBeforeChain > 0,
 		'and it still goes out BEFORE the chain answers (the fan-out is not queued behind the node)',
 		`first POST at ${posts[0]?.at}, chain answered at ${chainAnswersAt}`
 	);

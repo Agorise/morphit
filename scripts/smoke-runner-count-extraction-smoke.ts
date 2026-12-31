@@ -189,6 +189,42 @@ check(
 	/^line 1$/m.test(keptText) && /^line 40$/m.test(keptText)
 );
 
+// Behavioural (2026-12-31): the failed line is printed however much passing
+// output follows it. A CI log showed "1 FAILED, 140 passed" and only passing
+// lines. Both REAL runners, on the throwaway repo.
+writeFileSync(
+	join(fake, 'scripts', 'early-fail-smoke.ts'),
+	"echo '  ✗ the early one broke'; echo '      its detail'; " +
+		'for i in $(seq 1 60); do echo "  ✓ fine $i"; done; echo "✗ 1 FAILED, 60 passed"; exit 1\n'
+);
+writeFileSync(join(fake, 'tsconfig.smoke.json'), '{}\n');
+const realRunner = readFileSync(join(REPO, 'scripts', 'run-smokes.sh'), 'utf8');
+writeFileSync(
+	join(fake, 'scripts', 'run-smokes.sh'),
+	realRunner.replace(/^SMOKES=\([\s\S]*?^\)/m, 'SMOKES=(\n\t".:early-fail-smoke"\n)')
+);
+for (const [rel, args] of [
+	['run-smokes.sh', []],
+	['run-smokes-chunk.sh', ['1', '1']]
+] as const) {
+	const r = spawnSync('bash', [join(fake, 'scripts', rel), ...args], {
+		encoding: 'utf8',
+		env: {
+			...process.env,
+			MORPHIT_SMOKE_FAIL_DIR: mkdtempSync(join(tmpdir(), 'morphit-fail-')),
+			MORPHIT_SMOKE_SHARD: ''
+		}
+	});
+	const out = r.stdout + r.stderr;
+	check(
+		`${rel}: the failed line and its detail are printed, once, though 60 lines follow`,
+		r.status !== 0 &&
+			out.split('the early one broke').length === 2 &&
+			out.includes('its detail') &&
+			!out.includes('fine 1\n')
+	);
+}
+
 if (failed > 0) {
 	console.log(`\n✗ ${failed} of ${checks} smoke-runner-count-extraction checks FAILED`);
 	process.exit(1);

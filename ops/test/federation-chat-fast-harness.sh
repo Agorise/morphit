@@ -561,7 +561,7 @@ if mutate "$ROUTE" "$WORK/.needle" "$WORK/.repl"; then
 
 const __dblurtCachedForMutationTest = await import('@beblurt/dblurt');
 EOF
-		expect_caught 'M15 the event loop is starved while a batch verifies' "$ROUTE" 'went silent'
+		expect_caught 'M15 the event loop is starved while a batch verifies' "$ROUTE" 'within one turn of the event loop'
 		restore "$FED"
 	else
 		no 'M15 — the import half of the mutation did not apply (update this harness)'
@@ -582,7 +582,7 @@ snapshot "$ROUTE"
 printf '%s' '		void work();' > "$WORK/.needle"
 printf '%s' '		await work();' > "$WORK/.repl"
 if mutate "$ROUTE" "$WORK/.needle" "$WORK/.repl"; then
-	expect_caught 'M16 the crypto is back on the response path' "$ROUTE" 'inline verification'
+	expect_caught 'M16 the crypto is back on the response path' "$ROUTE" 'were verified before the answer'
 else
 	no 'M16 — mutation did not apply (the deferred work call changed; update this harness)'
 	restore "$ROUTE"

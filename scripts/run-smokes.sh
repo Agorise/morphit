@@ -933,6 +933,12 @@ started=$SECONDS
 # the same /tmp/smoke.out and producing transient miscounts.
 SMOKE_OUT="$(mktemp -t morphit-smoke.XXXXXX.out)"
 trap 'rm -f "$SMOKE_OUT"' EXIT
+# The failed lines (and the one after each: the detail) that the last $2 lines
+# do not show. A CI log once ended with "1 FAILED, 140 passed" and 27 passing
+# lines, and never said which one had failed (2026-12-31).
+failed_lines_before_tail() {
+	head -n "-$2" "$1" | grep -A1 -E '^[[:space:]]*(✗|×)' | head -40 | cut -c1-400 | sed 's/^/      /'
+}
 if [ "$SHARD_N" -gt 1 ]; then echo "Shard $SHARD_I of $SHARD_N"; fi
 for entry in "${SMOKES[@]}"; do
 	dir="${entry%:*}"
@@ -1031,6 +1037,7 @@ for entry in "${SMOKES[@]}"; do
 		else
 			echo "  ✗ $name (exit $exit_code, ${took} s)"
 		fi
+		failed_lines_before_tail "$SMOKE_OUT" 30
 		tail -30 "$SMOKE_OUT" | sed 's/^/      /'
 		# The whole output, kept (as run-smokes-chunk.sh does).
 		keep="${MORPHIT_SMOKE_FAIL_DIR:-${TMPDIR:-/tmp}}/morphit-smoke-fail-$name.log"

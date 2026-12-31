@@ -923,10 +923,20 @@ console.log('');
 		}
 	});
 
-	const t0 = Date.now();
-	sender.enqueue(buildSignedChatTx(), [{ origin: `http://127.0.0.1:${peerPort}`, hidden: false }]);
-	await sender.drain();
-	const leftAfterMs = firstSeenAt - t0;
+	// The quickest of up to five: a sender that holds messages back holds back
+	// every one of them, while a shared CI runner that freezes for a moment
+	// spoils one.
+	let leftAfterMs = Infinity;
+	for (let i = 0; i < 5 && !(leftAfterMs < 100); i++) {
+		firstSeenAt = 0;
+		const t0 = Date.now();
+		sender.enqueue(buildSignedChatTx(), [
+			{ origin: `http://127.0.0.1:${peerPort}`, hidden: false }
+		]);
+		await sender.drain();
+		if (firstSeenAt === 0) break;
+		leftAfterMs = Math.min(leftAfterMs, firstSeenAt - t0);
+	}
 
 	// Generous: this is loopback, so anything beyond a few tens of milliseconds
 	// would be a deliberate wait rather than scheduling noise.
@@ -1074,15 +1084,6 @@ console.log('');
 
 	const full = Array.from({ length: BATCH_MAX }, () => buildSignedChatTx());
 
-	// How long verifying this batch actually costs, measured right here rather
-	// than taken from a comment — so the assertion below compares against this
-	// machine on this day.
-	_resetSeenForTest();
-	const vStart = Date.now();
-	for (const trx of full.slice(0, 8)) await verifyPushedChatOp({ trx }, lookupKnown);
-	const perVerifyMs = (Date.now() - vStart) / 8;
-	const inlineCostMs = perVerifyMs * BATCH_MAX;
-
 	_resetSeenForTest();
 	const t0 = Date.now();
 	const res = await intake.app.request('/', {
@@ -1091,22 +1092,21 @@ console.log('');
 		body: JSON.stringify({ trxs: full })
 	});
 	const answeredMs = Date.now() - t0;
+	const verifiedByThen = intake.stats().verified;
 
 	if (res.status === 202) ok(`a full batch of ${BATCH_MAX} is accepted (202)`);
 	else bad(`a full batch answered ${res.status}`);
 
-	// Generous: a third of what inline verification would cost. The point is the
-	// order of magnitude, not a tight bound on a shared machine.
-	if (answeredMs < inlineCostMs / 3)
+	// Counted, not timed: with the crypto on the response path all of them would
+	// be done by the time the answer is here, however fast or slow the machine.
+	if (verifiedByThen < BATCH_MAX / 2)
 		ok(
-			`answered in ${answeredMs}ms against the ~${Math.round(inlineCostMs)}ms verifying ` +
-				`${BATCH_MAX} signatures costs (${perVerifyMs.toFixed(1)}ms each) — the crypto is ` +
-				'not on the response path'
+			`answered (in ${answeredMs}ms) with ${verifiedByThen} of ${BATCH_MAX} signatures ` +
+				'verified — the crypto is not on the response path'
 		);
 	else
 		bad(
-			`answering took ${answeredMs}ms, close to the ~${Math.round(inlineCostMs)}ms of inline ` +
-				'verification',
+			`${verifiedByThen} of ${BATCH_MAX} signatures were verified before the answer`,
 			"that CPU is inside the sender's round trip, and it times how interesting the " +
 				'message was to us'
 		);
@@ -1147,67 +1147,54 @@ console.log('');
 	};
 	const intake = federationChatFastRoute(db);
 
-	// Measured as the LONGEST GAP between timer ticks, not as a count of them.
+	// Counted, not timed: how many verifications finish within ONE turn of the
+	// event loop. A batch that yields lets the loop turn after each message; one
+	// that does not does all of them in a single turn.
 	//
-	// Two earlier versions of this got it wrong. The first divided by "however
-	// long verification took", which was zero when the work had already
-	// finished — vacuously true. The second counted ticks in a fixed window,
-	// which does separate a healthy loop from a starved one but only just: a
-	// batch that blocks for 184 ms inside a 500 ms window still lets 31 of 50
-	// ticks through, so any threshold loose enough to tolerate a busy machine
-	// was also loose enough to miss the bug.
-	//
-	// The gap is the honest measure. A loop that is breathing never misses a
-	// 10 ms timer by much, whatever else it is doing; a loop held by a batch of
-	// synchronous cryptography shows one long silence exactly as wide as the
-	// work. Count says "mostly fine on average"; gap says "for 184 ms this
-	// instance answered nobody", which is the thing that matters to someone
-	// waiting on an SSE frame.
-	const WINDOW_MS = 600;
-	const TICK_MS = 10;
-
-	const tickAt: number[] = [];
-	const ticker = setInterval(() => {
-		tickAt.push(Date.now());
-	}, TICK_MS);
+	// It used to be the longest gap between 10 ms timer ticks, with 60 ms allowed.
+	// That cannot tell a deaf instance from a shared CI runner that was frozen for
+	// a moment: such a freeze failed a release run (2026-12-31).
+	let mostInOneTurn = 0;
+	let turns = 0;
+	let before = 0;
+	let watching = true;
+	const watch = (): void => {
+		const now = intake.stats().verified;
+		mostInOneTurn = Math.max(mostInOneTurn, now - before);
+		before = now;
+		turns++;
+		if (watching) setImmediate(watch);
+	};
+	setImmediate(watch);
 
 	const full = Array.from({ length: BATCH_MAX }, () => buildSignedChatTx());
-	const windowStart = Date.now();
 	await intake.app.request('/', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ trxs: full })
 	});
-	await sleep(WINDOW_MS);
-	clearInterval(ticker);
+	// (A ceiling: the wait ends as soon as all are verified.)
+	const deadline = Date.now() + 30_000;
+	while (intake.stats().verified < BATCH_MAX && Date.now() < deadline) await sleep(5);
+	await new Promise<void>((r) => setImmediate(() => r()));
+	watching = false;
 
-	let longestGapMs = 0;
-	let previous = windowStart;
-	for (const t of tickAt) {
-		longestGapMs = Math.max(longestGapMs, t - previous);
-		previous = t;
-	}
-
-	// Generous: six times the tick interval. Ordinary scheduler noise is a few
-	// milliseconds; a batch of 64 verifications is 200-350 ms of solid CPU, so
-	// there is an order of magnitude between "busy machine" and "deaf instance".
-	const MAX_ACCEPTABLE_GAP_MS = TICK_MS * 6;
-	if (tickAt.length > 0 && longestGapMs < MAX_ACCEPTABLE_GAP_MS)
+	const MAX_IN_ONE_TURN = 4;
+	if (mostInOneTurn > 0 && mostInOneTurn <= MAX_IN_ONE_TURN)
 		ok(
-			`the event loop never went quiet for more than ${longestGapMs}ms while ${BATCH_MAX} ` +
-				'verifications ran — it is yielding between them'
+			`the event loop turned at least once every ${mostInOneTurn} verification(s) while ` +
+				`${BATCH_MAX} ran — it is yielding between them`
 		);
 	else
 		bad(
-			`the event loop went silent for ${longestGapMs}ms while a batch verified ` +
-				`(${tickAt.length} timer ticks seen)`,
+			`${mostInOneTurn} verifications ran within one turn of the event loop (${turns} turns seen)`,
 			'for that whole stretch the instance answered nobody — no SSE frames, no user ' +
 				'requests — which is the moment it can least afford to go deaf'
 		);
 	// And the work must still have happened; a yield that dropped it would also
-	// keep the ticker happy.
-	if (intake.stats().verified > 0) ok('and the batch was verified, not abandoned');
-	else bad('nothing was verified at all');
+	// keep the counter low.
+	if (intake.stats().verified === BATCH_MAX) ok('and the batch was verified, not abandoned');
+	else bad(`only ${intake.stats().verified}/${BATCH_MAX} were verified`);
 }
 
 // ── 2i. OVERLOAD SHEDS RATHER THAN PILING UP ─────────────────────────
