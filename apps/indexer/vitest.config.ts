@@ -21,6 +21,7 @@ export default defineConfig({
 		// preemptively defending against the same dynamic-class
 		// timing-under-contention bug class is essentially free.
 		// Real hangs still fail fast within wall-clock budget.
+		setupFiles: ['./test/setup/patientWait.ts'],
 		testTimeout: 30_000
 	},
 	resolve: {

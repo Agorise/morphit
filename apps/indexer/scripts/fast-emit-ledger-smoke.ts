@@ -212,9 +212,18 @@ async function runTailerOverBlock(trx: FakeTrx): Promise<string[]> {
 	};
 
 	let served = false;
+	let headReads = 0;
 	const blurt = {
-		getDynamicGlobalProperties: async () => ({ head_block_number: served ? 11 : 10 }),
-		getBlock: async (n: number) => (n === 11 ? block : null)
+		getDynamicGlobalProperties: async () => {
+			headReads++;
+			return { head_block_number: served ? 11 : 10 };
+		},
+		getBlock: async (n: number) => {
+			// Not before the head says so: the tailer also looks one block ahead.
+			if (n !== 11 || !served) return null;
+			headReads = 0;
+			return block;
+		}
 	} as unknown as BlurtClient;
 
 	const db = {
@@ -234,9 +243,16 @@ async function runTailerOverBlock(trx: FakeTrx): Promise<string[]> {
 	const tailer = new HeadTailer(config, db, blurt, { signedBySigner: async () => true });
 	const running = tailer.run();
 	// First tick establishes the watermark at 10; then the head advances to 11.
-	await sleep(80);
+	// Counted in the tailer's own turns, not in milliseconds: a turn reads the
+	// head first, so a second read means the turn before it is over.
+	const turns = async (from: number): Promise<void> => {
+		const end = Date.now() + 15_000;
+		while (headReads < from && Date.now() < end) await sleep(5);
+	};
+	await turns(2);
+	headReads = -1_000_000; // only reading block 11 starts the count again
 	served = true;
-	await sleep(200);
+	await turns(2);
 	tailer.stop();
 	await running.catch(() => undefined);
 	off();

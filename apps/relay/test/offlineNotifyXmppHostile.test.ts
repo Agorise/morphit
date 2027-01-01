@@ -10,32 +10,13 @@ import tls from 'node:tls';
 import { afterEach, describe, expect, it } from 'vitest';
 import { sendXmpp, xmppRegistrationForm } from '../src/notify/channels/xmpp.ts';
 import { TEST_CERT, TEST_KEY, fakeXmpp, type Listening } from './notifyFakes.ts';
+import { longestStall } from './longestStall.ts';
 
 const open: Listening[] = [];
 afterEach(async () => {
 	for (const l of open.splice(0)) await l.close();
 });
 const direct = { torSocks: '', hiddenOnly: false };
-
-/** The longest the event loop went without a turn while `p` ran. */
-async function longestStall<T>(p: () => Promise<T>): Promise<{ stall: number; result: unknown }> {
-	let last = performance.now();
-	let stall = 0;
-	const iv = setInterval(() => {
-		const now = performance.now();
-		stall = Math.max(stall, now - last);
-		last = now;
-	}, 5);
-	let result: unknown;
-	try {
-		result = await p();
-	} catch (e) {
-		result = e;
-	}
-	clearInterval(iv);
-	stall = Math.max(stall, performance.now() - last);
-	return { stall, result };
-}
 
 describe('a hostile XMPP server cannot stall the relay', () => {
 	it('after login: an endless unfinished <iq id=…> answer to the bind', async () => {

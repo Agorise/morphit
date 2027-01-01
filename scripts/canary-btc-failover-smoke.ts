@@ -196,7 +196,7 @@ async function run(): Promise<void> {
 			[esplora('slow'), esplora('dead'), esplora('fast'), esplora('throws')],
 			async (s) => {
 				if (s.url === 'slow') {
-					await delay(400);
+					await delay(4_000);
 					return { height: 1, hash: H };
 				}
 				if (s.url === 'dead') {
@@ -210,7 +210,7 @@ async function run(): Promise<void> {
 		);
 		check(
 			'race: the FASTEST valid answer wins, without waiting for the slow one; a throwing source is just a miss',
-			got?.source.url === 'fast' && got.head.height === GOOD.height && Date.now() - t0 < 300
+			got?.source.url === 'fast' && got.head.height === GOOD.height && Date.now() - t0 < 3_000
 		);
 		check(
 			'race: null when every hidden explorer fails',

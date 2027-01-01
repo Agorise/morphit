@@ -19,6 +19,7 @@ export default defineConfig({
 		// 30s = ~16× headroom over the slowest observed solo duration
 		// (1834ms in `unlockActiveKey > 3 wrong passphrases`).  Real
 		// hangs would still fail fast within a wall-clock budget.
+		setupFiles: ['../indexer/test/setup/patientWait.ts'],
 		testTimeout: 30_000
 	},
 	resolve: {

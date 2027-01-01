@@ -18,6 +18,7 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { registerXmpp, sendXmpp, xmppArchiveOff } from '../src/notify/channels/xmpp.ts';
 import { TEST_CERT, TEST_KEY, fakeXmpp, type Listening } from './notifyFakes.ts';
+import { longestStall } from './longestStall.ts';
 
 const open: Listening[] = [];
 afterEach(async () => {
@@ -25,25 +26,6 @@ afterEach(async () => {
 });
 const keep = <T extends Listening>(l: T): T => (open.push(l), l);
 const direct = { torSocks: '', hiddenOnly: false };
-
-async function longestStall<T>(p: () => Promise<T>): Promise<{ stall: number; result: unknown }> {
-	let last = performance.now();
-	let stall = 0;
-	const iv = setInterval(() => {
-		const now = performance.now();
-		stall = Math.max(stall, now - last);
-		last = now;
-	}, 5);
-	let result: unknown;
-	try {
-		result = await p();
-	} catch (e) {
-		result = e;
-	}
-	clearInterval(iv);
-	stall = Math.max(stall, performance.now() - last);
-	return { stall, result };
-}
 
 /** Direct-TLS server: logs in with PLAIN, then answers the bind request by
  *  filling the queue with `unit` and sending one space per TLS record. */

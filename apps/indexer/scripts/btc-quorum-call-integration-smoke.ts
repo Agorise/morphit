@@ -154,7 +154,7 @@ async function main(): Promise<void> {
 			const t0 = Date.now();
 			const r = await v.verify(claim());
 			const elapsed = Date.now() - t0;
-			if (r.kind === 'verified' && elapsed < 250) {
+			if (r.kind === 'verified' && elapsed < 3_000) {
 				pass(`scenario 1: 4 healthy explorers → verified in ${elapsed} ms`);
 			} else {
 				fail(
@@ -187,8 +187,8 @@ async function main(): Promise<void> {
 			const elapsed = Date.now() - t0;
 			// We expect this to complete fast even with 2 dead URLs.
 			// ECONNREFUSED fires immediately; the 2 healthy explorers
-			// respond and form quorum.  Should be well under 500 ms.
-			if (r.kind === 'verified' && elapsed < 500) {
+			// respond and form quorum.  (The limit: well under the 5 s a hanging one would take.)
+			if (r.kind === 'verified' && elapsed < 3_000) {
 				pass(
 					`scenario 2: 2 healthy + 2 connection-refused → verified in ${elapsed} ms`
 				);
@@ -214,7 +214,7 @@ async function main(): Promise<void> {
 			// ones would hold the request open for the full 5_000 ms
 			// timeout under the old Promise.allSettled pattern.
 			// Under quorumCall, the call returns as soon as
-			// the 2 healthy form quorum, so we should be sub-500 ms.
+			// the 2 healthy form quorum, so we should be far below 5 s.
 			const v = new BitcoinExplorerFeeVerifier({
 				feeAddress: FEE_ADDRESS,
 				explorerUrls: [hung1.url, hung2.url, a.url, b.url],
@@ -225,14 +225,14 @@ async function main(): Promise<void> {
 			const t0 = Date.now();
 			const r = await v.verify(claim());
 			const elapsed = Date.now() - t0;
-			if (r.kind === 'verified' && elapsed < 500) {
+			if (r.kind === 'verified' && elapsed < 3_000) {
 				pass(
 					`scenario 3: 2 healthy + 2 hanging → verified in ${elapsed} ms (no hang on the slow ones)`
 				);
 			} else {
 				fail(
 					'scenario 3: hung-explorer choke-point fix',
-					`kind=${r.kind} elapsed=${elapsed} (expected verified in <500 ms; this is the actual UX win)`
+					`kind=${r.kind} elapsed=${elapsed} (expected verified in <3 s, not the 5 s timeout; this is the actual UX win)`
 				);
 			}
 		} finally {

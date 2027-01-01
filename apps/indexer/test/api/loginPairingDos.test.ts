@@ -126,7 +126,7 @@ describe('login pairing under a flood', () => {
 				expect(registry.size(), 'the entry outlived its client').toBe(0);
 				expect(openStreamCount(), 'the stream slot was never given back').toBe(before);
 			},
-			{ timeout: 2000, interval: 5 }
+			{ interval: 5 }
 		);
 		// ...so the same desktop can wait again on the same code.
 		const again = await wait(p, '203.0.113.30');

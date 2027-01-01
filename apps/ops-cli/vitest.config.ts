@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
 	test: {
 		// No test may reach the internet (test/setup/noInternet.ts).
-		setupFiles: ['./test/setup/noInternet.ts'],
+		setupFiles: ['./test/setup/noInternet.ts', '../indexer/test/setup/patientWait.ts'],
 		// These tests run the real commands with fake docker/curl/systemctl
 		// programs (each a child process), several heals per test. A CI runner
 		// running them next to the other workspaces' suites is several times

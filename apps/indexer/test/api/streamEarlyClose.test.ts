@@ -124,14 +124,11 @@ describe('a client that leaves during the ticket check (review B, F1)', () => {
 			await requestAndLeave(
 				`/v1/chat-activity/alice/stream?ticket=${encodeURIComponent(T.ticketFor('alice', { ttlS: 3600 + i }))}`
 			);
-		await vi.waitFor(
-			() => {
-				expect(openStreamCount(), 'open stream slots after every client left').toBe(0);
-				expect(chatEventBus.subscriberCount - durableBefore).toBe(0);
-				expect(chatEventBus.fastSubscriberCount - fastBefore).toBe(0);
-			},
-			{ timeout: 2000 }
-		);
+		await vi.waitFor(() => {
+			expect(openStreamCount(), 'open stream slots after every client left').toBe(0);
+			expect(chatEventBus.subscriberCount - durableBefore).toBe(0);
+			expect(chatEventBus.fastSubscriberCount - fastBefore).toBe(0);
+		});
 	});
 
 	it('conversation stream: no slot and no bus listener is left behind', async () => {
@@ -141,14 +138,11 @@ describe('a client that leaves during the ticket check (review B, F1)', () => {
 			await requestAndLeave(
 				`/v1/chat/alice/bob/stream?ticket=${encodeURIComponent(T.ticketFor('alice', { ttlS: 3600 + i }))}`
 			);
-		await vi.waitFor(
-			() => {
-				expect(openStreamCount(), 'open stream slots after every client left').toBe(0);
-				expect(chatEventBus.subscriberCount - durableBefore).toBe(0);
-				expect(chatEventBus.fastSubscriberCount - fastBefore).toBe(0);
-			},
-			{ timeout: 2000 }
-		);
+		await vi.waitFor(() => {
+			expect(openStreamCount(), 'open stream slots after every client left').toBe(0);
+			expect(chatEventBus.subscriberCount - durableBefore).toBe(0);
+			expect(chatEventBus.fastSubscriberCount - fastBefore).toBe(0);
+		});
 	});
 
 	it('control: a client that stays gets its stream, and leaving later frees the slot', async () => {

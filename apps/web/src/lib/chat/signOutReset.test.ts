@@ -58,9 +58,7 @@ describe('sign-out from an open conversation', () => {
 		expect(chatOnDisk()).toContain('alice');
 		broadcastSignOut();
 		// The chat reset is loaded on demand; wait until it has run (bounded).
-		await vi
-			.waitFor(() => expect(Object.keys(get(readState))).toEqual([]), { timeout: 2_000 })
-			.catch(() => undefined);
+		await vi.waitFor(() => expect(Object.keys(get(readState))).toEqual([])).catch(() => undefined);
 		// The conversation view unmounts and marks its thread read.
 		markConversationRead('bob', '');
 		expect(chatOnDisk()).not.toContain('alice');
@@ -90,7 +88,7 @@ describe('sign-out from an open conversation', () => {
 		expect((await verifyBlurtTransfer('a'.repeat(40), check)).kind).toBe('verified');
 		relayAsked.length = 0;
 		broadcastSignOut();
-		await vi.waitFor(() => expect(get(tradeStates).size).toBe(0), { timeout: 2_000 });
+		await vi.waitFor(() => expect(get(tradeStates).size).toBe(0));
 		expect(getTradeState('alice', 'sell-blurt-1')).toBeNull();
 		// The cached answer is gone: the chain is asked again.
 		await verifyBlurtTransfer('a'.repeat(40), check);
@@ -107,9 +105,7 @@ describe('sign-out from an open conversation', () => {
 		});
 		rememberChainAck('bob', 'sell-blurt-1', 1_000);
 		broadcastSignOut();
-		await vi.waitFor(() => expect(chainAckedFor('bob', 'sell-blurt-1')).toBeNull(), {
-			timeout: 2_000
-		});
+		await vi.waitFor(() => expect(chainAckedFor('bob', 'sell-blurt-1')).toBeNull());
 		expect(_ledgerNow()).toEqual([]);
 		expect(chatOnDisk()).not.toContain('leg_ledger');
 	});

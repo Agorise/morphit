@@ -11,8 +11,9 @@ export default defineConfig({
 		environment: 'node',
 		globals: false,
 		// Real-Postgres operations are slower than unit tests.
-		testTimeout: 15_000,
-		hookTimeout: 15_000,
+		setupFiles: ['./test/setup/patientWait.ts'],
+		testTimeout: 30_000,
+		hookTimeout: 30_000,
 		// Serialize suites — each suite creates its own schema but a
 		// shared Postgres instance with a small connection limit
 		// shouldn't be flooded by parallel suite setups.

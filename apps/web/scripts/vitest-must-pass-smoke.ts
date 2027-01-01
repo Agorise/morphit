@@ -49,11 +49,11 @@ const REPO_ROOT = join(__dirname, '..', '..', '..');
 const VITEST_OUTPUT_MAX_BYTES = /^\d+$/.test(process.env.MORPHIT_VITEST_OUTPUT_MAX_BYTES ?? '')
 	? Number(process.env.MORPHIT_VITEST_OUTPUT_MAX_BYTES)
 	: 32 * 1024 * 1024;
-/** How long one workspace's vitest may run (20 minutes; MORPHIT_VITEST_WORKSPACE_TIMEOUT_MS
+/** How long one workspace's vitest may run (30 minutes; MORPHIT_VITEST_WORKSPACE_TIMEOUT_MS
  *  overrides it, in milliseconds). */
 const WORKSPACE_TIMEOUT_MS = /^\d+$/.test(process.env.MORPHIT_VITEST_WORKSPACE_TIMEOUT_MS ?? '')
 	? Number(process.env.MORPHIT_VITEST_WORKSPACE_TIMEOUT_MS)
-	: 20 * 60_000;
+	: 30 * 60_000;
 
 interface WorkspaceBaseline {
 	readonly path: string;

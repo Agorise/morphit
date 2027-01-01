@@ -115,9 +115,8 @@ describe('a claim verified once its trade is recorded', () => {
 			direction: 'outgoing'
 		});
 		flushSync();
-		await vi.waitFor(
-			() => expect(ts.getTradeState('alice', 'sell-blurt-1')?.phase).toBe('paid_verified'),
-			{ timeout: 2_000 }
+		await vi.waitFor(() =>
+			expect(ts.getTradeState('alice', 'sell-blurt-1')?.phase).toBe('paid_verified')
 		);
 		expect(ts.getTradeState('alice', 'sell-blurt-1')?.amountConfirmed).toBe(true);
 	});
@@ -154,15 +153,12 @@ describe('"Verify on block explorer" (v1.23.4, owner)', () => {
 			orderOwner: 'alice',
 			message: msg({ text: claim })
 		});
-		const link = await vi.waitFor(
-			() => {
-				flushSync();
-				const a = target.querySelector<HTMLAnchorElement>('[data-testid="receipt-verify-link"]');
-				expect(a).not.toBeNull();
-				return a!;
-			},
-			{ timeout: 2_000 }
-		);
+		const link = await vi.waitFor(() => {
+			flushSync();
+			const a = target.querySelector<HTMLAnchorElement>('[data-testid="receipt-verify-link"]');
+			expect(a).not.toBeNull();
+			return a!;
+		});
 		expect(link.getAttribute('href')).toBe(`/en/explorer/tx/${'c'.repeat(40)}?block=65148473`);
 		expect(link.getAttribute('target')).toBe('_blank');
 		expect(link.getAttribute('rel')).toContain('noopener');

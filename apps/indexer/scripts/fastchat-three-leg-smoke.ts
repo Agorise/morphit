@@ -416,6 +416,7 @@ trace('stream open');
 // Give the subscription a moment to settle so the stream is unambiguously open
 // BEFORE the clock starts. Otherwise a fast delivery could race the subscribe
 // and the measurement would be of the wrong thing.
+for (let i = 0; i < 500 && sseClients === 0; i++) await sleep(20);
 await sleep(200);
 
 if (sseClients === 1) ok('B’s browser is connected and its stream is open before anything is sent');

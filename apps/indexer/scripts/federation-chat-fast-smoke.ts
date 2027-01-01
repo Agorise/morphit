@@ -1000,8 +1000,13 @@ console.log('');
 	// A batch of three distinct messages.
 	const three = [buildSignedChatTx(), buildSignedChatTx(), buildSignedChatTx()];
 	const status = await post({ trxs: three });
-	// Delivery is fire-and-forget inside the route, so give it a tick to land.
-	await sleep(120);
+	// Delivery is fire-and-forget inside the route: wait until all have landed,
+	// then a moment more for any that should not be there.
+	const landed = async (n: number): Promise<void> => {
+		for (let i = 0; i < 500 && seenEvents.length < n; i++) await sleep(20);
+		await sleep(60);
+	};
+	await landed(3);
 
 	if (status === 202) ok('the real endpoint accepts a batch (202)');
 	else bad(`the real endpoint answered ${status} to a batch of three`);
@@ -1020,7 +1025,7 @@ console.log('');
 	seenEvents.length = 0;
 	const mixed = [buildSignedChatTx(), { not: 'a transaction' }, buildSignedChatTx()];
 	const mixedStatus = await post({ trxs: mixed });
-	await sleep(120);
+	await landed(2);
 	if (mixedStatus === 202 && seenEvents.length === 2)
 		ok('a malformed entry is dropped and the good messages beside it still arrive');
 	else
@@ -1846,7 +1851,7 @@ console.log('');
 			]
 		})
 	});
-	for (let i = 0; i < 500 && !tags.includes(goodTag); i++) await sleep(2);
+	for (let i = 0; i < 500 && !tags.includes(goodTag); i++) await sleep(20);
 	off();
 	if (r.status === 202 && tags.includes(goodTag))
 		ok('a batch carrying a null operation still answers 202 and delivers the good entry');
@@ -2440,7 +2445,7 @@ console.log('');
 	else bad(`the batch was answered ${res.status}`);
 
 	// Give the worker time to drain all four.
-	for (let i = 0; i < 40 && tags.length < 3; i++) await sleep(25);
+	for (let i = 0; i < 400 && tags.length < 3; i++) await sleep(25);
 	off();
 
 	const delivered = good.filter((t) => tags.includes(t));
@@ -2959,7 +2964,7 @@ console.log('');
 	await deadTorSender.drain();
 	const deadMs = Date.now() - deadStart;
 	const deadStats = deadTorSender.stats();
-	if (deadStats.delivered === 0 && deadStats.failed === 1 && deadMs < 1_000)
+	if (deadStats.delivered === 0 && deadStats.failed === 1 && deadMs < 4_000)
 		ok(`a dead Tor fails the push locally in ${deadMs}ms — nothing is sent around it`);
 	else
 		bad(

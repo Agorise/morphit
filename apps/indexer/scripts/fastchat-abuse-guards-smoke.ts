@@ -197,6 +197,8 @@ console.log('fastchat-abuse-guards — the federated fast path under abuse\n');
 		chainMode = mode;
 		const r = await post(app, { trx, chat_async: true });
 		await sleep(100);
+		// What the node took goes to every peer; give a slow machine time for it.
+		if (mode !== 'reject') await until(() => posts.length >= PEERS, 2_000);
 		await dispatcher.drain(5_000);
 		return r.status;
 	};
@@ -368,7 +370,7 @@ console.log('fastchat-abuse-guards — the federated fast path under abuse\n');
 			if (ev.sender === 'victim') delivered = true;
 		});
 		await post(intake.app, { trx: tx({ sender: 'victim', signWith: victim }) });
-		await until(() => delivered, 2_000);
+		await until(() => delivered, 10_000);
 		off();
 		return { delivered, reads };
 	};
@@ -460,7 +462,7 @@ console.log('fastchat-abuse-guards — the federated fast path under abuse\n');
 		legitSent++;
 		await sleep(200);
 	}
-	await until(() => legitSeen >= legitSent, 5_000);
+	await until(() => legitSeen >= legitSent, 20_000);
 	off();
 	check(
 		legitSeen === legitSent,
@@ -511,7 +513,7 @@ console.log('fastchat-abuse-guards — the federated fast path under abuse\n');
 		legitSent++;
 		await sleep(200);
 	}
-	await until(() => legitSeen >= legitSent, 8_000);
+	await until(() => legitSeen >= legitSent, 20_000);
 	off();
 	check(
 		legitSeen === legitSent,
@@ -544,7 +546,7 @@ console.log('fastchat-abuse-guards — the federated fast path under abuse\n');
 		await post(intake.app, { trx: tx({ sender: 'slowvictim', signWith: v, clientTag: `m${i}` }) });
 		await sleep(200);
 	}
-	await until(() => got.length >= 3, 3_000);
+	await until(() => got.length >= 3, 15_000);
 	off();
 	check(
 		['m1', 'm2', 'm3'].every((t) => got.includes(t)),

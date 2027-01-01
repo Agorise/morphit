@@ -486,7 +486,7 @@ describe('which nodes a laptop run asks: the hidden ones it can reach (v1.21.18)
 						() => {
 							if (!firstReadAlone()) throw new Error('first piece not read yet');
 						},
-						{ timeout: 2_000, interval: 5 }
+						{ interval: 5 }
 					)
 					.then(() => w(I2PD_REPLY.slice(40)))
 					.catch(() => {});

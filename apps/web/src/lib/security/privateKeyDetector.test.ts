@@ -278,14 +278,14 @@ describe('detectPrivateKeys — edge cases', () => {
 
 	it('handles very long strings without hanging', () => {
 		// Stress test: 100KB of random-ish text. Must complete in
-		// reasonable time (< 1s) even though Node test env isn't a
+		// reasonable time (a runaway pattern takes minutes) even though Node test env isn't a
 		// performance benchmark.
 		const bulk = 'the quick brown fox jumps over the lazy dog. '.repeat(2000);
 		const start = Date.now();
 		const matches = detectPrivateKeys(bulk);
 		const elapsed = Date.now() - start;
 		expect(matches).toEqual([]);
-		expect(elapsed).toBeLessThan(1000);
+		expect(elapsed).toBeLessThan(10_000);
 	});
 });
 

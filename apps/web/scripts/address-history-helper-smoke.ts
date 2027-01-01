@@ -99,7 +99,8 @@ try {
 check('a failed send rethrows', threw);
 check('…and the address is not remembered', !(await wasSharedBefore('XMR', XMR)));
 await shareAddress('XMR', XMR, async () => {});
-await new Promise((r) => setTimeout(r, 50));
+for (let i = 0; i < 500 && !(await wasSharedBefore('XMR', XMR)); i++)
+	await new Promise((r) => setTimeout(r, 20));
 check('a successful send is remembered', await wasSharedBefore('XMR', XMR));
 
 // Older builds kept addresses, times and order ids in plaintext.

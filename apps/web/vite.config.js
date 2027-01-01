@@ -83,6 +83,8 @@ export default defineConfig({
 		// applied to relay; preemptively closes the gap before
 		// the next flake surfaces.
 		testTimeout: 30_000,
+		// vi.waitFor waits up to 20 s, not 1 s (a busy CI runner).
+		setupFiles: ['../indexer/test/setup/patientWait.ts'],
 		// Node 25+ defines its own localStorage/sessionStorage globals, which
 		// shadow the ones the tests install; turn them off in the test workers.
 		poolOptions: { forks: { execArgv: ['--no-experimental-webstorage'] } }

@@ -132,9 +132,11 @@ await check(
 		const sync = startRpcDirectorySync(db as never, c, () => {}, 50);
 		await sync.first;
 		endpoints = [late];
-		await new Promise((r) => setTimeout(r, 200));
+		const known = (): string[] => c.endpointSnapshot().map((e) => e.url);
+		for (let i = 0; i < 500 && !known().includes(late); i++)
+			await new Promise((r) => setTimeout(r, 20));
 		sync.stop();
-		const urls = c.endpointSnapshot().map((e) => e.url);
+		const urls = known();
 		assert(urls.includes(late), `pool after the directory changed: ${urls.join(', ')}`);
 	}
 );

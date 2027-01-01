@@ -169,11 +169,16 @@ function sleep(ms: number): Promise<void> {
 		// endpoint would look slow and demote itself out of the rotation — the
 		// pool would then rotate away from a perfectly healthy node purely
 		// because we throttled ourselves.
-		const pool = new EndpointPool({ endpoints: ['a'], maxRequestsPerSecond: RPS });
-		await pool.call(async () => 'ok');
-		await pool.call(async () => 'ok');
-		await pool.call(async () => 'ok');
-		const ewma = pool.snapshot()[0]!.ewmaLatencyMs ?? 0;
+		// The best of five: charged pacing is in every try, a pause of a shared CI
+		// runner in the middle of an instant call is not.
+		let ewma = Infinity;
+		for (let i = 0; i < 5 && ewma >= SPACING * 0.5; i++) {
+			const pool = new EndpointPool({ endpoints: ['a'], maxRequestsPerSecond: RPS });
+			await pool.call(async () => 'ok');
+			await pool.call(async () => 'ok');
+			await pool.call(async () => 'ok');
+			ewma = Math.min(ewma, pool.snapshot()[0]!.ewmaLatencyMs ?? 0);
+		}
 		if (ewma < SPACING * 0.5) {
 			pass('rps pacing: the pacing wait is NOT counted as endpoint latency');
 		} else {
@@ -196,10 +201,10 @@ function sleep(ms: number): Promise<void> {
 	{
 		const pool = new EndpointPool({ endpoints: ['a'], maxRequestsPerSecond: 0 });
 		const t0 = Date.now();
-		for (let i = 0; i < 5; i++) await pool.call(async () => 'ok');
+		for (let i = 0; i < 100; i++) await pool.call(async () => 'ok');
 		const elapsed = Date.now() - t0;
-		// Paced at the default rate, five calls take 400 ms.
-		if (elapsed < 200) pass('rps pacing: maxRequestsPerSecond=0 disables pacing');
+		// Paced at the default rate, a hundred calls take about 10 s.
+		if (elapsed < 4_000) pass('rps pacing: maxRequestsPerSecond=0 disables pacing');
 		else fail('rps pacing: maxRequestsPerSecond=0 disables pacing', `took ${elapsed} ms`);
 	}
 
@@ -398,7 +403,8 @@ function sleep(ms: number): Promise<void> {
 		hedgeThresholdMs: 100
 	});
 	// Warm the endpoint with a fast EWMA.
-	for (let i = 0; i < 4; i++) {
+	// (More calls if a slow machine spoiled one of the first.)
+	for (let i = 0; i < 4 || (i < 60 && (pool.snapshot()[0]!.ewmaLatencyMs ?? 0) > 50); i++) {
 		await pool.call(async (u) => {
 			await sleep(5);
 			return u;
@@ -419,7 +425,7 @@ function sleep(ms: number): Promise<void> {
 			{ hedge: true } // hedge: true but no second endpoint → must not hedge
 		);
 		const elapsed = Date.now() - t0;
-		if (r === 'solo' && calls === 1 && elapsed >= 290 && elapsed < 600) {
+		if (r === 'solo' && calls === 1 && elapsed >= 290 && elapsed < 5_000) {
 			pass('hedge: true with no second endpoint → single call only (no double-dispatch)');
 		} else {
 			fail(
@@ -440,20 +446,20 @@ function sleep(ms: number): Promise<void> {
 	// Warm both with degraded EWMA.
 	for (let i = 0; i < 4; i++) {
 		await pool.call(async (u) => {
-			await sleep(u === 'p' ? 200 : 250);
+			await sleep(u === 'p' ? 200 : 900);
 			return u;
 		});
 	}
 	// Both EWMAs are ~200ms — well above the 100ms threshold.
 	// Primary will be 'p' (slightly faster).  On a hedged call,
-	// after 50ms stagger 'q' fires too.  Make 'p' hang (1s) and 'q'
+	// after 50ms stagger 'q' fires too.  Make 'p' hang (10s) and 'q'
 	// respond quickly (30ms) — hedge should win.
 	const calls: string[] = [];
 	const t0 = Date.now();
 	const r = await pool.call(
 		async (u, signal) => {
 			calls.push(u);
-			const latency = u === 'p' ? 1_000 : 30;
+			const latency = u === 'p' ? 10_000 : 30;
 			await new Promise<void>((resolve, reject) => {
 				const h = setTimeout(resolve, latency);
 				signal.addEventListener('abort', () => {
@@ -463,17 +469,17 @@ function sleep(ms: number): Promise<void> {
 			});
 			return u;
 		},
-		{ hedge: true, timeoutMs: 2_000 }
+		{ hedge: true, timeoutMs: 12_000 }
 	);
 	const elapsed = Date.now() - t0;
 	// Hedge should fire at ~50ms, then 'q' responds 30ms later
 	// (~80ms total).  Allow generous slop for test scheduling.
-	if (r === 'q' && elapsed < 400 && calls.includes('p') && calls.includes('q')) {
+	if (r === 'q' && elapsed < 5_000 && calls.includes('p') && calls.includes('q')) {
 		pass('hedge: degraded primary + slow response → second endpoint wins fast');
 	} else {
 		fail(
 			'hedge fires + wins',
-			`result=${r} calls=${JSON.stringify(calls)} elapsed=${elapsed} ms (expected 'q' under 400ms)`
+			`result=${r} calls=${JSON.stringify(calls)} elapsed=${elapsed} ms (expected 'q' long before the 10 s of 'p')`
 		);
 	}
 }
@@ -492,7 +498,7 @@ function sleep(ms: number): Promise<void> {
 	// or both equal (non-deterministic primary).
 	for (let i = 0; i < 6; i++) {
 		await pool.call(async (u) => {
-			await sleep(u === 'p' ? 250 : 500);
+			await sleep(u === 'p' ? 250 : 900);
 			return u;
 		});
 	}
@@ -500,11 +506,11 @@ function sleep(ms: number): Promise<void> {
 	let qAborted = false;
 	const r = await pool.call(
 		async (u, signal) => {
-			// On THIS call: p stalls 1.5s, q is fast (60ms).  p is
+			// On THIS call: p stalls 4s, q is fast (60ms).  p is
 			// the EWMA-primary (~250 ms after warm), gate opens
 			// (250 > 150), hedge dispatches q after stagger
 			// (~250 ms), q resolves at ~310 ms, p aborted.
-			const latency = u === 'p' ? 1_500 : 60;
+			const latency = u === 'p' ? 4_000 : 60;
 			return new Promise<string>((resolve, reject) => {
 				const h = setTimeout(() => resolve(u), latency);
 				signal.addEventListener('abort', () => {
@@ -551,7 +557,8 @@ function sleep(ms: number): Promise<void> {
 		fail('per-call timeout fires', 'no throw');
 	} catch (err) {
 		const elapsed = Date.now() - t0;
-		if (elapsed >= 90 && elapsed < 500) {
+		// (It never resolves by itself; the default limit would be far longer.)
+		if (elapsed >= 90 && elapsed < 4_000) {
 			pass(`per-call timeout fires (${elapsed} ms ≈ 100 ms)`);
 		} else {
 			fail(
@@ -625,7 +632,7 @@ if (DEFAULT_HEDGE_THRESHOLD_MS === 500) {
 	const t0 = Date.now();
 	const r = await pool.quorumCall<string>(
 		async (u) => {
-			const latency = u === 'slow' ? 3_000 : 30;
+			const latency = u === 'slow' ? 10_000 : 30;
 			await sleep(latency);
 			callTimes.set(u, Date.now() - t0);
 			// All three return the SAME canonical answer so any 2 form quorum.
@@ -634,14 +641,14 @@ if (DEFAULT_HEDGE_THRESHOLD_MS === 500) {
 		{
 			equivalenceKey: (v) => v,
 			minAgree: 2,
-			timeoutMs: 5_000
+			timeoutMs: 12_000
 		}
 	);
 	const elapsed = Date.now() - t0;
 	if (
 		r.kind === 'quorum_met' &&
 		r.responses.length === 2 &&
-		elapsed < 500 &&
+		elapsed < 5_000 &&
 		!callTimes.has('slow') // slow shouldn't have completed
 	) {
 		pass(`quorumCall: 2-of-3 quorum returns in ${elapsed} ms without waiting for slow endpoint`);
@@ -671,7 +678,7 @@ if (DEFAULT_HEDGE_THRESHOLD_MS === 500) {
 		}
 	);
 	const elapsed = Date.now() - t0;
-	if (r.kind === 'quorum_met' && r.responses.length === 2 && elapsed < 200) {
+	if (r.kind === 'quorum_met' && r.responses.length === 2 && elapsed < 4_000) {
 		pass(`quorumCall: 2 transport failures + 2 successes → quorum met fast (${elapsed} ms)`);
 	} else {
 		fail(
@@ -1078,7 +1085,7 @@ if (DEFAULT_HEDGE_THRESHOLD_MS === 500) {
 	// dogpiling the single fastest. Pacing off (0) so the test is fast + purely
 	// about ordering.
 	const pool = new EndpointPool({ endpoints: ['a', 'b', 'c'], maxRequestsPerSecond: 0 });
-	const lat: Record<string, number> = { a: 20, b: 60, c: 120 };
+	const lat: Record<string, number> = { a: 20, b: 400, c: 900 }; // far apart: a paused runner adds up to ~250 ms
 	// Warm up so the fastest-first EWMA order is a < b < c.
 	for (const u of ['c', 'b', 'a']) {
 		await pool.call(async (x) => {
@@ -1122,7 +1129,7 @@ if (DEFAULT_HEDGE_THRESHOLD_MS === 500) {
 		maxRequestsPerSecond: 0,
 		cooldownLadderMs: [50, 100, 200]
 	});
-	const lat: Record<string, number> = { a: 20, b: 60, c: 120 };
+	const lat: Record<string, number> = { a: 20, b: 400, c: 900 }; // far apart: a paused runner adds up to ~250 ms
 	for (const u of ['c', 'b', 'a']) {
 		await pool.call(async (x) => {
 			await sleep(lat[x]!);

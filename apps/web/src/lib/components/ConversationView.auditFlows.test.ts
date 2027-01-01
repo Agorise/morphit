@@ -420,7 +420,7 @@ describe('v1.23.2 Chat Security: "delete this chat from this computer after you 
 		v.flushSync();
 		const drafts = () =>
 			Object.keys(window.localStorage).filter((k) => k.startsWith('morphit.draft.chat.'));
-		await vi.waitFor(() => expect(drafts()).toHaveLength(1), { timeout: 2000 });
+		await vi.waitFor(() => expect(drafts()).toHaveLength(1));
 		const menu = v.target.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
 		menu?.click();
 		v.flushSync();

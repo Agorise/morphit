@@ -202,9 +202,7 @@ describe('your own half is checked against the key you signed in with (v1.21.14 
 		keys = { anna: [K(1), opBytes], bob: [K(2)] };
 		const t = await open();
 		// The key is written out as a BLT string (an async encoder): give it time.
-		await vi.waitFor(() => expect(text(t)).toContain('chat.verify_peer.own_extra_heading'), {
-			timeout: 3000
-		});
+		await vi.waitFor(() => expect(text(t)).toContain('chat.verify_peer.own_extra_heading'));
 		expect(text(t)).toContain(op.toString());
 	});
 

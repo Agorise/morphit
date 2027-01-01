@@ -405,9 +405,7 @@ describe.skipIf(!INTEGRATION_ENABLED)('stranger fee seen at the head', () => {
 		await durableCursor(1000);
 		// The second fee pays the escalated price (one fee in the window): 10.
 		await scanAt(tailer, feeTrx({ recipient: 'second', amount: '10.000 BLURT', quoted: 10 }), 1010);
-		await vi.waitFor(() => expect(hasHeadStrangerFee('payer', 'second')).toBe(true), {
-			timeout: 2000
-		});
+		await vi.waitFor(() => expect(hasHeadStrangerFee('payer', 'second')).toBe(true));
 		tailer.stop();
 	});
 

@@ -78,7 +78,7 @@ async function shown(): Promise<HTMLElement | null> {
 	view = mount(Banner, { target });
 	live.set({ posting: { publicKey: new Uint8Array([OLD]) } });
 	name.set('alice');
-	await vi.waitFor(() => expect(h.asked).toBeGreaterThan(0), { timeout: 5_000 });
+	await vi.waitFor(() => expect(h.asked).toBeGreaterThan(0));
 	// The answer is in; what follows is promises only, then one render.
 	for (let i = 0; i < 20; i++) await Promise.resolve();
 	flushSync();

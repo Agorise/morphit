@@ -452,7 +452,8 @@ await check(
 		const h = mountCreate({ blurt, clock, dailyMax: 50, spacingMinutes: 0 });
 		const tok = h.invites.issue('unknown').token;
 		const p1 = h.post(tok, 'hollowmaple');
-		await new Promise((r) => setTimeout(r, 50));
+		// The first one is on its way to the chain before the second comes.
+		for (let i = 0; i < 500 && n === 0; i++) await new Promise((r) => setTimeout(r, 20));
 		clock.advance(121_000);
 		(h.invites as unknown as { sweep(): void }).sweep();
 		const second = await h.post(tok, 'brightsorrel');

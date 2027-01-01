@@ -98,7 +98,7 @@ const flush = async (n = 20) => {
  * guessed number of milliseconds. expect.poll, unlike vi.waitFor, does not move
  * a fake clock while it waits, so the heartbeat tests step it by exact minutes.
  */
-const POLL = { timeout: 4_000, interval: 5 } as const;
+const POLL = { timeout: 20_000, interval: 5 } as const;
 /**
  * Resolves once every signed request begun so far has reached the relay.
  * Called just after the moment an unwanted request would have begun, it turns
